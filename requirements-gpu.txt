@@ -1,0 +1,15 @@
+# GPU PC only (D:\LocalPlayTTS). Do NOT install this file on the development box.
+#
+# Install torch FIRST from the CUDA 12.8 wheel index (driver 621.24 on the RTX 3080
+# supports CUDA 12.8; minimum driver for cu128 is 570):
+#
+#   .venv\Scripts\python.exe -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+#
+# Then:
+#
+#   .venv\Scripts\python.exe -m pip install -r requirements-gpu.txt
+#
+-r requirements.txt
+qwen-tts
+soundfile
+ruaccent

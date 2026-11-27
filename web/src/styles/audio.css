@@ -1,0 +1,172 @@
+/* stream-owned styles: audio. Keep selectors prefixed to avoid collisions. */
+
+.audio-dev {
+  min-height: 100%;
+  padding: 16px 24px 32px;
+  max-width: 100%;
+  overflow-x: hidden;
+  background: var(--bg);
+  color: var(--text);
+  box-sizing: border-box;
+}
+
+.audio-dev-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+.audio-dev-head h1 {
+  flex: 1 1 200px;
+  font-size: 18px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.audio-transport {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 12px;
+  min-width: 0;
+}
+.audio-clock {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  min-width: 7.5em;
+}
+.audio-seek {
+  flex: 1 1 180px;
+  min-width: 120px;
+  max-width: 100%;
+}
+.audio-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.audio-meters {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+.audio-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.audio-slider input[type="range"] { width: 140px; max-width: 100%; }
+
+.audio-dev-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 0.9fr);
+  gap: 16px;
+  min-width: 0;
+}
+@media (max-width: 1400px) {
+  .audio-dev-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .audio-fx { grid-column: 1 / -1; }
+}
+@media (max-width: 900px) {
+  .audio-dev-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.audio-tracks, .audio-clips, .audio-fx {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  min-width: 0;
+}
+.audio-tracks h2, .audio-clips h2, .audio-fx h2 {
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.audio-track-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+.audio-track-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--muted);
+  min-width: 0;
+}
+.audio-track-row input[type="range"] { width: 100%; }
+.audio-track-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.audio-clip-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  min-width: 0;
+}
+.audio-clip-card.is-on { border-color: var(--accent-border); background: var(--accent-soft); }
+.audio-clip-meta { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; min-width: 0; }
+.audio-clip-meta strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.audio-fx-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.audio-fx-grid label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3.5em;
+  grid-template-rows: auto auto;
+  gap: 2px 8px;
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 0;
+}
+.audio-fx-grid label input { grid-column: 1; width: 100%; }
+.audio-fx-grid label span { grid-column: 2; grid-row: 2; font-variant-numeric: tabular-nums; }
+
+.audio-mini-player {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.audio-mini-body { flex: 1; min-width: 0; }
+.audio-mini-label {
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.audio-mini-wave { width: 100%; max-width: 100%; }
+.audio-mini-body input[type="range"] { width: 100%; }
+.audio-mini-time { font-variant-numeric: tabular-nums; margin-top: 4px; }
+
+.audio-export-panel { max-width: min(480px, calc(100vw - 32px)); }
+
+.audio-export-backdrop { z-index: 60; }
+.audio-export-panel { max-width: min(480px, calc(100vw - 32px)); }

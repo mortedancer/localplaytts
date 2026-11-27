@@ -1,0 +1,70 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import RunpodPanel from './RunpodPanel';
+
+const KEY = 'rp_TEST_KEY_never_shown_123';
+const patchSettings = vi.fn(async () => undefined);
+let settings: Record<string, unknown> = {};
+const status = {
+  backend_active: true, endpoint_id: 'abc123xyz', price_usd_per_s: 0.00034, job_limit_usd: 1,
+  key: { has_key: false, source: null as string | null }, problem: null as string | null, spent_total_usd: 0.0123, spent_gpu_s: 36.2, requests: 4,
+  active_job: null, jobs: {},
+};
+const getRunpodStatus = vi.fn(async () => ({ ...status }));
+const saveRunpodKey = vi.fn(async (_k: string) => ({ has_key: true, source: 'file' }));
+const deleteRunpodKey = vi.fn(async () => ({ has_key: false, source: null }));
+
+vi.mock('@/store/AppState', () => ({ useAppState: () => ({ settings, patchSettings }) }));
+vi.mock('@/api/runpod', async () => {
+  const actual = await vi.importActual<typeof import('@/api/runpod')>('@/api/runpod');
+  return {
+    ...actual,
+    getRunpodStatus: () => getRunpodStatus(),
+    saveRunpodKey: (k: string) => saveRunpodKey(k),
+    deleteRunpodKey: () => deleteRunpodKey(),
+  };
+});
+
+describe('RunpodPanel (runpod-fish)', () => {
+  beforeEach(() => {
+    patchSettings.mockClear();
+    saveRunpodKey.mockClear();
+    settings = { tts_backend: 'runpod_fish', runpod_fish_endpoint_id: 'abc123xyz', runpod_fish_gpu_price_usd_per_s: 0.00034, runpod_fish_job_limit_usd: 1 };
+  });
+
+  it('shows the money spent and the limit, patches settings', async () => {
+    render(<RunpodPanel />);
+    await waitFor(() => expect(screen.getByTestId('runpod-spend-total')).toHaveTextContent('$0.0123'));
+    expect(screen.getByTestId('runpod-spend')).toHaveTextContent('запросов 4');
+    expect(screen.getByTestId('runpod-job-limit')).toHaveValue(1);
+    fireEvent.change(screen.getByTestId('runpod-job-limit'), { target: { value: '2.5' } });
+    expect(patchSettings).toHaveBeenCalledWith({ runpod_fish_job_limit_usd: 2.5 });
+    fireEvent.change(screen.getByTestId('runpod-break-mode'), { target: { value: 'split' } });
+    expect(patchSettings).toHaveBeenCalledWith({ runpod_fish_break_mode: 'split' });
+    const ep = screen.getByTestId('runpod-endpoint');
+    fireEvent.change(ep, { target: { value: ' newep42 ' } });
+    fireEvent.blur(ep);
+    expect(patchSettings).toHaveBeenCalledWith({ runpod_fish_endpoint_id: 'newep42' });
+  });
+
+  it('saves the key through the key endpoint and never renders it', async () => {
+    const { container } = render(<RunpodPanel />);
+    await waitFor(() => expect(screen.getByTestId('runpod-key-status')).toHaveTextContent('Ключ не задан'));
+    const input = screen.getByTestId('runpod-key-input');
+    expect(input).toHaveAttribute('type', 'password');
+    fireEvent.change(input, { target: { value: KEY } });
+    getRunpodStatus.mockResolvedValueOnce({ ...status, key: { has_key: true, source: 'file' } });
+    fireEvent.click(screen.getByTestId('runpod-key-save'));
+    await waitFor(() => expect(saveRunpodKey).toHaveBeenCalledWith(KEY));
+    await waitFor(() => expect(screen.getByTestId('runpod-key-status')).toHaveTextContent('Ключ задан (файл)'));
+    expect(input).toHaveValue('');
+    expect(container.innerHTML).not.toContain(KEY);
+    expect(patchSettings).not.toHaveBeenCalled();
+  });
+
+  it('shows the config problem only when runpod is the backend', async () => {
+    getRunpodStatus.mockResolvedValueOnce({ ...status, problem: 'Runpod: нет ключа' });
+    render(<RunpodPanel />);
+    await waitFor(() => expect(screen.getByTestId('runpod-problem')).toHaveTextContent('нет ключа'));
+  });
+});

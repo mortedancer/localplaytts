@@ -1,0 +1,100 @@
+/* stream-owned styles: markup. Keep selectors prefixed to avoid collisions. */
+
+.markup-import .steps {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.markup-import .step {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.markup-import .step.done .n { background: var(--green, #34d399); }
+.markup-import .drop.over {
+  outline: 2px dashed var(--accent, #a78bfa);
+}
+.markup-import .voice-assign {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  align-items: end;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line, #2a2f3a);
+}
+.markup-import .voice-assign label { display: flex; flex-direction: column; gap: 4px; }
+
+.markup-diff .diff-add { background: rgba(52, 211, 153, 0.25); color: #86efac; }
+.markup-diff .diff-del { background: rgba(248, 113, 113, 0.25); color: #fca5a5; text-decoration: line-through; }
+.markup-diff .diff-text .mk { border-radius: 3px; padding: 0 2px; }
+.markup-diff .mk-emotion { background: rgba(251, 191, 36, 0.25); color: #fcd34d; }
+.markup-diff .mk-stress { color: #f9a8d4; text-decoration: underline dotted; }
+.markup-diff .mk-instruct, .markup-diff .mk-break, .markup-diff .mk-pause_tag, .markup-diff .mk-rate {
+  background: rgba(165, 180, 252, 0.25);
+  color: #c7d2fe;
+}
+.markup-settings .settings-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.markup-settings .settings-tabs .tab {
+  background: transparent;
+  border: 0;
+  color: var(--muted, #9aa3b2);
+  padding: 6px 10px;
+  cursor: pointer;
+  text-decoration: none;
+}
+.markup-settings .settings-tabs .tab.active {
+  color: var(--text, #fff);
+  box-shadow: inset 0 -2px 0 var(--accent, #a78bfa);
+}
+.markup-settings .empty-chart {
+  min-height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.xai-launcher { display: inline-flex; align-items: center; gap: 8px; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.markup-diff .app-header {
+  height: auto;
+  min-height: var(--header-h, 56px);
+  flex-wrap: wrap;
+  row-gap: 6px;
+  padding: 8px 16px;
+}
+.markup-diff .diff-title {
+  font-weight: 600;
+  flex: 1;
+  min-width: 160px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.markup-diff .diff-cost { white-space: nowrap; font-size: 12.5px; }
+.markup-diff .app-header .btn { flex-shrink: 0; }
+
+.markup-settings .settings-grid {
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+}
+.markup-settings .limits {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.markup-settings .limits label {
+  min-width: 0;
+}
