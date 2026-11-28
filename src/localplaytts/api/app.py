@@ -18,7 +18,9 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from pydantic import BaseModel, ConfigDict, Field
 
 from localplaytts.compat import utcnow_iso
-from localplaytts import APP_NAME, APP_TITLE_RU, DEFAULT_HOST, DEFAULT_PORT, __version__
+from localplaytts import APP_NAME, DEFAULT_HOST, DEFAULT_PORT, __version__
+from localplaytts.i18n import current_locale, negotiate, reset_current_locale, set_current_locale, t as i18n_t
+from localplaytts.api.errors import http_error
 from localplaytts.config import Settings
 from localplaytts.export import bundle as export_bundle
 from localplaytts.markup.ruaccent_adapter import RuAccentAdapter
@@ -45,13 +47,13 @@ from localplaytts.api.schemas import (
 )
 
 # ---------------------------------------------------------------------------
-# Pydantic models use official ТЗ §5 field names.
+# Pydantic models use official spec §5 field names.
 # Extra fields are documented in the description as additions.
 # ---------------------------------------------------------------------------
 
 
 # pc-run-fixes-6: one sample phrase and seed for every voice preview, so voices compare fairly.
-PREVIEW_PHRASE = "Здравствуйте. Так звучит мой голос: спокойно, ясно и чуть-чуть взволнованно."
+PREVIEW_PHRASE = "\u0417\u0434\u0440\u0430\u0432\u0441\u0442\u0432\u0443\u0439\u0442\u0435. \u0422\u0430\u043A \u0437\u0432\u0443\u0447\u0438\u0442 \u043C\u043E\u0439 \u0433\u043E\u043B\u043E\u0441: \u0441\u043F\u043E\u043A\u043E\u0439\u043D\u043E, \u044F\u0441\u043D\u043E \u0438 \u0447\u0443\u0442\u044C-\u0447\u0443\u0442\u044C \u0432\u0437\u0432\u043E\u043B\u043D\u043E\u0432\u0430\u043D\u043D\u043E."
 PREVIEW_SEED = 4242
 
 
@@ -62,7 +64,7 @@ class CopyReferenceBody(BaseModel):
 
 
 class RunpodSettleBody(BaseModel):
-    """«Проверил в консоли RunPod»: what an unknown-outcome request really cost (0 = not billed)."""
+    """“Checked in the RunPod console”: what an unknown-outcome request really cost (0 = not billed)."""
     charged_usd: float = 0.0
 
 
@@ -109,7 +111,7 @@ class RecheckBody(BaseModel):
 
 
 class PinTakeBody(BaseModel):
-    """«Закрепить дубль как голос»: a preview (by name) or a line's take."""
+    """“Pin take as a voice”: a preview (by name) or a line's take."""
     preview: Optional[str] = None
     line_id: Optional[str] = None
     audio_path: Optional[str] = None
@@ -326,7 +328,7 @@ class XAIRetryRequest(BaseModel):
 
 
 class XAISettleRequest(BaseModel):
-    charged_usd: float = Field(0.0, ge=0, description="0 = не списано; иначе списанная сумма из console.x.ai")
+    charged_usd: float = Field(0.0, ge=0, description="0 = not charged; otherwise the amount charged from console.x.ai")
 
 
 class XAIPreviewEstimateRequest(BaseModel):
@@ -351,7 +353,7 @@ def _http_keyerror(exc: KeyError) -> HTTPException:
 
 def _build_id() -> str:
     """pc-run-fixes-8: the build this API runs (git HEAD of the checkout, short) — the web
-    bundle embeds the same id at build time; a mismatch shows «Приложение обновилось»."""
+    bundle embeds the same id at build time; a mismatch shows “The app was updated”."""
     env = (os.environ.get("LOCALPLAYTTS_BUILD_ID") or "").strip()
     if env:
         return env[:40]
@@ -588,9 +590,8 @@ def create_app(
         for b_ in voice_drafts.batches():
             if b_.get("status") in ("queued", "running"):
                 voice_drafts.update_batch(b_["id"], status="interrupted",
-                                          error="API перезапущен — пакет прерван; готовые дубли сохранены, остаток "
-                                                "запустите снова (с новым подтверждением цены)")
-                queue._log("WARN", "пакет %s прерван рестартом API" % b_["id"])
+                                          error="API restarted — the batch was interrupted; finished takes were kept; start the rest again (with a new price confirmation)")
+                queue._log("WARN", "batch %s interrupted by an API restart" % b_["id"])
     except Exception:  # noqa: BLE001
         logging.getLogger("localplaytts").exception("batch recovery failed")
     if runpod_poller_autostart:
@@ -604,8 +605,7 @@ def create_app(
                 if be.endpoint_id() and be.key_provider():
                     info = be.refresh_endpoint_info()
                     if info.get("error"):
-                        queue._log("WARN", "RunPod: настройки эндпоинта не прочитаны (%s) — простой воркера по "
-                                           "настройке: %g с" % (info["error"], be.idle_timeout_s()))
+                        queue._log("WARN", "RunPod: could not read endpoint settings (%s) — worker idle timeout from settings: %g s" % (info["error"], be.idle_timeout_s()))
             except Exception:  # noqa: BLE001
                 pass
             rp_poller.stop_event.wait(3600)
@@ -619,7 +619,7 @@ def create_app(
         """D3: RunPod billing by hour (free GET) → data/runpod_billing.json."""
         import time as _t
         if not force and _t.time() - _billing_state["last"] < 600:
-            return {"skipped": "не чаще раза в 10 мин"}
+            return {"skipped": i18n_t("status.skip_10min")}
         _billing_state["last"] = _t.time()
         be = _fish_backend("poller")
         from datetime import datetime as _dt, timedelta, timezone as _tz
@@ -675,12 +675,12 @@ def create_app(
                     try:
                         res = asr_status(cfg, wait=True)
                     except Exception as exc:  # noqa: BLE001
-                        res = {"warning": "Детектор каши: проверка ASR упала: %s" % exc}
+                        res = {"warning": i18n_t("garble.asr_check_failed", exc=exc)}
                     if res.get("warning"):
                         logging.getLogger("localplaytts").warning(res["warning"])
                         queue._log("WARN", res["warning"])
                     else:
-                        queue._log("INFO", "Детектор каши: ASR-воркер прошёл пробное распознавание")
+                        queue._log("INFO", "Garble detector: ASR worker probe transcription succeeded")
 
                 threading.Thread(target=_probe, daemon=True, name="garble-asr-startup-probe").start()
         except Exception:  # noqa: BLE001
@@ -695,10 +695,10 @@ def create_app(
             store.close()
 
     app = FastAPI(
-        title="%s (%s)" % (APP_TITLE_RU, APP_NAME),
+        title=APP_NAME,
         version=__version__,
         description=(
-            "Local backend for voicing Russian plays. Official ТЗ §5 field names "
+            "Local backend for voicing Russian plays. Official spec §5 field names "
             "are used on Project, Scene, Character, Line, Track, Mix and XAIRequestLog. "
             "Default port 4120. No model weights are downloaded by this API."
         ),
@@ -715,7 +715,7 @@ def create_app(
     async def _cuda_oom_handler(request, exc):  # type: ignore[no-untyped-def]
         return JSONResponse(
             status_code=507,
-            content={"detail": str(exc) or OOM_HINT, "code": "cuda_oom", "hint": "Освободить память GPU"},
+            content={"detail": {"code": "cuda_oom", "message": str(exc) or i18n_t("error.cuda_oom"), "hint": i18n_t("error.free_gpu")}, "code": "cuda_oom", "hint": i18n_t("error.free_gpu")},
         )
 
     @app.exception_handler(QwenNotAvailable)
@@ -746,10 +746,26 @@ def create_app(
         response.headers["X-App-Build"] = build_id
         return response
 
+    @app.middleware("http")
+    async def _ui_locale(request, call_next):
+        loc = negotiate(
+            request.headers.get("X-UI-Locale") or request.headers.get("x-ui-locale"),
+            request.query_params.get("locale"),
+            request.headers.get("Accept-Language"),
+            settings.get("ui_locale"),
+        )
+        token = set_current_locale(loc)
+        try:
+            response = await call_next(request)
+            response.headers["X-UI-Locale"] = loc
+            return response
+        finally:
+            reset_current_locale(token)
+
     @app.get("/api/v1/health", tags=["system"])
     def health() -> Dict[str, Any]:
-        return {"ok": True, "name": APP_NAME, "title": APP_TITLE_RU, "version": __version__, "port": settings.get("port"),
-                "build": build_id}
+        return {"ok": True, "name": APP_NAME, "title": i18n_t("app.title"), "version": __version__,
+                "port": settings.get("port"), "build": build_id, "locale": current_locale()}
 
     def _garble_asr_status() -> Dict[str, Any]:
         from localplaytts.tts.garble import asr_status
@@ -759,7 +775,7 @@ def create_app(
             # take ~20 s): mode=checking until the background probe has a result.
             return asr_status(settings.as_dict(), wait=False)
         except Exception as exc:  # noqa: BLE001
-            return {"mode": "unavailable", "warning": "Детектор каши: не удалось проверить ASR (%s)" % exc}
+            return {"mode": "unavailable", "warning": i18n_t("garble.asr_unavailable", exc=exc)}
 
     @app.get("/api/v1/system/status", tags=["system"])
     def system_status() -> Dict[str, Any]:
@@ -767,7 +783,7 @@ def create_app(
         try:
             gpu = gpu_status()
         except Exception:
-            gpu = {"available": False, "label": "нет данных", "gpu_name": None}
+            gpu = {"available": False, "label": i18n_t("gpu.no_data"), "gpu_name": None}
         loaded = getattr(backend, "_loaded_key", None)
         voice_mode = None
         if loaded and isinstance(loaded, (tuple, list)) and loaded:
@@ -775,7 +791,7 @@ def create_app(
         backend_name = settings.get("tts_backend") or getattr(backend, "name", None) or "mock"
         size = settings.get("qwen_model_size")
         gpu_available = bool(gpu.get("available"))
-        gpu_label = gpu.get("label") or "нет данных"
+        gpu_label = gpu.get("label") or i18n_t("gpu.no_data")
         return {
             "ok": True,
             "version": __version__,
@@ -783,11 +799,11 @@ def create_app(
             "qwen_model_size": size,
             "voice_mode": voice_mode,
             "gpu_available": gpu_available,
-            "gpu_label": gpu_label if gpu_available else "нет данных",
+            "gpu_label": gpu_label if gpu_available else i18n_t("gpu.no_data"),
             "gpu_name": gpu.get("gpu_name") if gpu_available else None,
             "device": (gpu.get("gpu_name") or "GPU") if gpu_available else None,
             "available": gpu_available,
-            "label": gpu_label if gpu_available else "нет данных",
+            "label": gpu_label if gpu_available else i18n_t("gpu.no_data"),
             "vram_used_gb": gpu.get("vram_used_gb") if gpu_available else None,
             "vram_total_gb": gpu.get("vram_total_gb") if gpu_available else None,
             "temperature_c": gpu.get("temperature_c") if gpu_available else None,
@@ -894,8 +910,7 @@ def create_app(
         if provider_24h is not None and max(provider_24h, app_24h) > 0:
             diff = abs(provider_24h - app_24h) / max(provider_24h, app_24h)
             if diff > 0.30:
-                warn = "оценка приложения $%.4f и данные RunPod $%.4f за сутки расходятся на %d%%" % (
-                    app_24h, provider_24h, round(diff * 100))
+                warn = i18n_t("billing.mismatch", app=app_24h, runpod=provider_24h, pct=round(diff * 100))
         raw_dir = settings.layout.runpod_results_dir
         raw_files = len(list(raw_dir.glob("*"))) if raw_dir.is_dir() else 0
         out = {
@@ -948,34 +963,34 @@ def create_app(
         try:
             return rp_tickets.get(ticket_id)
         except KeyError:
-            raise HTTPException(status_code=404, detail="тикет не найден")
+            raise http_error(404, "error.ticket_not_found")
 
     @app.post("/api/v1/runpod/tickets/{ticket_id}/reprocess", tags=["system"])
     def runpod_reprocess(ticket_id: str) -> Dict[str, Any]:
-        """A4: «Обработать заново» — decode/apply the SAVED raw answer again; no network, no money."""
+        """A4: “Reprocess” — decode/apply the SAVED raw answer again; no network, no money."""
         try:
             t = rp_tickets.get(ticket_id)
         except KeyError:
-            raise HTTPException(status_code=404, detail="тикет не найден")
+            raise http_error(404, "error.ticket_not_found")
         if t["status"] not in ("raw_saved", "applied", "orphaned_applied") or not t.get("raw_path"):
-            raise HTTPException(status_code=409, detail="у тикета нет сохранённого ответа (статус %s)" % t["status"])
+            raise http_error(409, "error.ticket_no_response", status=t["status"])
         rp_tickets.update(ticket_id, status="raw_saved", error=None)
         try:
             result = _rp_apply(rp_tickets.get(ticket_id))
         except Exception as exc:  # noqa: BLE001
-            rp_tickets.update(ticket_id, error="ошибка обработки: %s" % exc)
-            raise HTTPException(status_code=422, detail="ошибка обработки: %s — сырой ответ остаётся на диске" % exc)
+            rp_tickets.update(ticket_id, error="processing error: %s" % exc)
+            raise http_error(422, "error.ticket_parse_failed", exc=exc)
         return dict(rp_tickets.get(ticket_id), result=result)
 
     @app.post("/api/v1/runpod/tickets/{ticket_id}/settle", tags=["system"])
     def runpod_settle(ticket_id: str, body: RunpodSettleBody) -> Dict[str, Any]:
-        """An unknown outcome checked by the user in the RunPod console: «не списано» / «списано $Z»."""
+        """An unknown outcome checked by the user in the RunPod console: “not billed” / “billed $Z”."""
         try:
             t = rp_tickets.get(ticket_id)
         except KeyError:
-            raise HTTPException(status_code=404, detail="тикет не найден")
+            raise http_error(404, "error.ticket_not_found")
         if t["status"] not in ("submit_unknown", "expired"):
-            raise HTTPException(status_code=409, detail="исход этого тикета известен")
+            raise http_error(409, "error.ticket_outcome_known")
         usd = max(0.0, float(body.charged_usd or 0.0))
         rp_tickets.update(ticket_id, spend_state="settled", usd=usd, usd_source="billing")
         led = _runpod_ledger()
@@ -988,13 +1003,79 @@ def create_app(
         """D3: RunPod billing by hour (free GET rest.runpod.io) → data/runpod_billing.json."""
         return _reconcile(force=True)
 
+
+    def _drain_status() -> Dict[str, Any]:
+        job_n = 0
+        for proj in store.list_projects():
+            for job in store.list_jobs(proj["id"]):
+                if job.get("status") in ("queued", "running", "cancelling"):
+                    job_n += 1
+        batch_n = 0
+        try:
+            for b in voice_drafts.batches():
+                if b.get("status") in ("queued", "running", "cancelling", "starting"):
+                    batch_n += 1
+        except Exception:
+            batch_n = 0
+        xai_n = 0
+        for proj in store.list_projects():
+            for row in store.list_xai_tickets(proj["id"]):
+                if row.get("status") in ACTIVE_XAI:
+                    xai_n += 1
+        rp_n = 0
+        try:
+            rp_n = len(rp_tickets.list(("submitting", "submitted", "in_queue",
+                                       "in_progress", "cancelling", "cancel_failed")))
+        except Exception:
+            rp_n = 0
+        active = job_n + batch_n + xai_n + rp_n
+        return {
+            "draining": bool(getattr(app.state, "draining", False)),
+            "since": getattr(app.state, "drain_since", None),
+            "active_jobs": job_n,
+            "active_batches": batch_n,
+            "active_xai": xai_n,
+            "active_runpod": rp_n,
+            "active": active,
+            "safe_to_restart": active == 0,
+        }
+
+    def _refuse_if_draining() -> None:
+        if getattr(app.state, "draining", False):
+            raise http_error(409, "error.api_draining")
+
+    @app.get("/api/v1/admin/drain", tags=["system"])
+    def admin_drain_status() -> Dict[str, Any]:
+        return _drain_status()
+
+    @app.post("/api/v1/admin/drain", tags=["system"])
+    def admin_drain_start() -> Dict[str, Any]:
+        from localplaytts.compat import utcnow_iso
+        app.state.draining = True
+        if not getattr(app.state, "drain_since", None):
+            app.state.drain_since = utcnow_iso()
+        return _drain_status()
+
+    @app.post("/api/v1/admin/drain/resume", tags=["system"])
+    def admin_drain_resume() -> Dict[str, Any]:
+        app.state.draining = False
+        app.state.drain_since = None
+        return _drain_status()
+
     @app.delete("/api/v1/runpod/results", tags=["system"])
-    def runpod_clear_results(older_than_days: float = 30.0) -> Dict[str, Any]:
-        """A4: raw RunPod answers are kept ≥ 30 days and removed only by hand."""
+    def runpod_clear_results(
+        older_than_days: float = 30.0,
+        confirm: Optional[str] = Query(None, description="Pass confirm=all to delete everything when older_than_days < 1"),
+    ) -> Dict[str, Any]:
+        """A4: raw RunPod answers are kept ≥ 30 days and removed only by hand.
+        older_than_days < 1 requires confirm=all, otherwise every raw file would be deleted."""
         import time as _t
+        days = float(older_than_days)
+        if days < 1.0 and str(confirm or "").lower() != "all":
+            raise http_error(400, "error.results_purge_needs_confirm")
         raw_dir = settings.layout.runpod_results_dir
         n = 0
-        cutoff = _t.time() - max(0.0, float(older_than_days)) * 86400
+        cutoff = _t.time() - max(0.0, days) * 86400
         live = {t["id"] for t in rp_tickets.list(("raw_saved",) + ("submitting", "submitted", "in_queue",
                                                                   "in_progress", "cancelling", "cancel_failed"))}
         for f in raw_dir.glob("*") if raw_dir.is_dir() else []:
@@ -1025,31 +1106,31 @@ def create_app(
 
     @app.get("/api/v1/system/gpu", tags=["system"])
     def get_gpu_status() -> Dict[str, Any]:
-        """GPU / VRAM snapshot. Never fails — returns «нет данных» when unknown."""
+        """GPU / VRAM snapshot. Never fails — returns “no data” when unknown."""
         try:
             status = gpu_status()
             snap = vram_snapshot()
             return {"ok": True, **status, "vram": snap}
         except Exception:
-            return {"ok": True, "available": False, "label": "нет данных", "vram": {"label": "нет данных", "available": False}}
+            return {"ok": True, "available": False, "label": i18n_t("gpu.no_data"), "vram": {"label": i18n_t("gpu.no_data"), "available": False}}
 
     @app.post("/api/v1/system/gpu/unload", tags=["system"])
     def unload_gpu() -> Dict[str, Any]:
         """Unload the TTS model, run gc, call torch.cuda.empty_cache, return free VRAM before and after.
 
-        The UI button «Освободить память GPU» calls this endpoint. Missing torch/CUDA
-        yields «нет данных» and a 200 — the server never crashes.
+        The UI button “Free GPU memory” calls this endpoint. Missing torch/CUDA
+        yields “no data” and a 200 — the server never crashes.
         """
         try:
             result = backend.free_vram()
             if not result.get("available"):
-                result["label"] = result.get("label") or "нет данных"
+                result["label"] = result.get("label") or i18n_t("gpu.no_data")
             return result
         except Exception:
-            snap = {"label": "нет данных", "available": False, "free_mib": None, "total_mib": None}
+            snap = {"label": i18n_t("gpu.no_data"), "available": False, "free_mib": None, "total_mib": None}
             return {
                 "available": False,
-                "label": "нет данных",
+                "label": i18n_t("gpu.no_data"),
                 "before": snap,
                 "after": snap,
                 "unloaded": False,
@@ -1070,10 +1151,10 @@ def create_app(
                             continue
                         cloned.append({
                             "id": "clone:%s:%s" % (proj["id"], ch["id"]),
-                            "name": ch.get("name") or "Клон",
+                            "name": ch.get("name") or "Clone",
                             "kind": "cloned",
                             "gender": vp.get("gender") or "other",
-                            "style_tags": vp.get("style_tags") or ["клон"],
+                            "style_tags": vp.get("style_tags") or ["clone"],
                             "project_id": proj["id"],
                             "project_name": proj.get("name"),
                             "character_id": ch["id"],
@@ -1109,7 +1190,7 @@ def create_app(
             ],
             "presets": presets,
             "cloned": cloned,
-            "note": "Режим выбирается в профиле персонажа (voice_profile.mode). В памяти держится только одна модель; смена режима сначала выгружает предыдущую.",
+            "note": i18n_t("qwen.mode_note"),
         }
 
     # ----- projects -----
@@ -1228,7 +1309,7 @@ def create_app(
         out["min"], out["max"] = tempo_mod.TEMPO_MIN, tempo_mod.TEMPO_MAX
         out["engine"] = tempo_mod.pick_engine(settings.get("tempo_engine"))
         out["effective"] = {lid: tempos.line_tempo(lid) for lid in tempos.line_scene}
-        # the timeline's «с темпом экспорта» view: every clip through the same warp as the render
+        # the timeline's “at export tempo” view: every clip through the same warp as the render
         items: List[Dict[str, Any]] = []
         for tr in store.list_tracks(project_id):
             for c in tr.get("clips") or store.list_clips(project_id, track_id=tr["id"]):
@@ -1278,7 +1359,7 @@ def create_app(
             elif level == "line":
                 ids = body.get("ids") or ([body.get("id")] if body.get("id") else [])
                 if not ids:
-                    raise HTTPException(status_code=422, detail="укажите реплику")
+                    raise http_error(422, "error.line_required")
                 for lid in ids:
                     store.set_line_tempo(project_id, str(lid), value)
             else:
@@ -1368,15 +1449,14 @@ def create_app(
         store.get_project(project_id)
         mode = (mode or "replace").strip().lower()
         if mode not in ("replace", "append"):
-            raise HTTPException(status_code=422, detail="mode: replace или append")
+            raise http_error(422, "error.mode_replace_or_append")
         if mode == "replace" and str(confirm_replace or "").lower() not in ("1", "true", "yes"):
             existing = store.list_lines(project_id)
             voiced = sum(1 for ln in existing if ln.get("audio_path"))
             if voiced:
                 raise HTTPException(status_code=409, detail={
                     "code": "replace_needs_confirm",
-                    "message": "Импорт с заменой удалит все сцены, реплики и дубли проекта. "
-                               "Подтвердите замену или выберите «Добавить сцены в проект».",
+                    "message": i18n_t("error.replace_needs_confirm"),
                     "scenes": len(store.list_scenes(project_id)), "lines": len(existing), "voiced": voiced})
         if mode == "append" and after_scene_id:
             try:
@@ -1394,7 +1474,7 @@ def create_app(
         appended: Optional[Dict[str, Any]] = None
         if mode == "append":
             if not entities["scenes"]:
-                raise HTTPException(status_code=422, detail="в тексте не найдено ни одной сцены")
+                raise http_error(422, "error.no_scenes_in_text")
             appended = store.append_script(project_id, entities["acts"], entities["scenes"], entities["characters"],
                                            entities["lines"], after_scene_id=after_scene_id or None)
         else:
@@ -1478,13 +1558,13 @@ def create_app(
 
     @app.delete("/api/v1/projects/{project_id}/characters/{character_id}", tags=["characters"], status_code=204)
     def delete_character(project_id: str, character_id: str) -> Response:
-        """pc-run-fixes-6: remove a character WITHOUT lines (voice setup «Убрать»); 409 otherwise."""
+        """pc-run-fixes-6: remove a character WITHOUT lines (voice setup “Remove”); 409 otherwise."""
         try:
             store.delete_character(project_id, character_id)
         except KeyError as exc:
             raise _http_keyerror(exc)
         except ValueError as exc:
-            raise HTTPException(status_code=409, detail="нельзя убрать: %s" % exc)
+            raise http_error(409, "error.cannot_remove", exc=exc)
         return Response(status_code=204)
 
     @app.post("/api/v1/projects/{project_id}/characters/{character_id}/reference", tags=["characters"])
@@ -1505,12 +1585,12 @@ def create_app(
         filename = file.filename or "reference.wav"
         suffix = Path(filename).suffix.lower()
         if suffix not in {".wav", ".mp3", ".m4a", ".aac"}:
-            raise HTTPException(status_code=422, detail="поддерживаются wav, mp3, m4a")
+            raise http_error(422, "error.audio_types_wav_mp3_m4a")
         raw = await file.read()
         if not raw:
-            raise HTTPException(status_code=422, detail="пустой файл")
+            raise http_error(422, "error.empty_file")
         if len(raw) > 10 * 1024 * 1024:
-            raise HTTPException(status_code=422, detail="файл больше 10 МБ")
+            raise http_error(422, "error.file_over_10mb")
         import subprocess
         import tempfile
         layout = store.layout
@@ -1539,18 +1619,15 @@ def create_app(
                 if duration > 15 and duration <= refcheck.MAX_UPLOAD_SEC:
                     pass  # handled below with a trim suggestion (pc-run-fixes-6, do_utra #4)
                 else:
-                    raise HTTPException(
-                        status_code=422,
-                        detail="референс должен длиться от 3 до 15 секунд (сейчас %.1f с)" % duration,
-                    )
+                    raise http_error(422, "error.reference_duration", duration=duration)
             conv = subprocess.run(
                 ["ffmpeg", "-y", "-i", str(src), "-ac", "1", "-ar", "24000", str(converted)],
                 capture_output=True, text=True,
             )
             if conv.returncode != 0 or not converted.is_file():
-                raise HTTPException(status_code=422, detail="не удалось преобразовать аудио (нужен ffmpeg)")
+                raise http_error(422, "error.ffmpeg_convert_failed")
             # pc-run-fixes-5 #4: loudness/length check (a −36.5 dBFS reference made every
-            # КИРА line 0.16 s of silence); optional normalization on request.
+            # KIRA line 0.16 s of silence); optional normalization on request.
             ref_samples, ref_rate = read_pcm16_mono(converted)
             source_rel = None
             trim_info = None
@@ -1559,7 +1636,8 @@ def create_app(
                 # propose the best 12 s (most speech, least noise) plus a waveform to pick from.
                 a, b = refcheck.best_window(ref_samples, ref_rate)
                 raise HTTPException(status_code=422, detail={
-                    "message": "запись длиннее 15 с (%.1f с): выберите отрезок 3–15 с — лучший найден автоматически" % duration,
+                    "code": "error.recording_too_long",
+                    "message": i18n_t("error.recording_too_long", duration=duration),
                     "too_long": True,
                     "duration_sec": round(len(ref_samples) / ref_rate, 2),
                     "suggested": {"start": a, "end": b},
@@ -1573,7 +1651,7 @@ def create_app(
                     a = max(0.0, float(trim_start or 0.0))
                     b = min(full_dur, float(trim_end if trim_end is not None else full_dur))
                 if b - a < refcheck.MIN_SEC - 0.01 or b - a > refcheck.MAX_SEC + 0.01:
-                    raise HTTPException(status_code=422, detail="отрезок %.1f–%.1f с: нужно от 3 до 15 с" % (a, b))
+                    raise http_error(422, "error.segment_duration", a=a, b=b)
                 if full_dur > 15 or a > 0 or b < full_dur:
                     # keep the whole upload next to the reference (the trim can be redone)
                     full_bytes = converted.read_bytes()
@@ -1627,7 +1705,7 @@ def create_app(
         updated["reference_check"] = ref_check
         if ref_check["warnings"]:
             logging.getLogger("localplaytts").warning(
-                "референс персонажа %s: %s", character.get("name") or character_id, "; ".join(ref_check["warnings"]))
+                "character %s reference: %s", character.get("name") or character_id, "; ".join(ref_check["warnings"]))
         return updated
 
     def _reference_file(project_id: str, character_id: str):
@@ -1639,7 +1717,7 @@ def create_app(
             raise _http_keyerror(exc)
         path = resolve_voice_reference(store.layout, project_id, character.get("voice_profile") or {})
         if path is None or not Path(path).is_file():
-            raise HTTPException(status_code=404, detail="у персонажа нет референса")
+            raise http_error(404, "error.character_no_reference")
         return character, Path(path)
 
     @app.get("/api/v1/projects/{project_id}/characters/{character_id}/reference/check", tags=["characters"])
@@ -1651,7 +1729,7 @@ def create_app(
         try:
             return refcheck.check_file(path)
         except (ValueError, OSError) as exc:
-            raise HTTPException(status_code=422, detail="не удалось прочитать референс: %s" % exc)
+            raise http_error(422, "error.reference_read_failed", exc=exc)
 
     def _process_reference(project_id: str, character_id: str, op: str) -> Dict[str, Any]:
         """Normalize / denoise the reference in place, keeping the file as uploaded.
@@ -1666,7 +1744,7 @@ def create_app(
         character, path = _reference_file(project_id, character_id)
         project_dir = store.layout.project_dir(project_id).resolve()
         if project_dir not in path.resolve().parents:
-            raise HTTPException(status_code=422, detail="референс вне папки проекта — обработайте его вручную")
+            raise http_error(422, "error.reference_outside_project")
         vp = dict(character.get("voice_profile") or {})
         before = refcheck.check_file(path)
         backup = None
@@ -1693,7 +1771,7 @@ def create_app(
 
     @app.post("/api/v1/projects/{project_id}/characters/{character_id}/reference/denoise", tags=["characters"])
     def denoise_character_reference(project_id: str, character_id: str) -> Dict[str, Any]:
-        """pc-run-fixes-6 (do_utra #2): «Очистить от шума» — highpass 80 Hz + afftdn (ffmpeg,
+        """pc-run-fixes-6 (do_utra #2): “Denoise” — highpass 80 Hz + afftdn (ffmpeg,
         already required for uploads; pure-Python noise gate if it fails) + normalization.
         The upload is kept as .orig (restore-original puts it back)."""
         return _process_reference(project_id, character_id, "denoise")
@@ -1711,7 +1789,7 @@ def create_app(
         rel = vp.get("reference_original_path")
         orig = (project_dir / rel) if rel else None
         if orig is None or not orig.is_file() or project_dir not in orig.resolve().parents:
-            raise HTTPException(status_code=404, detail="исходный файл референса не сохранён")
+            raise http_error(404, "error.reference_original_missing")
         path.write_bytes(orig.read_bytes())
         vp.pop("reference_original_path", None)
         if vp.pop("reference_backup_reason", None) == "replaced":
@@ -1739,7 +1817,7 @@ def create_app(
 
         §13.6 #6: the reference it replaces is never lost — it is kept as
         ``<id>.orig.<sha12>.wav`` (same scheme as normalization) together with its transcript and
-        file name, and «Вернуть прежний образец» (restore-original) puts both back."""
+        file name, and “Restore the previous sample” (restore-original) puts both back."""
         from localplaytts.audio import refcheck
 
         try:
@@ -1783,7 +1861,7 @@ def create_app(
     @app.post("/api/v1/projects/{project_id}/characters/{character_id}/reference/copy-from",
               tags=["characters"])
     def copy_character_reference(project_id: str, character_id: str, body: CopyReferenceBody) -> Dict[str, Any]:
-        """pc-run-fixes-6 (manual §11 #8): «Назначить» a cloned voice to another character copies
+        """pc-run-fixes-6 (manual §11 #8): “Assign” a cloned voice to another character copies
         the reference file and its transcript into the target project. §13.6 #6: the target's
         previous reference is backed up (restore-original)."""
         src_char, src_path = _reference_file(body.project_id, body.character_id)
@@ -1813,7 +1891,7 @@ def create_app(
         av = voice_editor.avatar_path(vid) if vid else None
         if av is not None:
             return FileResponse(av, media_type="image/webp", filename=av.name)
-        raise HTTPException(status_code=404, detail="у персонажа нет аватара")
+        raise http_error(404, "error.character_no_avatar")
 
     @app.post("/api/v1/projects/{project_id}/characters/{character_id}/avatar", tags=["characters"])
     async def set_character_avatar(project_id: str, character_id: str, file: UploadFile = File(...)) -> Dict[str, Any]:
@@ -1855,12 +1933,12 @@ def create_app(
             raise _http_keyerror(exc)
         rel = (character.get("voice_profile") or {}).get("reference_audio_path")
         if not rel:
-            raise HTTPException(status_code=404, detail="нет референсного аудио")
+            raise http_error(404, "error.no_reference_audio")
         from localplaytts.paths import resolve_media_path
 
         path = resolve_media_path(store.layout, project_id, rel)
         if path is None or not path.is_file():
-            raise HTTPException(status_code=404, detail="файл референса не найден")
+            raise http_error(404, "error.reference_file_missing")
         return FileResponse(path, media_type="audio/wav", filename=path.name)
 
     @app.get("/api/v1/projects/{project_id}/lines", tags=["lines"], response_model=List[LineOut])
@@ -2045,7 +2123,7 @@ def create_app(
         except KeyError as exc:
             raise _http_keyerror(exc)
 
-    # ---- pc-run-fixes-7: SFX cue sheet import («Импорт SFX-разметки») ----
+    # ---- pc-run-fixes-7: SFX cue sheet import (“Import SFX markup”) ----
     @app.post("/api/v1/projects/{project_id}/sfx/import", tags=["tracks"])
     def import_sfx_cues(
         project_id: str,
@@ -2058,9 +2136,9 @@ def create_app(
         try:
             sheet = json.loads(file.file.read().decode("utf-8"))
         except Exception:
-            raise HTTPException(status_code=400, detail="нужен JSON SFX-разметки (cues)")
+            raise http_error(400, "error.sfx_json_required")
         if not isinstance(sheet, dict):
-            raise HTTPException(status_code=400, detail="нужен JSON SFX-разметки (cues)")
+            raise http_error(400, "error.sfx_json_required")
         try:
             return sfx_cues.import_sheet(store, project_id, sheet, scene_id=scene_id or None,
                                          files_dir=Path(files_dir) if files_dir else None)
@@ -2075,10 +2153,10 @@ def create_app(
         filename = file.filename or "cue.wav"
         suffix = Path(filename).suffix.lower()
         if suffix not in {".wav", ".mp3", ".flac", ".aiff", ".aif", ".ogg"}:
-            raise HTTPException(status_code=400, detail="нужен файл wav, mp3, flac, aiff или ogg")
+            raise http_error(400, "error.audio_types_sfx")
         raw = file.file.read()
         if not raw:
-            raise HTTPException(status_code=400, detail="пустой файл")
+            raise http_error(400, "error.empty_file")
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / ("cue" + suffix)
@@ -2127,15 +2205,15 @@ def create_app(
             raise _http_keyerror(exc)
         allowed = {"music", "sfx", "atmosphere"}
         if (track.get("type") or "") not in allowed:
-            raise HTTPException(status_code=400, detail="загрузка аудио доступна для дорожек Музыка, SFX и Атмосфера")
+            raise http_error(400, "error.upload_track_types")
         filename = file.filename or "clip.wav"
         suffix = Path(filename).suffix.lower()
         if suffix not in {".wav", ".mp3", ".flac"}:
-            raise HTTPException(status_code=400, detail="нужен файл wav, mp3 или flac")
+            raise http_error(400, "error.audio_types_wav_mp3_flac")
         import tempfile
         raw = file.file.read()
         if not raw:
-            raise HTTPException(status_code=400, detail="пустой файл")
+            raise http_error(400, "error.empty_file")
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / ("upload" + suffix)
             src.write_bytes(raw)
@@ -2185,16 +2263,16 @@ def create_app(
             try:
                 ln = store.get_line(project_id, lid)
             except KeyError:
-                skipped.append({"line_id": lid, "reason": "реплика не найдена"})
+                skipped.append({"line_id": lid, "reason": i18n_t("skip.line_not_found")})
                 continue
             text = ln.get("marked_text") or ln.get("original_text") or ""
             ch = chars.get(ln.get("character_id") or "")
             if not is_speakable(text, ln.get("line_type"), character_name=(ch or {}).get("name")):
-                skipped.append({"line_id": lid, "reason": "нечего произносить", "text": text[:80]})
+                skipped.append({"line_id": lid, "reason": i18n_t("skip.nothing_to_speak"), "text": text[:80]})
                 continue
             will_synth = force or not ln.get("audio_path") or ln.get("status") != "ready"
             if not will_synth:
-                skipped.append({"line_id": lid, "reason": "уже готова (без «включая готовые»)", "text": text[:80]})
+                skipped.append({"line_id": lid, "reason": i18n_t("skip.already_ready"), "text": text[:80]})
                 continue
             if main_paid or (ch and routes_to_fish(ch.get("voice_profile"))):
                 paid_ids.append(lid)
@@ -2224,12 +2302,16 @@ def create_app(
             est["auto_retry"] = retry
             est["usd_max"] = round(est["usd_total"] * (1 + retry), 4)
             est["requests"] = est["jobs"]
-            est["text"] = "реплик %d, запросов %d, ≈$%.3f%s" % (
-                len(paid_ids), est["jobs"], est["usd_total"],
-                (" (максимум $%.3f с повторами)" % est["usd_max"]) if retry else "")
+            est["text"] = i18n_t(
+                "estimate.lines_jobs",
+                lines=len(paid_ids),
+                jobs=est["jobs"],
+                usd=est["usd_total"],
+                retry=i18n_t("estimate.retry_suffix", usd=est["usd_max"]) if retry else "",
+            )
         elif paid_ids:
             est = {"engine": "fish", "jobs": 0, "usd_each": 0.0, "usd_total": 0.0, "paid": False, "requests": 0,
-                   "usd_max": 0.0, "auto_retry": 0, "text": "все куски уже оплачены — из кэша кусков"}
+                   "usd_max": 0.0, "auto_retry": 0, "text": i18n_t("estimate.chunks_cached")}
         else:
             est = {"engine": "free", "jobs": 0, "usd_each": 0.0, "usd_total": 0.0, "paid": False}
         est["cached_pieces"] = cached_pieces
@@ -2241,7 +2323,7 @@ def create_app(
 
     @app.post("/api/v1/projects/{project_id}/generate/estimate", tags=["tts"])
     def generate_estimate(project_id: str, body: GenerateRequest) -> Dict[str, Any]:
-        """pc7: price before «Всю сцену» / re-voice: paid (runpod_fish) jobs + ledger cost; a paid
+        """pc7: price before “The whole scene” / re-voice: paid (runpod_fish) jobs + ledger cost; a paid
         batch gets a single-use confirm_token for POST /generate. Nothing is sent."""
         try:
             store.get_project(project_id)
@@ -2262,6 +2344,8 @@ def create_app(
             gest = _generation_estimate(project_id, body.scope, body.target_ids, body.force)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
+        if gest.get("paid") or gest.get("needs_confirm"):
+            _refuse_if_draining()
         if gest.get("needs_confirm"):
             _need_confirm("generate", gest, body.confirm_token, gest["scope_sig"])
         if body.require_voice:
@@ -2273,9 +2357,13 @@ def create_app(
             missing = [row for row in _voice_check(project_id) if row["character_id"] in used and not row["ok"]]
             if missing:
                 raise HTTPException(status_code=409, detail={
-                    "message": "у %d персонаж%s не задан голос: %s" % (
-                        len(missing), "а" if len(missing) == 1 else "ей",
-                        "; ".join("%s — %s" % (m["name"], m["problem"]) for m in missing)),
+                    "code": "error.voices_missing",
+                    "message": i18n_t(
+                        "error.voices_missing",
+                        n=len(missing),
+                        suffix=i18n_t("error.character_suffix_one") if len(missing) == 1 else i18n_t("error.character_suffix_many"),
+                        names="; ".join("%s — %s" % (m["name"], m["problem"]) for m in missing),
+                    ),
                     "characters": missing,
                 })
         try:
@@ -2283,7 +2371,7 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
         except CUDAOOMError as exc:
-            raise HTTPException(status_code=507, detail=str(exc) or OOM_HINT)
+            raise HTTPException(status_code=507, detail={"code": "cuda_oom", "message": str(exc) or i18n_t("error.cuda_oom"), "hint": i18n_t("error.free_gpu")})
         except QwenNotAvailable as exc:
             raise HTTPException(status_code=503, detail=str(exc))
 
@@ -2320,9 +2408,9 @@ def create_app(
         params = dict(line.get("params") or {})
         take = next((t for t in params.get("takes") or [] if t.get("audio_path") == body.audio_path), None)
         if take is None:
-            raise HTTPException(status_code=404, detail="такого дубля у реплики нет")
+            raise http_error(404, "error.take_not_on_line")
         if not (store.layout.project_dir(project_id) / take["audio_path"]).is_file():
-            raise HTTPException(status_code=404, detail="файл дубля не найден")
+            raise http_error(404, "error.take_file_missing")
         if take.get("duration_sec"):
             params["duration_sec"] = take["duration_sec"]
         params.pop("tts_error", None)
@@ -2337,7 +2425,7 @@ def create_app(
 
     @app.patch("/api/v1/projects/{project_id}/lines/{line_id}/takes", tags=["tts"])
     def label_take(project_id: str, line_id: str, body: TakeLabelBody) -> Dict[str, Any]:
-        """pc7 D6: give a kept take a label («Fish ×1.5, тише» …); empty label removes it."""
+        """pc7 D6: give a kept take a label (“Fish ×1.5, quieter” …); empty label removes it."""
         try:
             line = store.get_line(project_id, line_id)
         except KeyError as exc:
@@ -2346,7 +2434,7 @@ def create_app(
         takes = [dict(t) for t in params.get("takes") or []]
         take = next((t for t in takes if t.get("audio_path") == body.audio_path), None)
         if take is None:
-            raise HTTPException(status_code=404, detail="такого дубля у реплики нет")
+            raise http_error(404, "error.take_not_on_line")
         label = (body.label or "").strip()[:80]
         if label:
             take["label"] = label
@@ -2363,10 +2451,10 @@ def create_app(
         except KeyError as exc:
             raise _http_keyerror(exc)
         if not any(t.get("audio_path") == path for t in (line.get("params") or {}).get("takes") or []):
-            raise HTTPException(status_code=404, detail="такого дубля у реплики нет")
+            raise http_error(404, "error.take_not_on_line")
         f = store.layout.project_dir(project_id) / path
         if not f.is_file():
-            raise HTTPException(status_code=404, detail="файл дубля не найден")
+            raise http_error(404, "error.take_file_missing")
         return FileResponse(f, media_type="audio/wav", filename=f.name)
 
     @app.get("/api/v1/projects/{project_id}/jobs", tags=["tts"])
@@ -2433,10 +2521,10 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
         except CUDAOOMError as exc:
-            raise HTTPException(status_code=507, detail=str(exc) or OOM_HINT)
+            raise HTTPException(status_code=507, detail={"code": "cuda_oom", "message": str(exc) or i18n_t("error.cuda_oom"), "hint": i18n_t("error.free_gpu")})
         except QwenNotAvailable as exc:
             raise HTTPException(status_code=503, detail=str(exc))
-        queue._log("INFO", "Повтор задачи %s → %s" % (job_id, new_job["id"]))
+        queue._log("INFO", "Retrying job %s → %s" % (job_id, new_job["id"]))
         return _enrich_job(project_id, new_job)
 
     @app.get("/api/v1/jobs", tags=["tts"])
@@ -2514,7 +2602,7 @@ def create_app(
             vp = dict(vp, mode="custom_voice", qwen_speaker=speaker)
         elif mode == "voice_design":
             if not str(vp.get("voice_description") or "").strip():
-                raise HTTPException(status_code=422, detail="опишите голос словами — без описания прослушать нечего")
+                raise http_error(422, "error.describe_voice_preview")
             speaker = None
         elif mode == "fish_design":
             return _fish_preview(body, vp)
@@ -2523,7 +2611,7 @@ def create_app(
 
             ref_path = _ref_audio(vp, store.layout, body.project_id) if body.project_id else None
             if ref_path is None or not Path(ref_path).is_file():
-                raise HTTPException(status_code=422, detail="сначала загрузите образец голоса (3–15 с)")
+                raise http_error(422, "error.upload_voice_sample_first")
             vp = _voice_with_resolved_ref(vp, ref_path)
             speaker = None
         seed = body.seed if body.seed is not None else PREVIEW_SEED
@@ -2600,7 +2688,7 @@ def create_app(
         if body.fish_voice_id:
             fv = fish_lib.get(body.fish_voice_id)
             if fv is None:
-                raise HTTPException(status_code=404, detail="Fish-голос «%s» не найден" % body.fish_voice_id)
+                raise http_error(404, "error.fish_voice_not_found", id=body.fish_voice_id)
             fish_voice_id = fv["id"]
             vp = {k: v for k, v in vp.items() if k not in ("temperature", "top_p")}
             vp.update(profile_for(fv))
@@ -2611,21 +2699,20 @@ def create_app(
         elif routes_to_fish(vp) and str(vp.get("mode") or "").lower() in ("clone", "base", "base_clone"):
             rp = _ref_audio(vp, store.layout, body.project_id) if body.project_id else None
             if rp is None or not Path(rp).is_file():
-                raise HTTPException(status_code=422, detail="у персонажа нет образца голоса для Runpod")
+                raise http_error(422, "error.character_no_runpod_sample")
             ref_path, transcript = Path(rp), str(vp.get("reference_transcript") or "")
             if not transcript.strip():
-                raise HTTPException(status_code=422, detail="Drama 3: нужен текст образца (карточка персонажа)")
+                raise http_error(422, "error.drama3_sample_text")
             fish_voice_id = vp.get("fish_voice_id")
         if ref is not None:  # pc7 voice editor: the voice's anchor (or a candidate take) as the reference
             ref_path, transcript = Path(ref[0]), str(ref[1] or "")
             if not transcript.strip():
-                raise HTTPException(status_code=422, detail="у якоря нет текста (что звучит в записи)")
+                raise http_error(422, "error.anchor_no_text")
         if body.voice_description is not None:
             vp["voice_description"] = body.voice_description
         desc = "" if ref_path else fish_description(vp)
         if not ref_path and not desc:
-            raise HTTPException(status_code=422, detail="опишите голос словами — без описания Drama 3 выберет "
-                                                        "случайный тембр")
+            raise http_error(422, "error.drama3_need_description")
         phrase = (body.text or sample_text or PREVIEW_PHRASE).strip()[:600]
         seed = body.seed if body.seed is not None else vp.get("seed")
         seed = int(seed if seed is not None else PREVIEW_SEED) & 0x7FFFFFFF
@@ -2637,7 +2724,7 @@ def create_app(
                            split_ms=100000)
         spoken = " ".join(p["text"] for p in pieces if p.get("spoken")).strip()
         if not spoken:
-            raise HTTPException(status_code=422, detail="нечего произносить")
+            raise http_error(422, "error.nothing_to_speak")
         text = with_voice_tag(spoken, desc) if desc else spoken
         sig = {"b": "runpod_fish", "t": text, "seed": seed, "temp": temp, "top_p": top_p,
                "ref": file_digest(ref_path) if ref_path else None, "rt": transcript or None,
@@ -2704,9 +2791,9 @@ def create_app(
         try:
             dest = previews.path(name)
         except ValueError:
-            raise HTTPException(status_code=404, detail="образец ещё не сгенерирован")
+            raise http_error(404, "error.sample_not_generated")
         if not dest.is_file():
-            raise HTTPException(status_code=404, detail="образец ещё не сгенерирован")
+            raise http_error(404, "error.sample_not_generated")
         return FileResponse(dest, media_type="audio/wav", filename=dest.name)
 
     @app.get("/api/v1/tts/previews/stats", tags=["tts"])
@@ -2716,8 +2803,8 @@ def create_app(
 
     @app.delete("/api/v1/tts/previews", tags=["tts"])
     def clear_previews(include_paid: int = 0) -> Dict[str, Any]:
-        """«Очистить кэш прослушиваний»: free previews (re-made on demand); paid Fish previews only
-        with ``include_paid=1`` («и платные (N файлов, ≈$X)») — pc-run-fixes-10 F."""
+        """“Clear preview cache”: free previews (re-made on demand); paid Fish previews only
+        with ``include_paid=1`` (“and paid (N files, ≈$X)”) — pc-run-fixes-10 F."""
         return previews.clear(include_paid=bool(include_paid))
 
     # ----- §13.6 #3: model warm-up and load status ---------------------------------------
@@ -2809,7 +2896,7 @@ def create_app(
         return card
 
     def _anchor_source(a: Any) -> Any:
-        """None → «снять якорь»; {"preview": name} (compare take) or {"draft": id} (batch variant)."""
+        """None → “clear the anchor”; {"preview": name} (compare take) or {"draft": id} (batch variant)."""
         if a is None:
             return None
         if isinstance(a, dict) and a.get("draft"):
@@ -2817,22 +2904,22 @@ def create_app(
                 d = voice_drafts.draft(str(a["draft"]))
                 src = voice_drafts.draft_path(d["id"])
             except KeyError:
-                raise HTTPException(status_code=404, detail="вариант не найден")
+                raise http_error(404, "error.variant_not_found")
             if not src.is_file():
-                raise HTTPException(status_code=404, detail="файл варианта не найден")
+                raise http_error(404, "error.variant_file_missing")
             return {"path": src, "text": a.get("text") or d.get("spoken") or d.get("text") or "",
-                    "seed": d.get("seed"), "from": "%s, вариант seed %s" % (d.get("batch_label") or "пакет", d.get("seed")),
+                    "seed": d.get("seed"), "from": i18n_t("label.variant_seed", label=d.get("batch_label") or i18n_t("label.batch"), seed=d.get("seed")),
                     "duration_s": (d.get("duration_ms") or 0) / 1000.0 or None}
         if isinstance(a, dict) and a.get("preview"):
             try:
                 src = previews.path(str(a["preview"]))
             except ValueError:
-                raise HTTPException(status_code=404, detail="дубль не найден")
+                raise http_error(404, "error.take_not_found")
             if not src.is_file():
-                raise HTTPException(status_code=404, detail="дубль не найден — прослушайте ещё раз")
+                raise http_error(404, "error.take_not_found_retry")
             meta = previews.meta(str(a["preview"]))
             return {"path": src, "text": a.get("text") or meta.get("spoken_plain") or "",
-                    "seed": meta.get("seed"), "from": "вариант %s" % a["preview"],
+                    "seed": meta.get("seed"), "from": i18n_t("label.variant", **{"id": a["preview"]}),
                     "duration_s": meta.get("duration_s")}
         return "keep"
 
@@ -2846,7 +2933,7 @@ def create_app(
     @app.post("/api/v1/voice-editor/voices", tags=["voice-editor"], status_code=201)
     def ve_create(body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
         """New voice; with ``anchor`` {draft|preview} a picked variant becomes its anchor right away
-        («Сохранить как голос»); the variant's seed becomes the voice's seed."""
+        (“Save as a voice”); the variant's seed becomes the voice's seed."""
         anchor = _anchor_source(body.get("anchor")) if body.get("anchor") else None
         params = dict(body.get("params") or {})
         if isinstance(anchor, dict) and anchor.get("seed") is not None:
@@ -2864,7 +2951,7 @@ def create_app(
 
     @app.put("/api/v1/voice-editor/voices/{voice_id}", tags=["voice-editor"])
     def ve_save(voice_id: str, body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
-        """Save = a new version (v1, v2, …). ``anchor``: omitted → keep; null → «снять якорь»;
+        """Save = a new version (v1, v2, …). ``anchor``: omitted → keep; null → “clear the anchor”;
         {"preview": name, "text": …} → a compare-strip take becomes the anchor."""
         anchor: Any = "keep"
         if "anchor" in body:
@@ -2905,7 +2992,7 @@ def create_app(
 
     def _estimate(engine: str, texts: List[str], n: int = 1) -> Dict[str, Any]:
         """Jobs + price from the ledger price for N takes of each text; no request is sent."""
-        texts = [t for t in texts if str(t).strip()] or ["Проверка голоса."]
+        texts = [t for t in texts if str(t).strip()] or ["Voice check."]
         n = max(1, int(n or 1))
         if engine != "fish":
             return {"engine": engine, "jobs": n * len(texts), "usd_each": 0.0, "usd_total": 0.0, "paid": False}
@@ -2928,8 +3015,13 @@ def create_app(
         if not paid_confirm.consume(token, kind, int(est["jobs"]), scope):
             raise HTTPException(status_code=428, detail={
                 "need_confirm": True, "kind": kind, "estimate": est,
-                "message": "Платное действие: %d %s ≈ $%.3f — подтвердите" % (
-                    est["jobs"], "задание" if est["jobs"] == 1 else "заданий", est["usd_total"])})
+                "code": "error.paid_confirm",
+                "message": i18n_t(
+                    "error.paid_confirm",
+                    jobs=est["jobs"],
+                    jobs_word=i18n_t("error.job_word_one") if est["jobs"] == 1 else i18n_t("error.job_word_many"),
+                    usd=est["usd_total"],
+                )})
 
     @app.post("/api/v1/voice-editor/estimate", tags=["voice-editor"])
     def ve_estimate(body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
@@ -2943,7 +3035,7 @@ def create_app(
             est["confirm_token"] = paid_confirm.issue(str(body.get("kind") or "variants"), est["jobs"], est["usd_total"])
         return est
 
-    # ----- pc7: batch variant generation («Пакетная генерация») -------------------------
+    # ----- pc7: batch variant generation (“Batch generation”) -------------------------
     # One batch = voices × phrases × seeds. Paid (Fish) batches need ONE confirm token for the
     # whole batch (POST /batches/estimate → confirm_token); jobs run in the background one by one;
     # every take is kept as a draft tied to the voice and the batch (never auto-deleted).
@@ -2962,7 +3054,7 @@ def create_app(
             d = voice_drafts.draft(did)
             path = voice_drafts.draft_path(d["id"])
         except KeyError:
-            raise HTTPException(status_code=404, detail="вариант-якорь не найден")
+            raise http_error(404, "error.anchor_variant_not_found")
         return ({"path": str(path), "text": d.get("spoken") or d.get("text") or ""},
                 int(d["seed"]) if d.get("seed") is not None else None)
 
@@ -2976,7 +3068,7 @@ def create_app(
             params = dict(full["params"], **{k: v for k, v in (item.get("params") or {}).items() if v is not None})
             apath = voice_editor.anchor_path(full["id"]) if full.get("has_anchor") else None
             anchor = {"path": str(apath), "text": (full.get("anchor") or {}).get("text") or ""} if apath else None
-            if item.get("anchor_draft"):  # «Сделать якорем» not saved yet: check the pending anchor
+            if item.get("anchor_draft"):  # “Set as anchor” not saved yet: check the pending anchor
                 anchor, seed = _draft_anchor(str(item["anchor_draft"]))
                 if seed is not None:
                     params["seed"] = seed
@@ -2988,19 +3080,19 @@ def create_app(
             anchor, seed = _draft_anchor(str(item["anchor_draft"]))
             if seed is not None:
                 params["seed"] = seed
-        return {"voice_id": None, "name": params.get("name") or "новый голос", "params": params, "version": None,
+        return {"voice_id": None, "name": params.get("name") or i18n_t("label.new_voice"), "params": params, "version": None,
                 "anchor": anchor}
 
     def _plan_batch(body: Dict[str, Any]) -> Dict[str, Any]:
         kind = str(body.get("kind") or "variants")
         voices = [_voice_for_batch(v) for v in (body.get("voices") or [])][:8]
         if not voices:
-            raise HTTPException(status_code=422, detail="выберите хотя бы один голос")
+            raise http_error(422, "error.select_at_least_one_voice")
         texts = [str(t).strip()[:600] for t in (body.get("texts") or []) if str(t).strip()][:MAX_TEXTS]
         if kind == "stability" and not texts:
             texts = list(STABILITY_PHRASES)
         if not texts:
-            texts = ["Добрый вечер. Сегодня тихая ночь, и мне есть что рассказать."]
+            texts = ["\u0414\u043E\u0431\u0440\u044B\u0439 \u0432\u0435\u0447\u0435\u0440. \u0421\u0435\u0433\u043E\u0434\u043D\u044F \u0442\u0438\u0445\u0430\u044F \u043D\u043E\u0447\u044C, \u0438 \u043C\u043D\u0435 \u0435\u0441\u0442\u044C \u0447\u0442\u043E \u0440\u0430\u0441\u0441\u043A\u0430\u0437\u0430\u0442\u044C."]
         use_anchor = bool(body.get("use_anchor", kind == "stability"))
         rng = _random.Random(body.get("rng_seed"))
         jobs: List[Dict[str, Any]] = []
@@ -3008,12 +3100,11 @@ def create_app(
             p = v["params"]
             engine = str(p.get("engine") or "fish")
             if engine == "fish" and not (use_anchor and v["anchor"]) and not str(p.get("description") or "").strip():
-                raise HTTPException(status_code=422, detail="«%s»: опишите голос словами — без описания Drama 3 "
-                                                            "выберет случайный тембр" % v["name"])
+                raise http_error(422, "error.voice_need_description", name=v["name"])
             if use_anchor and kind == "stability" and not v["anchor"]:
-                raise HTTPException(status_code=422, detail="«%s»: сначала сделайте вариант якорем" % v["name"])
+                raise http_error(422, "error.voice_need_anchor", name=v["name"])
             if engine == "qwen" and not p.get("qwen_speaker"):
-                raise HTTPException(status_code=422, detail="«%s»: выберите готовый голос Qwen" % v["name"])
+                raise http_error(422, "error.voice_need_qwen_preset", name=v["name"])
             if body.get("seeds"):
                 seeds = [int(x) & 0x7FFFFFFF for x in body["seeds"]][:16]
             elif body.get("seed_from") is not None and body.get("seed_to") is not None:
@@ -3031,8 +3122,7 @@ def create_app(
                 for si, sd in enumerate(seeds):
                     jobs.append({"v": vi, "text": t, "seed": sd, "order": len(jobs)})
         if len(jobs) > MAX_BATCH_JOBS:
-            raise HTTPException(status_code=422, detail="слишком большой пакет: %d заданий (не больше %d)"
-                                % (len(jobs), MAX_BATCH_JOBS))
+            raise http_error(422, "error.batch_too_large", n=len(jobs), max=MAX_BATCH_JOBS)
         engines = {str(v["params"].get("engine") or "fish") for v in voices}
         fish_texts = [j["text"] for j in jobs if str(voices[j["v"]]["params"].get("engine") or "fish") == "fish"]
         est = _estimate("fish", fish_texts, 1) if fish_texts else _estimate("qwen", [j["text"] for j in jobs], 1)
@@ -3066,7 +3156,7 @@ def create_app(
             out["confirm_token"] = paid_confirm.issue("batch", plan["estimate"]["jobs"],
                                                       plan["estimate"]["usd_total"], plan["sig"])
         if body.get("with_stability") and plan["kind"] == "variants":
-            # the follow-up «Проверить стабильность» of the picked anchor, priced and confirmed in the
+            # the follow-up “Check stability” of the picked anchor, priced and confirmed in the
             # same dialog (one confirm for the session); its token covers len(STABILITY_PHRASES) jobs
             st = _estimate("fish" if "fish" in plan["engines"] else "qwen", list(STABILITY_PHRASES), 1)
             st["usd_total"] = round(sum((2.0 + float(settings.get("runpod_fish_est_gpu_s_per_char") or 0.1) * len(t))
@@ -3169,10 +3259,13 @@ def create_app(
         ``sync`` (tests) runs it inline."""
         plan = _plan_batch(body)
         est = plan["estimate"]
+        if est.get("paid"):
+            _refuse_if_draining()
         if est["paid"] and not paid_confirm.consume(body.get("confirm_token"), "batch", int(est["jobs"]), plan["sig"]):
             raise HTTPException(status_code=428, detail={
                 "need_confirm": True, "kind": "batch", "estimate": est,
-                "message": "Платный пакет: %d заданий ≈ $%.3f — подтвердите" % (est["jobs"], est["usd_total"])})
+                "code": "error.paid_batch_confirm",
+                "message": i18n_t("error.paid_batch_confirm", jobs=est["jobs"], usd=est["usd_total"])})
         rec = voice_drafts.create_batch({"kind": plan["kind"], "plan": plan, "jobs": len(plan["jobs"]),
                                          "project_id": body.get("project_id"), "label": body.get("label"),
                                          "voices": _plan_public(plan)["voices"], "texts": plan["texts"],
@@ -3220,7 +3313,7 @@ def create_app(
         except KeyError as exc:
             raise _http_keyerror(exc)
         if not p.is_file():
-            raise HTTPException(status_code=404, detail="файл варианта не найден")
+            raise http_error(404, "error.variant_file_missing")
         return FileResponse(p, media_type="audio/wav", filename=p.name)
 
     @app.post("/api/v1/voice-editor/drafts/delete", tags=["voice-editor"])
@@ -3230,19 +3323,19 @@ def create_app(
         if body.get("batch_id") and body.get("unpicked"):
             ids += [d["id"] for d in voice_drafts.drafts(batch_id=str(body["batch_id"])) if not d.get("picked")]
         if not ids:
-            raise HTTPException(status_code=422, detail="нечего удалять")
+            raise http_error(422, "error.nothing_to_delete")
         return {"deleted": voice_drafts.delete_drafts(ids)}
 
     @app.post("/api/v1/voice-editor/voices/{voice_id}/assign", tags=["voice-editor"])
     def ve_assign(voice_id: str, body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
-        """«Назначить…»: the voice (current version) to several characters. Already voiced takes are
-        NOT touched — they show «сделано старой версией голоса» (voice_ref differs)."""
+        """“Assign…”: the voice (current version) to several characters. Already voiced takes are
+        NOT touched — they show “made with an older voice version” (voice_ref differs)."""
         from localplaytts.tts.fish_voices import profile_for
 
         project_id = str(body.get("project_id") or "")
         ids = [str(x) for x in body.get("character_ids") or []]
         if not project_id or not ids:
-            raise HTTPException(status_code=422, detail="выберите проект и персонажей")
+            raise http_error(422, "error.select_project_and_characters")
         try:
             full = voice_editor.get(voice_id)
         except (KeyError, VoiceEditorError) as exc:
@@ -3293,7 +3386,7 @@ def create_app(
     def ve_anchor(voice_id: str, version: Optional[int] = None):
         p = voice_editor.anchor_path(voice_id, version)
         if p is None:
-            raise HTTPException(status_code=404, detail="у голоса нет якоря")
+            raise http_error(404, "error.voice_no_anchor")
         return FileResponse(p, media_type="audio/mpeg" if p.suffix == ".mp3" else "audio/wav", filename=p.name)
 
     @app.get("/api/v1/voice-editor/voices/{voice_id}/avatar", tags=["voice-editor"])
@@ -3303,7 +3396,7 @@ def create_app(
         except (KeyError, VoiceEditorError) as exc:
             raise _ve_error(exc)
         if p is None:
-            raise HTTPException(status_code=404, detail="у голоса нет аватара")
+            raise http_error(404, "error.voice_no_avatar")
         return FileResponse(p, media_type="image/webp", filename=p.name)
 
     @app.post("/api/v1/voice-editor/voices/{voice_id}/avatar", tags=["voice-editor"])
@@ -3337,11 +3430,11 @@ def create_app(
     def ve_import(file: UploadFile = File(...)) -> Dict[str, Any]:
         raw = file.file.read(30 * 1024 * 1024 + 1)
         if len(raw) > 30 * 1024 * 1024:
-            raise HTTPException(status_code=413, detail="файл голоса больше 30 МБ")
+            raise http_error(413, "error.voice_file_over_30mb")
         try:
             payload = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
-            raise HTTPException(status_code=422, detail="файл голоса не читается (нужен .voice.json)")
+            raise http_error(422, "error.voice_file_unreadable")
         import tempfile as _tf
         tmp = Path(_tf.mkdtemp(prefix="voice-import-"))
         try:
@@ -3365,7 +3458,7 @@ def create_app(
         """The free listening sample shipped with the voice (no synthesis, no Runpod)."""
         p = fish_lib.file(voice_id, "sample") if re.match(r"^[A-Za-z0-9_.-]{1,80}$", voice_id) else None
         if p is None:
-            raise HTTPException(status_code=404, detail="у голоса нет образца")
+            raise http_error(404, "error.voice_no_sample")
         media = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".ogg": "audio/ogg",
                  ".flac": "audio/flac"}.get(p.suffix.lower(), "application/octet-stream")
         return FileResponse(p, media_type=media, filename="%s%s" % (voice_id, p.suffix.lower()))
@@ -3377,12 +3470,11 @@ def create_app(
         if body and body.folder:
             folders = [Path(body.folder).expanduser()]
             if not folders[0].is_dir():
-                raise HTTPException(status_code=404, detail="папка с голосами не найдена: %s" % folders[0])
+                raise http_error(404, "error.voice_folder_not_found", path=folders[0])
         else:
             folders = [d for d in _library_dirs() if d.is_dir()]
             if not folders:
-                raise HTTPException(status_code=404, detail="папки с голосами не найдены: %s"
-                                    % "; ".join(str(d) for d in _library_dirs()))
+                raise http_error(404, "error.voice_folders_not_found", path="; ".join(str(d) for d in _library_dirs()))
         total: Dict[str, Any] = {"added": [], "updated": [], "unchanged": [], "errors": [], "folders": []}
         for f in folders:
             r = fish_lib.import_dir(f)
@@ -3405,7 +3497,7 @@ def create_app(
 
         fv = fish_lib.get(body.voice_id)
         if fv is None:
-            raise HTTPException(status_code=404, detail="Fish-голос «%s» не найден" % body.voice_id)
+            raise http_error(404, "error.fish_voice_not_found", id=body.voice_id)
         try:
             ch = store.get_character(project_id, character_id)
         except KeyError as exc:
@@ -3479,8 +3571,8 @@ def create_app(
 
     @app.post("/api/v1/projects/{project_id}/recheck", tags=["generation"])
     def recheck_quality(project_id: str, body: RecheckBody) -> Dict[str, Any]:
-        """«Перепроверить» a voiced scene: the same check as during generation, on the audio as it is.
-        A failing line keeps its audio and status; it gets params.garble_suspect (shown as «брак?»)."""
+        """“Recheck” a voiced scene: the same check as during generation, on the audio as it is.
+        A failing line keeps its audio and status; it gets params.garble_suspect (shown as “reject?”)."""
         try:
             store.get_project(project_id)
             all_lines = store.list_lines(project_id)
@@ -3509,7 +3601,7 @@ def create_app(
     @app.post("/api/v1/projects/{project_id}/characters/{character_id}/pin-take", tags=["characters"],
               response_model=CharacterOut)
     def pin_take(project_id: str, character_id: str, body: PinTakeBody) -> Dict[str, Any]:
-        """«Закрепить дубль как голос» (the maintainer's recipe: [description] + seed → take A → take A is
+        """“Pin take as a voice” (the maintainer's recipe: [description] + seed → take A → take A is
         the reference of every other line). Pins a previewed (``preview``) or generated
         (``line_id`` [+ ``audio_path``]) take as reference_audio + reference_text, backs up the
         previous reference (restore-original), and switches the character to a clone on runpod_fish."""
@@ -3525,9 +3617,9 @@ def create_app(
             try:
                 src = previews.path(body.preview)
             except ValueError:
-                raise HTTPException(status_code=404, detail="дубль не найден")
+                raise http_error(404, "error.take_not_found")
             if not src.is_file():
-                raise HTTPException(status_code=404, detail="дубль не найден — прослушайте ещё раз")
+                raise http_error(404, "error.take_not_found_retry")
             meta = previews.meta(body.preview)
             transcript = (body.text or meta.get("spoken_plain") or "").strip()
             if meta.get("seed") is not None:
@@ -3538,7 +3630,7 @@ def create_app(
             if meta.get("fish_voice_id"):
                 extra["fish_voice_id"] = meta["fish_voice_id"]
             extra["pinned_from"] = {"preview": body.preview, "backend": meta.get("backend")}
-            filename = "дубль %s.wav" % body.preview
+            filename = i18n_t("download.take_wav", **{"id": body.preview})
         elif body.line_id:
             try:
                 line = store.get_line(project_id, body.line_id)
@@ -3547,10 +3639,10 @@ def create_app(
             project_dir = store.layout.project_dir(project_id).resolve()
             rel = body.audio_path or line.get("audio_path")
             if not rel:
-                raise HTTPException(status_code=422, detail="у реплики нет озвученного дубля")
+                raise http_error(422, "error.line_has_no_voiced_take")
             src = (project_dir / rel).resolve()
             if project_dir not in src.parents or not src.is_file():
-                raise HTTPException(status_code=404, detail="файл дубля не найден")
+                raise http_error(404, "error.take_file_missing")
             takes = (line.get("params") or {}).get("takes") or []
             take = next((t for t in takes if t.get("audio_path") == rel), {})
             transcript = (body.text or _plain_spoken(line.get("marked_text") or line.get("original_text") or "")).strip()
@@ -3558,21 +3650,20 @@ def create_app(
             if seed is not None:
                 extra["seed"] = int(seed)
             extra["pinned_from"] = {"line_id": body.line_id, "audio_path": rel}
-            filename = "дубль реплики.wav"
+            filename = i18n_t("download.line_take_wav")
         else:
-            raise HTTPException(status_code=422, detail="укажите preview или line_id")
+            raise http_error(422, "error.preview_or_line_required")
         if not transcript:
-            raise HTTPException(status_code=422, detail="нужен текст дубля (что в нём звучит)")
+            raise http_error(422, "error.take_text_required")
         try:
             samples, rate = read_pcm16_mono(src)
         except Exception:  # noqa: BLE001
-            raise HTTPException(status_code=422, detail="дубль не читается как WAV")
+            raise http_error(422, "error.take_not_wav")
         dur = len(samples) / float(rate or 1)
         if dur < refcheck.MIN_SEC - 0.05:
-            raise HTTPException(status_code=422, detail="дубль %.1f с — для образца голоса нужно от 3 с; "
-                                                        "закрепите дубль длинной реплики" % dur)
+            raise http_error(422, "error.take_too_short_for_sample", dur=dur)
         if dur > refcheck.MAX_SEC + 0.05:
-            raise HTTPException(status_code=422, detail="дубль %.1f с — длиннее 15 с, для образца слишком длинный" % dur)
+            raise http_error(422, "error.take_too_long_for_sample", dur=dur)
         return _install_reference(project_id, character_id, src.read_bytes(), filename=filename,
                                   transcript=transcript, extra=extra)
 
@@ -3656,10 +3747,7 @@ def create_app(
         ids = [i for i in (line_ids or []) if i]
         kind = classify_scope(scope, ids, len(all_lines))
         if not ids and kind != "project":
-            raise HTTPException(
-                status_code=400,
-                detail="укажите line_ids или scope=project — пустой список больше не означает весь проект",
-            )
+            raise http_error(400, "error.empty_line_ids")
         if kind == "project" and not ids:
             chosen = all_lines
         else:
@@ -3696,8 +3784,8 @@ def create_app(
                 # §2.6: unmarked lines are sent once (original_text only) — about half the input
                 entry["marked_text"] = marked
             if mode == "expand":
-                # pc-run-fixes-2 #5: «Дорасширить» sends each line's to-do (missing
-                # stress/ё/emotion/pause + the exact words) so it reaches the thresholds.
+                # pc-run-fixes-2 #5: “Expand the rest” sends each line's to-do (missing
+                # stress/yo/emotion/pause + the exact words) so it reaches the thresholds.
                 entry.update(missing_features(entry["marked_text"]))
             payload_lines.append(protect_payload_line(entry))
         return dumps({
@@ -3721,7 +3809,7 @@ def create_app(
         try:
             script = parse_text(body.text or "", fmt=body.fmt or "txt")
         except Exception as exc:  # noqa: BLE001
-            raise HTTPException(status_code=422, detail="не удалось разобрать текст: %s" % exc)
+            raise http_error(422, "error.parse_failed", exc=exc)
         char_ids = {name: new_id() for name in script.characters}
         payload_lines = []
         for sc in script.scenes:
@@ -3769,6 +3857,8 @@ def create_app(
 
     @app.post("/api/v1/projects/{project_id}/xai/requests", tags=["xai"])
     def xai_create(project_id: str, body: XAIEstimateRequest) -> Any:
+        if body.confirm:
+            _refuse_if_draining()
         _chosen, _explicit, stats = _xai_select_lines(project_id, body.line_ids, body.scope, body.text)
         ids = stats.get("line_ids") or body.line_ids
         text = _lines_text(project_id, ids, body.text, body.mode, body.scope)
@@ -3787,8 +3877,8 @@ def create_app(
         return _xai_reply(project_id, xai.ticket_view(project_id, ticket))
 
     def _limit_text(exc: LimitExceeded) -> str:
-        which = "дневной" if exc.kind == "daily" else "проектный"
-        return "xAI %s limit would be exceeded — %s лимит xAI будет превышен (с учётом «возможно потрачено»)" % (exc.kind, which)
+        kind_word = i18n_t("error.xai_limit_daily") if exc.kind == "daily" else i18n_t("error.xai_limit_project")
+        return i18n_t("error.xai_limit", kind=exc.kind, kind_word=kind_word)
 
     @app.get("/api/v1/xai/requests/{request_id}", tags=["xai"], response_model=XAIRequestLogOut)
     def xai_get(request_id: str) -> Dict[str, Any]:
@@ -3810,12 +3900,15 @@ def create_app(
         rows = store.list_xai_tickets(project_id)
         rows = [r for r in rows if not r.get("parent_ticket_id")]
         if active:
-            rows = [r for r in rows if r["status"] in ACTIVE_XAI or r["status"] == "parse_error"
+            rows = [r for r in rows if r["status"] in ACTIVE_XAI or r["status"] in ("parse_error", "failed_parse")
                     or (r.get("spend_state") == "possible" and r["status"] in ("transport_error_unknown", "expired"))]
+            # a failed_parse ticket that was resent automatically is shown through its retry ticket
+            rows = [r for r in rows if not (r["status"] == "failed_parse" and store.xai_auto_retry_of(project_id, r["id"]))]
         return [xai.ticket_view(project_id, r) for r in reversed(rows)]
 
     @app.post("/api/v1/xai/requests/{request_id}/confirm", tags=["xai"])
     def xai_confirm(request_id: str) -> Any:
+        _refuse_if_draining()
         try:
             project_id, _ = store.find_xai_log(request_id)
             ticket = xai.confirm(project_id, request_id)
@@ -3842,7 +3935,7 @@ def create_app(
 
     @app.post("/api/v1/xai/requests/{request_id}/check", tags=["xai"])
     def xai_check(request_id: str) -> Dict[str, Any]:
-        """«Проверить ответ»: poll again (free) if xAI gave a request id; else console.x.ai."""
+        """“Check the reply”: poll again (free) if xAI gave a request id; else console.x.ai."""
         try:
             project_id, _ = store.find_xai_log(request_id)
             return xai.check(project_id, request_id)
@@ -3851,7 +3944,9 @@ def create_app(
 
     @app.post("/api/v1/xai/requests/{request_id}/retry", tags=["xai"])
     def xai_retry(request_id: str, body: XAIRetryRequest) -> Any:
-        """«Повторить (≈$X)»: a NEW ticket (attempt+1). Without ``confirm`` → 409 + the estimate."""
+        """“Retry (≈$X)”: a NEW ticket (attempt+1). Without ``confirm`` → 409 + the estimate."""
+        if body.confirm:
+            _refuse_if_draining()
         try:
             project_id, _ = store.find_xai_log(request_id)
             ticket = xai.retry(project_id, request_id, confirm=body.confirm)
@@ -3867,7 +3962,7 @@ def create_app(
 
     @app.post("/api/v1/xai/requests/{request_id}/settle", tags=["xai"])
     def xai_settle(request_id: str, body: XAISettleRequest) -> Dict[str, Any]:
-        """fixes-10 J1: «проверено в console.x.ai: списано $Z» (0 = не списано)."""
+        """fixes-10 J1: “checked in console.x.ai: billed $Z” (0 = not billed)."""
         try:
             project_id, _ = store.find_xai_log(request_id)
             return xai.settle(project_id, request_id, body.charged_usd)

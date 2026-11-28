@@ -28,3 +28,11 @@ for (const name of ['localStorage', 'sessionStorage'] as const) {
     if (typeof window !== 'undefined') Object.defineProperty(window, name, { value: st, configurable: true, writable: true });
   }
 }
+
+import { beforeEach } from 'vitest';
+import { setActiveLocale } from '@/i18n';
+
+/** Default UI locale is English (SPEC §3.5). Tests that need Russian call setActiveLocale('ru'). */
+beforeEach(() => {
+  setActiveLocale('en');
+});

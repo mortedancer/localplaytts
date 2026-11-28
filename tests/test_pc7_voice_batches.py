@@ -72,8 +72,6 @@ def test_variants_batch_needs_one_confirm_and_keeps_drafts(env):
     assert r2.status_code == 428
 
 
-
-
 def test_qwen_batch_is_free_no_confirm(env):
     c, tr, pid, ch = env
     body = {"voices": [{"params": {"name": "Q", "engine": "qwen", "qwen_speaker": "Vivian"}}], "n": 2}

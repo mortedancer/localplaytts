@@ -9,7 +9,7 @@ vi.mock('@/api/client', () => ({
   api: {
     getProject: (...a: unknown[]) => getProject(...a),
     getXaiSettings: vi.fn().mockResolvedValue({}),
-    getSystemStatus: vi.fn().mockResolvedValue({ backend: 'mock', available: false, label: 'нет данных' }),
+    getSystemStatus: vi.fn().mockResolvedValue({ backend: 'mock', available: false, label: 'no data' }),
     updateXaiSettings: vi.fn(),
     unloadGpu: vi.fn(),
   },
@@ -42,8 +42,8 @@ function detail(): ProjectDetail {
     },
     acts: [{ id: 'a1', project_id: 'p1', title: 'Акт 1', order: 0 }],
     scenes: [
-      { id: 's1', project_id: 'p1', title: 'Сцена 1', order: 0, act_id: 'a1' },
-      { id: 's2', project_id: 'p1', title: 'Сцена 2', order: 1, act_id: 'a1' },
+      { id: 's1', project_id: 'p1', title: 'Scene 1', order: 0, act_id: 'a1' },
+      { id: 's2', project_id: 'p1', title: 'Scene 2', order: 1, act_id: 'a1' },
     ],
     characters: [
       { id: 'c-r', project_id: 'p1', name: 'Раневская', voice_profile: {}, default_instruct: '', color: '#c4b5fd', description: '', default_emotion: '', line_count: 0 },
@@ -81,10 +81,10 @@ describe('Editor', () => {
 
   it('shows real character line counts (Раневская — 2)', async () => {
     renderEditor();
-    await waitFor(() => expect(screen.getByTestId('char-count-Раневская')).toHaveTextContent('2 строк'));
-    expect(screen.getByTestId('char-count-Гаев')).toHaveTextContent('1 строк');
-    expect(screen.getByTestId('char-count-Лопахин')).toHaveTextContent('1 строк');
-    expect(screen.queryByText('Прочие')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('char-count-Раневская')).toHaveTextContent('2 lines'));
+    expect(screen.getByTestId('char-count-Гаев')).toHaveTextContent('1 line');
+    expect(screen.getByTestId('char-count-Лопахин')).toHaveTextContent('1 line');
+    expect(screen.queryByText('Other')).toBeNull();
   });
 
   it('filters lines by scene', async () => {
@@ -130,7 +130,7 @@ describe('Editor', () => {
       const el = played[0];
       expect(el.src).toContain('l1');
       await waitFor(() => expect(screen.getByTestId('line-play-l1')).toHaveAttribute('data-playing', 'true'));
-      expect(screen.getByTestId('line-mini-player-play')).toHaveAttribute('title', 'Пауза');
+      expect(screen.getByTestId('line-mini-player-play')).toHaveAttribute('title', 'Pause');
       // The audio advances: the right-hand player shows the playing line's time.
       Object.defineProperty(el, 'duration', { value: 2, configurable: true });
       Object.defineProperty(el, 'currentTime', { value: 1.25, configurable: true, writable: true });

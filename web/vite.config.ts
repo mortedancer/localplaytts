@@ -7,7 +7,7 @@ import { execSync } from 'node:child_process';
 const root = path.dirname(fileURLToPath(import.meta.url));
 
 // pc-run-fixes-8: the build id the API reports in /health (git HEAD, short) — a mismatch shows
-// «Приложение обновилось — перезагрузите страницу» in an open tab.
+// «The app was updated — reload the page» in an open tab.
 function buildId(): string {
   if (process.env.VITE_APP_BUILD) return process.env.VITE_APP_BUILD;
   try {

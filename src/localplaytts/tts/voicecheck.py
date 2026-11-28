@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
+from localplaytts.i18n import t
 from localplaytts.paths import resolve_voice_reference
 
 CLONE_MODES = {"clone", "base", "base_clone"}
@@ -27,24 +28,24 @@ def voice_mode(vp: Optional[Dict[str, Any]]) -> str:
 
 
 def voice_problem(layout, project_id: str, character: Dict[str, Any]) -> Optional[str]:
-    """None when the voice is usable, else a short Russian reason."""
+    """None when the voice is usable, else a short localized reason."""
     vp = character.get("voice_profile") or {}
     mode = voice_mode(vp)
     if mode == "custom_voice":
-        return None if str(vp.get("qwen_speaker") or "").strip() else "не выбран готовый голос"
+        return None if str(vp.get("qwen_speaker") or "").strip() else t("voice.problem.no_qwen_speaker")
     if mode == "fish_design":
         # voices library B: Fish Drama 3 voice = description + seed (generated via runpod_fish)
         return None if str(vp.get("voice_description") or vp.get("description") or "").strip() \
-            else "у Fish-голоса нет описания"
+            else t("voice.problem.fish_no_description")
     if mode == "voice_design":
         return None if str(vp.get("voice_description") or vp.get("description") or "").strip() \
-            else "нет описания голоса"
+            else t("voice.problem.no_description")
     if not (vp.get("reference_audio_path") or vp.get("reference_audio")):
-        return "нет образца для клона"
+        return t("voice.problem.no_clone_sample")
     try:
         ref = resolve_voice_reference(layout, project_id, vp)
     except Exception:  # noqa: BLE001
         ref = None
     if ref is None or not ref.is_file():
-        return "файл образца не найден"
+        return t("voice.problem.sample_missing")
     return None

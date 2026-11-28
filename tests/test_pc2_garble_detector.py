@@ -57,16 +57,16 @@ def test_off_by_default():
 def test_heuristics_pass_speech_and_flag_noise_and_warble():
     assert heuristic_problem(_speechlike(), SR)[0] is None
     noisy, st = heuristic_problem(_noise(), SR)
-    assert noisy and "кашу" in noisy and st["periodic_ratio"] < 0.2
+    assert noisy and "garble" in noisy and st["periodic_ratio"] < 0.2
     warble, st2 = heuristic_problem(_speechlike(jumpy=True), SR)
-    assert warble and "скачет" in warble, st2
+    assert warble and "jumps" in warble, st2
 
 
 def test_validator_uses_detector_only_when_enabled():
     text = "Ты в час ночи"  # 5 syllables, 1.6 s fits the length window
     assert validate_utterance(text, _noise(), SR).ok
     v = validate_utterance(text, _noise(), SR, settings=ON)
-    assert not v.ok and "кашу" in v.reason
+    assert not v.ok and "garble" in v.reason
     assert validate_utterance(text, _speechlike(), SR, settings=ON).ok
 
 
@@ -86,7 +86,7 @@ def test_asr_tier_with_local_model(monkeypatch):
     cfg = dict(ON, tts_garble_asr_model="medium")
     calls["heard"] = "Сначала. МОНОТО СОНОНОНО"
     p = garble_problem("С начала минут двадцать.", _speechlike(), SR, cfg)
-    assert p and "распознано" in p
+    assert p and "recognized" in p
     assert calls["init"] == ("medium", "cpu", True)  # never downloads
     calls["heard"] = "Сначала минут двадцать."
     assert garble_problem("С нача́ла мину́т два́дцать. <break:300ms>", _speechlike(), SR, cfg) is None
@@ -95,7 +95,7 @@ def test_asr_tier_with_local_model(monkeypatch):
 def test_asr_missing_falls_back_to_heuristics(monkeypatch):
     monkeypatch.setitem(sys.modules, "faster_whisper", None)  # import fails
     cfg = dict(ON, tts_garble_asr_model="medium")
-    assert "кашу" in (garble_problem("Ты в час ночи", _noise(), SR, cfg) or "")
+    assert "garble" in (garble_problem("Ты в час ночи", _noise(), SR, cfg) or "")
 
 
 AB = Path("/workspace/drama/pc_run_2711b/ab_clone2")

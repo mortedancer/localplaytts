@@ -71,7 +71,7 @@ def main():
         from faster_whisper import WhisperModel
     except Exception as exc:  # noqa: BLE001
         _err(traceback.format_exc())
-        out.write(json.dumps({"ok": False, "error": "faster_whisper не импортируется: %s" % exc},
+        out.write(json.dumps({"ok": False, "error": "faster_whisper cannot be imported: %s" % exc},
                              ensure_ascii=False) + "\n")
         return 3
     out.write(json.dumps({"ok": True, "ready": True}) + "\n")
@@ -112,7 +112,7 @@ def main():
             resp = {"ok": True, "text": " ".join(parts), "dropped": dropped}
             if over:
                 resp = {"ok": False, "timeout": True, "soft": True, "dropped": dropped,
-                        "error": "ASR не уложился в %d с" % round(deadline)}
+                        "error": "ASR did not finish in %d s" % round(deadline)}
             out.write(json.dumps(resp, ensure_ascii=False) + "\n")
         except Exception as exc:  # noqa: BLE001
             _err(traceback.format_exc())

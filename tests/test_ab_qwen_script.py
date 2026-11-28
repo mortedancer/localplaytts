@@ -14,14 +14,10 @@ sys.modules["ab_qwen"] = ab
 spec.loader.exec_module(ab)
 
 
-
-
 def test_similarity_ignores_markup_case_yo_and_stress():
     assert ab.similarity("[сухо] Тебе́ кака́я разница. <break:300ms> Ты спишь.", "тебе какая разница ты спишь") == 1.0
     assert ab.similarity("Ещё", "еще") == 1.0
     assert ab.similarity("Вот садовник прислал", "Вм. В. В.") < 0.6
-
-
 
 
 def test_clone_matrix_includes_lora_axis(tmp_path):

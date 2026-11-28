@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "ПьесаОзвучка / LocalPlayTTS — local play-dubbing web UI",
+  "description": "LocalPlayTTS — local play-dubbing web UI",
   "scripts": {
     "dev": "vite --port 4100 --strictPort --host",
     "build": "tsc --noEmit -p tsconfig.app.json && vite build",

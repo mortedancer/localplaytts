@@ -46,10 +46,10 @@ test.describe('live API with MockTTS', () => {
     expect(names).not.toContain('xai_request_log.csv');
   });
 
-  test('GPU free button shows нет данных on this box', async ({ page }) => {
+  test('GPU free button shows no data on this box', async ({ page }) => {
     await page.goto('/settings', { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Освободить память GPU' }).first().click();
-    await expect(page.getByText('нет данных').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Free GPU memory' }).first().click();
+    await expect(page.getByText('no data').first()).toBeVisible();
   });
 
   test('confirm dialog shows grok-4.3 tiers', async ({ page, request }) => {
@@ -62,7 +62,7 @@ test.describe('live API with MockTTS', () => {
       const dlg = page.getByTestId('xai-confirm-dialog');
       await expect(dlg).toBeVisible();
       await expect(dlg).toContainText(/grok-4\.3/);
-      await expect(dlg).toContainText(/короткий контекст|1\.25/);
+      await expect(dlg).toContainText(/short context|1\.25/);
       await expect(dlg).toContainText(/docs\.x\.ai/);
       await expect(dlg).not.toContainText('12 450');
       await expect(dlg).not.toContainText('$0.07');
@@ -74,7 +74,7 @@ test.describe('live API with MockTTS', () => {
   test('?confirm=1 with the xAI module off says why instead of doing nothing', async ({ page }) => {
     const ids = readIds();
     await page.goto(`/project/${ids.projectId}?confirm=1`, { waitUntil: 'networkidle' });
-    await expect(page.getByRole('alert')).toContainText('Модуль авторазметки выключен');
+    await expect(page.getByRole('alert')).toContainText('The auto-markup module is disabled');
     await expect(page.getByTestId('xai-confirm-dialog')).toHaveCount(0);
   });
 
@@ -82,14 +82,14 @@ test.describe('live API with MockTTS', () => {
     const ids = readIds();
     await page.goto(`/project/${ids.projectId}/character/${ids.characterId}`, { waitUntil: 'networkidle' });
     // pc-run-fixes-6: the modes are a radio group with Russian names; the engine name stays as a caption.
-    await expect(page.getByRole('radio', { name: /Готовый голос.*CustomVoice/ })).toBeVisible();
-    await expect(page.getByRole('radio', { name: /Голос по образцу.*Base clone/ })).toBeVisible();
-    await expect(page.getByRole('radio', { name: /Голос по описанию.*VoiceDesign/ })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Preset voice.*CustomVoice/ })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Voice from a sample.*Base clone/ })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Voice from a description.*VoiceDesign/ })).toBeVisible();
     await page.getByRole('radio', { name: /Base clone/ }).click();
     // ui-production replaced the free-text «Референсное аудио (путь)» field with an upload
     // button + the reference transcript (pc-run-fixes-5 #7: the test still expected the old field).
     await expect(page.getByTestId('char-ref-pick')).toBeVisible();
-    await expect(page.getByText('Текст записи')).toBeVisible(); // pc-run-fixes-6: plain wording
+    await expect(page.getByText('Recording transcript')).toBeVisible(); // pc-run-fixes-6: plain wording
   });
 
   test('timeline duration comes from clips and playhead starts at 0', async ({ page }) => {
@@ -104,9 +104,9 @@ test.describe('live API with MockTTS', () => {
     const ids = readIds();
     await page.goto(`/project/${ids.projectId}/character/${ids.characterId}`, { waitUntil: 'networkidle' });
     await expect(page.getByText('Piper TTS')).toHaveCount(0);
-    await expect(page.getByText('Загрузка: 12%')).toHaveCount(0);
-    await expect(page.getByText(/Движок:\s*mock/i)).toBeVisible();
-    await expect(page.getByText('GPU: нет данных').first()).toBeVisible();
+    await expect(page.getByText('Loading: 12%')).toHaveCount(0);
+    await expect(page.getByText(/Engine:\s*mock/i)).toBeVisible();
+    await expect(page.getByText('GPU: no data').first()).toBeVisible();
   });
 
   test('AboutFlow has no /project/cherry links', async ({ page }) => {
@@ -117,7 +117,7 @@ test.describe('live API with MockTTS', () => {
 
   test('settings key status is not Ключ активен without a stored key', async ({ page }) => {
     await page.goto('/settings', { waitUntil: 'networkidle' });
-    await expect(page.getByText('Ключ активен')).toHaveCount(0);
+    await expect(page.getByText('Key is active')).toHaveCount(0);
   });
 });
 

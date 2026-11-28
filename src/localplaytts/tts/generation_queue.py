@@ -48,15 +48,15 @@ def readable_error(exc: BaseException) -> str:
     if len(first) > 240:
         first = first[:239] + "…"
     if isinstance(exc, QwenNotAvailable):
-        return first or "Qwen недоступен"
+        return first or "Qwen is unavailable"
     if isinstance(exc, FileNotFoundError):
-        return "Файл не найден: %s" % (getattr(exc, "filename", None) or first)
+        return "File not found: %s" % (getattr(exc, "filename", None) or first)
     hint = ""
     low = raw.lower()
     if "deterministic" in low or "_unsafe_index" in low:
-        hint = " Выключите «Детерминированный режим torch» в Настройки → Общие → Синтез Qwen."
-    return "Ошибка синтеза (%s): %s.%s Остальные реплики синтезированы." % (
-        type(exc).__name__, first.rstrip(".") or "без текста", hint)
+        hint = " Turn off “torch deterministic mode” in Settings → General → Qwen synthesis."
+    return "Synthesis error (%s): %s.%s The other lines were synthesized." % (
+        type(exc).__name__, first.rstrip(".") or "no text", hint)
 
 
 def lora_enabled(settings: Dict[str, Any]) -> bool:
@@ -126,7 +126,7 @@ def _param_rate(params, voice):
     return None
 
 
-# pc-run-fixes-8: per-line states shown in the editor and «Очередь» (jobs.line_states)
+# pc-run-fixes-8: per-line states shown in the editor and “Queue” (jobs.line_states)
 def _file_sha1(path: Any) -> str:
     try:
         return hashlib.sha1(Path(path).read_bytes()).hexdigest() if path else ""
@@ -268,7 +268,7 @@ class GenerationQueue:
         ev = self._resume_event
         if ev is not None:
             ev.clear()
-        self._log("INFO", "Очередь приостановлена")
+        self._log("INFO", "Queue paused")
         return self.state()
 
     def resume(self) -> Dict[str, Any]:
@@ -276,7 +276,7 @@ class GenerationQueue:
         ev = self._resume_event
         if ev is not None:
             ev.set()
-        self._log("INFO", "Очередь продолжена")
+        self._log("INFO", "Queue resumed")
         return self.state()
 
     def state(self) -> Dict[str, Any]:
@@ -346,8 +346,8 @@ class GenerationQueue:
                              exc: "SynthesisQualityError") -> "SynthesisQualityError":
         """pc-run-fixes-5 #4: every attempt was (near) silence → point at the voice reference.
 
-        A quiet reference (КИРА, −36.5 dBFS) made the clone return 0.16 s of silence for every
-        line; the error only said «слишком короткий / почти тишина»."""
+        A quiet reference (KIRA, −36.5 dBFS) made the clone return 0.16 s of silence for every
+        line; the error only said “too short / almost silence”."""
         from localplaytts.audio import refcheck
 
         attempts = list(exc.attempts or [])
@@ -360,43 +360,43 @@ class GenerationQueue:
             return exc
         n = self._silent_streak.get(key, 0) + 1
         self._silent_streak[key] = n
-        name = ch.get("name") or "персонаж"
+        name = ch.get("name") or "character"
         voice = ch.get("voice_profile") or {}
         ref = _ref_audio(voice, self.store.layout, project_id)
         cloned = ref is not None or self._voice_mode(voice) in {"clone", "base", "base_clone"}
-        # pc-run-fixes-6 (do_utra #3): «Проверьте референс» only when the reference really failed
+        # pc-run-fixes-6 (do_utra #3): “Check the reference” only when the reference really failed
         # the check (loudness / noise / length / speech) or cannot be checked; a reference that
-        # passed gets other first advice (short lines, a new seed on «Озвучить» again).
+        # passed gets other first advice (short lines, a new seed on “Voice” again).
         ref_warn: List[str] = []
         ref_state = "none"
         if cloned:
             if ref is None or not Path(ref).is_file():
-                ref_state, ref_warn = "unknown", ["у персонажа нет файла образца голоса"]
+                ref_state, ref_warn = "unknown", ["the character has no voice sample file"]
             else:
                 try:
                     ref_warn = refcheck.check_file(Path(ref))["warnings"]
                     ref_state = "failed" if ref_warn else "passed"
                 except (ValueError, OSError):
-                    ref_state, ref_warn = "unknown", ["образец не читается как WAV"]
-        where = "профиль персонажа «%s» → «Референсная аудиозапись»" % name
-        streak = ("Уже %d реплик «%s» подряд — тишина." % (n, name)) if n >= 2 else "Все попытки — тишина."
+                    ref_state, ref_warn = "unknown", ["the sample cannot be read as WAV"]
+        where = "character profile “%s” → “Reference audio”" % name
+        streak = ("Already %d lines of “%s” in a row — silence." % (n, name)) if n >= 2 else "Every attempt was silence."
         if ref_state in ("failed", "unknown"):
-            hint = "Проверьте референс голоса (%s): %s. %s" % (where, "; ".join(ref_warn), streak)
+            hint = "Check the voice reference (%s): %s. %s" % (where, "; ".join(ref_warn), streak)
         elif ref_state == "passed":
             short = len(self._line_text(self.store.get_line(project_id, line_id)).split()) <= 3
-            hint = ("%sОзвучьте реплику ещё раз — повтор берёт новый seed. %s "
-                    "Образец прошёл проверку громкости и шума; если тишина у многих реплик «%s», "
-                    "попробуйте другой отрезок записи (12 с чистой речи) или «Очистить от шума»."
-                    % ("Короткая реплика: клон иногда обрывает короткие фразы сразу (0.16 с). " if short else "",
+            hint = ("%sVoice the line again — a retry uses a new seed. %s "
+                    "The sample passed the loudness and noise check; if many lines of “%s” are silent, "
+                    "try another recording excerpt (12 s of clean speech) or “Denoise”."
+                    % ("Short line: the clone sometimes cuts short phrases off immediately (0.16 s). " if short else "",
                        streak, name))
         elif n >= 2:
-            hint = ("Проверьте голос персонажа (%s): уже %d реплик «%s» подряд — тишина."
+            hint = ("Check the character voice (%s): already %d lines of “%s” in a row — silence."
                     % (where, n, name))
         else:
             return exc
         if n >= 2 or ref_state in ("failed", "unknown"):
             self._log("WARN", "«%s»: %s" % (name, hint))
-        return SynthesisQualityError("%s\nОбщие советы: %s" % (hint, exc), attempts)
+        return SynthesisQualityError("%s\nGeneral tips: %s" % (hint, exc), attempts)
 
     def _backend_for(self, voice: Dict[str, Any], project_id: str, job_id: str):
         """The backend a line of this voice is generated with (voices library B)."""
@@ -406,10 +406,10 @@ class GenerationQueue:
             if self._fish_job is not None and self._fish_job[1] == job_id:
                 return self._fish_job[0]
             if self.fish_backend_provider is None:
-                raise RunpodFatalError("Fish-голос: бэкенд runpod_fish недоступен в этой сборке", code="CONFIG")
+                raise RunpodFatalError("Fish voice: the runpod_fish backend is not available in this build", code="CONFIG")
             fish = self.fish_backend_provider()
             if hasattr(fish, "attach_log"):
-                fish.attach_log(self._log)  # pc8: «Runpod: …» lines of Fish voices in «Очередь»
+                fish.attach_log(self._log)  # pc8: «Runpod: …» lines of Fish voices in “Queue”
             fish.begin_job(project_id, job_id)
             self._fish_job = (fish, job_id)
             return fish
@@ -451,7 +451,7 @@ class GenerationQueue:
                 except KeyError:
                     pass
         if skipped_ids:
-            self._log("INFO", "пропущено строк без произносимого текста: %s" % len(skipped_ids))
+            self._log("INFO", "skipped lines with no speakable text: %s" % len(skipped_ids))
         if not speakable_ids:
             job = self.store.add_job(project_id, scope=scope, target_ids=skipped_ids or line_ids, force=force)
             self.store.update_job(
@@ -460,7 +460,7 @@ class GenerationQueue:
                 progress=1.0,
                 finished_at=utcnow_iso(),
                 produced_clip_ids=[],
-                message="пропущено: нечего произносить",
+                message="skipped: nothing to speak",
             )
             return self.store.get_job(project_id, job["id"])
         job = self.store.add_job(project_id, scope=scope, target_ids=speakable_ids, force=force)
@@ -476,7 +476,7 @@ class GenerationQueue:
         # pc-run-fixes-3 #2: an unknown scope (e.g. "lines") used to fall through and run
         # whatever it got; it is a client error now.
         if scope not in GENERATE_SCOPES:
-            raise ValueError("неизвестный scope «%s»: допустимо %s" % (scope, ", ".join(GENERATE_SCOPES)))
+            raise ValueError("unknown scope “%s”: allowed %s" % (scope, ", ".join(GENERATE_SCOPES)))
         lines = self.store.list_lines(project_id)
         if scope == "project" or not target_ids:
             if scope == "project":
@@ -606,8 +606,8 @@ class GenerationQueue:
 
         def progress_message() -> str:
             bad = len(quality_errors) + len(line_errors)
-            extra = (", брак/ошибка: %d" % bad) if bad else ""
-            return "%d из %d готово%s%s" % (counters["ok"], len(line_ids), extra, self._spend_suffix())
+            extra = (", reject/error: %d" % bad) if bad else ""
+            return "%d of %d done%s%s" % (counters["ok"], len(line_ids), extra, self._spend_suffix())
 
         def finish_line(line_id: str, state: str) -> None:
             with lock:
@@ -650,7 +650,7 @@ class GenerationQueue:
                     return
                 except RunpodFishError as exc:
                     if exc.code == "CANCELLED" and self._cancel_requested(project_id, job_id):
-                        # C: taken back from RunPod's queue by «Отмена» — not sent, not paid
+                        # C: taken back from RunPod's queue by “Cancel” — not sent, not paid
                         with lock:
                             stop["cancelled"] = True
                             not_sent.append(line_id)
@@ -672,7 +672,7 @@ class GenerationQueue:
                     with lock:
                         line_errors.append((line_id, text))
                     self._mark_line_error(project_id, line_id, text)
-                    self._log("ERROR", "строка %s: %s" % (line_id, text))
+                    self._log("ERROR", "line %s: %s" % (line_id, text))
                     finish_line(line_id, "error")
                     return
                 except RunpodFatalError as exc:
@@ -700,7 +700,7 @@ class GenerationQueue:
                     with lock:
                         line_errors.append((line_id, text))
                     self._mark_line_error(project_id, line_id, text)
-                    self._log("ERROR", "строка %s: %s" % (line_id, text))
+                    self._log("ERROR", "line %s: %s" % (line_id, text))
                     finish_line(line_id, "error")
                     return
                 self._reset_silent_streak(project_id, line_id)
@@ -729,7 +729,7 @@ class GenerationQueue:
                 # all Fish lines go to Runpod's queue at once (window K), results are checked
                 # as they come back; local lines run meanwhile, one by one, in this thread
                 k = self._fish_window(len(fish_ids))
-                self._log("INFO", "Runpod: отправляю %d реплик сразу (окно %d) — воркер не остывает между ними"
+                self._log("INFO", "RunPod: sending %d lines at once (window %d) — the worker does not go cold between them"
                           % (len(fish_ids), k))
                 pool = ThreadPoolExecutor(max_workers=k, thread_name_prefix="fish-line")
                 futures = [pool.submit(process, lid) for lid in fish_ids]
@@ -755,21 +755,21 @@ class GenerationQueue:
                 msg = progress_message()
                 rp = self._runpod_cancel_summary(job_id)
                 if rp:
-                    msg = "отменено: %s; %s" % (rp, msg)
+                    msg = "cancelled: %s; %s" % (rp, msg)
                 self.store.update_job(project_id, job_id, status="cancelled", finished_at=utcnow_iso(),
                                       progress=counters["finished"] / total, produced_clip_ids=produced,
                                       cache_hits=counters["cache_hits"], message=msg)
                 return
             if stop["fatal"] and not stop["limit"]:
                 for lid in not_sent:
-                    self._mark_line_error(project_id, lid, "не синтезировано: " + stop["fatal"])
+                    self._mark_line_error(project_id, lid, "not synthesized: " + stop["fatal"])
                     self._set_state("error", lid)
                 spend_be = self._fish_job[0] if self._fish_job else self.backend
                 spend = spend_be.job_spend() if hasattr(spend_be, "job_spend") else {}
                 self.store.update_job(
                     project_id, job_id, status="error", progress=1.0, finished_at=utcnow_iso(),
                     produced_clip_ids=produced, cache_hits=counters["cache_hits"],
-                    message="остановлено: готово %d из %d; Runpod ≈ $%.4f" % (
+                    message="stopped: done %d of %d; RunPod ≈ $%.4f" % (
                         counters["ok"], len(line_ids), float(spend.get("usd") or 0.0)),
                     error=stop["fatal"])
                 return
@@ -787,10 +787,10 @@ class GenerationQueue:
                 parts = []
                 if line_errors:
                     first_id, first_msg = line_errors[0]
-                    parts.append("Ошибка синтеза в %d репл. (первая %s): %s" % (len(line_errors), first_id, first_msg))
+                    parts.append("Synthesis error in %d line(s) (first %s): %s" % (len(line_errors), first_id, first_msg))
                 if quality_errors:
                     first_id, first_msg = quality_errors[0]
-                    parts.append("Брак синтеза в %d репл. (первая %s): %s" % (len(quality_errors), first_id, first_msg))
+                    parts.append("Synthesis rejected in %d line(s) (first %s): %s" % (len(quality_errors), first_id, first_msg))
                 bad = len(quality_errors) + len(line_errors)
                 ok = len(line_ids) - bad
                 self.store.update_job(
@@ -801,8 +801,8 @@ class GenerationQueue:
                     produced_clip_ids=produced,
                     cache_hits=counters["cache_hits"],
                     failed_lines=failed,
-                    message=("частично: готово %d из %d, с ошибкой %d%s" % (ok, len(line_ids), bad, self._spend_suffix()))
-                    if ok > 0 else ("все реплики с ошибкой: %d из %d%s" % (bad, len(line_ids), self._spend_suffix())),
+                    message=("partial: done %d of %d, with errors %d%s" % (ok, len(line_ids), bad, self._spend_suffix()))
+                    if ok > 0 else ("every line failed: %d of %d%s" % (bad, len(line_ids), self._spend_suffix())),
                     error=" | ".join(parts),
                 )
                 return
@@ -813,7 +813,7 @@ class GenerationQueue:
                 finished_at=utcnow_iso(),
                 produced_clip_ids=produced,
                 cache_hits=counters["cache_hits"],
-                message="%d из %d готово%s" % (counters["ok"], len(line_ids), self._spend_suffix()),
+                message="%d of %d done%s" % (counters["ok"], len(line_ids), self._spend_suffix()),
             )
         except Exception as exc:  # noqa: BLE001
             oom = isinstance(exc, CUDAOOMError) or is_cuda_oom(exc)
@@ -831,9 +831,8 @@ class GenerationQueue:
     def _finish_limit(self, project_id: str, job_id: str, line_ids: List[str], not_sent: List[str],
                       counters: Dict[str, int], produced: List[str], states: Dict[str, str], reason: str,
                       quality_errors: List[tuple], line_errors: List[tuple]) -> None:
-        """pc8 item 6: the job limit stopped sending. Status «partial»; the lines left are «не
-        отправлено (лимит)» (not «ошибка синтеза») and limit_info carries X of N, $ spent and
-        the estimate for the rest («Дослать остаток»)."""
+        """pc8 item 6: the job limit stopped sending. Status «partial»; the lines left are “not sent (limit)” (not “synthesis error”) and limit_info carries X of N, $ spent and
+        the estimate for the rest (“Send the remainder”)."""
         order = {lid: i for i, lid in enumerate(line_ids)}
         rest = sorted(set(not_sent), key=lambda x: order.get(x, 0))
         texts = []
@@ -845,7 +844,7 @@ class GenerationQueue:
             texts.append(self._line_text(line))
             params = dict(line.get("params") or {})
             params["tts_pending"] = "limit"
-            params["tts_error"] = "не отправлено (лимит задания Runpod)"
+            params["tts_error"] = "not sent (RunPod job limit)"
             try:
                 self.store.update_line(project_id, lid, {
                     "status": "stale" if line.get("audio_path") else "marked", "params": params})
@@ -864,24 +863,24 @@ class GenerationQueue:
                 "usd": round(float(spend.get("usd") or 0.0), 4), "limit_usd": spend.get("limit"),
                 "remaining_ids": rest, "remaining": len(rest), "remaining_usd": round(rest_usd, 4),
                 "bad": len(quality_errors) + len(line_errors), "reason": reason[:400]}
-        failed = [{"line_id": lid, "kind": "not_sent", "message": "не отправлено (лимит)"} for lid in rest]
+        failed = [{"line_id": lid, "kind": "not_sent", "message": "not sent (limit)"} for lid in rest]
         failed += [{"line_id": lid, "kind": "quality" if (lid, msg) in quality_errors else "error",
                     "message": msg[:500]} for lid, msg in line_errors + quality_errors]
         self.store.update_job(
             project_id, job_id, status="partial", progress=1.0, finished_at=utcnow_iso(),
             produced_clip_ids=produced, cache_hits=counters["cache_hits"], failed_lines=failed,
             limit_info=info,
-            message="лимит задания: озвучено %d из %d, потрачено ≈ $%.4f; осталось %d ≈ $%.4f" % (
+            message="job limit: voiced %d of %d, spent ≈ $%.4f; remaining %d ≈ $%.4f" % (
                 counters["ok"], len(line_ids), info["usd"], len(rest), rest_usd),
             error=reason[:500])
 
     # ----- pc-run-fixes-10 A5/E: restart recovery ------------------------------------------------
-    INTERRUPTED_MSG = "API перезапущен; ответы RunPod, которые уже в пути, подхватываются"
+    INTERRUPTED_MSG = "The API was restarted; in-flight RunPod replies are being picked up"
 
     def recover_after_restart(self, tickets: Any = None, ledger: Any = None) -> Dict[str, int]:
         """At startup (before the queue runs): jobs left «running»/«queued»/«cancelling» by the
         previous process → «interrupted»; lines «generating» without a live ticket → back to their
-        previous state with «прервано»; lines WITH a live ticket stay «generating» — the poller
+        previous state with “interrupted”; lines WITH a live ticket stay «generating» — the poller
         applies the answer when it comes."""
         from localplaytts.paid.runpod_tickets import ACTIVE as RP_ACTIVE
         live: Dict[Tuple[str, str], Dict[str, Any]] = {}
@@ -891,7 +890,7 @@ class GenerationQueue:
             for t in tickets.list(("submitting",)):
                 if not tickets.owned_by_someone(t["id"]):
                     tickets.claim(t["id"], ("submitting",), "submit_unknown", spend_state="possible",
-                                  error="API перезапущен во время отправки — задание могло быть принято и оплачено")
+                                  error="The API was restarted during submit — the job may have been accepted and billed")
             for t in tickets.list(RP_ACTIVE + ("raw_saved",)):
                 if t.get("project_id") and t.get("line_id"):
                     live[(t["project_id"], t["line_id"])] = t
@@ -909,9 +908,9 @@ class GenerationQueue:
             for job in jobs:
                 if job.get("status") in ("running", "queued", "cancelling"):
                     waiting = sum(1 for (p_, _l), t in live.items() if p_ == pid and t.get("gen_job_id") == job["id"])
-                    msg = self.INTERRUPTED_MSG + ((" (в пути: %d)" % waiting) if waiting else "")
+                    msg = self.INTERRUPTED_MSG + ((" (in flight: %d)" % waiting) if waiting else "")
                     if job.get("status") == "queued":
-                        msg = "API перезапущен до начала задания — запустите его снова (платные реплики — с новым подтверждением цены)"
+                        msg = "The API was restarted before the job began — run it again (paid lines need a new price confirmation)"
                     self.store.update_job(pid, job["id"], status="interrupted", finished_at=utcnow_iso(),
                                           message=msg)
                     if ledger is not None and job.get("status") != "queued":
@@ -920,7 +919,7 @@ class GenerationQueue:
                                 ledger.update(job["id"], status="interrupted")
                         except Exception:  # noqa: BLE001
                             pass
-                    self._log("WARN", "задание %s: %s" % (job["id"][:8], msg))
+                    self._log("WARN", "job %s: %s" % (job["id"][:8], msg))
                     n_jobs += 1
             try:
                 lines = self.store.list_lines(pid)
@@ -933,12 +932,12 @@ class GenerationQueue:
                 params = dict(ln.get("params") or {})
                 if t is not None:
                     params["tts_pending"] = "runpod"
-                    params["tts_error"] = "прервано рестартом API — ждём ответ RunPod (тикет %s), он будет применён" % t["id"][:8]
+                    params["tts_error"] = "interrupted by an API restart — waiting for a RunPod reply (ticket %s); it will be applied" % t["id"][:8]
                     if t.get("seed") is not None and params.get("fish_resume_seed") is None:
                         params["fish_resume_seed"] = int(t["seed"])
                     self.store.update_line(pid, ln["id"], {"params": params, "status": "generating"})
                     continue
-                params["tts_error"] = "прервано рестартом API"
+                params["tts_error"] = "interrupted by an API restart"
                 self.store.update_line(pid, ln["id"], {"status": "stale" if ln.get("audio_path") else "marked",
                                                        "params": params})
                 n_lines += 1
@@ -947,13 +946,13 @@ class GenerationQueue:
     def apply_recovered_ticket(self, ticket: Dict[str, Any], tickets: Any) -> str:
         """A5: an answer saved by the poller (nobody waited for it). Into the piece cache always;
         a one-piece line whose text/voice did not change gets it as its current take
-        (``applied``); otherwise it is kept as a «восстановленный дубль» (``orphaned_applied``).
+        (``applied``); otherwise it is kept as a “recovered take” (``orphaned_applied``).
         Nothing is thrown away."""
         tid = ticket["id"]
         pid, lid = ticket.get("project_id"), ticket.get("line_id")
         raw = Path(ticket.get("raw_path") or "")
         if not raw.is_file():
-            tickets.update(tid, error="сырой ответ не найден")
+            tickets.update(tid, error="raw reply not found")
             return "error"
         rate = int(ticket.get("sample_rate") or self.settings.get("sample_rate") or 24000)
         if not pid or not lid:
@@ -962,7 +961,7 @@ class GenerationQueue:
         try:
             line = self.store.get_line(pid, lid)
         except KeyError:
-            tickets.claim(tid, ("raw_saved",), "orphaned_applied", error="реплика удалена — ответ сохранён в %s" % raw.name)
+            tickets.claim(tid, ("raw_saved",), "orphaned_applied", error="the line was deleted — the reply was saved in %s" % raw.name)
             return "orphaned_applied"
         from localplaytts.tts.runpod_fish import RunpodFishTTS
         rel = "audio/clips/%s_rp_%s.wav" % (lid, tid[:8])
@@ -979,7 +978,7 @@ class GenerationQueue:
         dur = max(0.001, len(samples) / float(srate or rate))
         take = {"audio_path": rel, "duration_sec": round(dur, 3), "seed": ticket.get("seed"), "created_at": utcnow_iso(),
                 "source": "recovered", "engine": "runpod_fish", "paid": True, "ticket_id": tid,
-                "label": "восстановлен после рестарта", "usd": ticket.get("usd")}
+                "label": "recovered after a restart", "usd": ticket.get("usd")}
         same = ticket.get("line_sha1") and ticket.get("line_sha1") == self.line_sig(pid, line)
         whole = int(ticket.get("piece_total") or 1) == 1
         if same and whole:
@@ -994,7 +993,7 @@ class GenerationQueue:
             except Exception:  # noqa: BLE001
                 pass
             tickets.claim(tid, ("raw_saved",), "applied", take_path=rel)
-            self._log("INFO", "Runpod: ответ тикета %s (%s) пришёл после рестарта — применён к реплике %s"
+            self._log("INFO", "RunPod: the reply for ticket %s (%s) arrived after a restart — applied to line %s"
                       % (tid[:8], ticket.get("remote_id"), lid))
             return "applied"
         # changed line, or one piece of a several-piece line: keep it, never throw it away
@@ -1005,12 +1004,12 @@ class GenerationQueue:
         params.pop("tts_pending", None)
         upd: Dict[str, Any] = {"params": params, "status": line.get("status") or "marked"}
         if line.get("status") == "generating":
-            params["tts_error"] = ("прервано рестартом — ответ RunPod сохранён%s; повторный запуск возьмёт готовые куски без оплаты"
-                                   % ("" if whole else " (кусок %s/%s)" % ((ticket.get("piece_index") or 0) + 1, ticket.get("piece_total"))))
+            params["tts_error"] = ("interrupted by a restart — the RunPod reply was saved%s; a rerun will reuse finished chunks without billing"
+                                   % ("" if whole else " (chunk %s/%s)" % ((ticket.get("piece_index") or 0) + 1, ticket.get("piece_total"))))
             upd["status"] = "stale" if line.get("audio_path") else "marked"
         self.store.update_line(pid, lid, upd)
         tickets.claim(tid, ("raw_saved",), "orphaned_applied", take_path=rel if whole else None)
-        self._log("INFO", "Runpod: ответ тикета %s сохранён как восстановленный дубль реплики %s" % (tid[:8], lid))
+        self._log("INFO", "RunPod: the reply for ticket %s was saved as a recovered take of line %s" % (tid[:8], lid))
         return "orphaned_applied"
 
     def _sync_spend_message(self, project_id: str, job_id: str, entry: Dict[str, Any]) -> None:
@@ -1024,11 +1023,11 @@ class GenerationQueue:
         usd = float(entry.get("usd") or 0.0)
         possibly = float(entry.get("possibly_spent_usd") or 0.0)
         msg = str(job.get("message") or "")
-        tail = " (с простоем воркера)" if entry.get("idle_tail_s") else ""
-        extra = (" + ≈ $%.4f могли списать" % possibly) if possibly > 0 else ""
-        new = _re.sub(r"Runpod ≈ \$[0-9.]+", "Runpod ≈ $%.4f%s%s" % (usd, tail, extra), msg, count=1)
-        new = _re.sub(r"потрачено ≈ \$[0-9.]+", "потрачено ≈ $%.4f%s%s" % (usd, tail, extra), new, count=1)
-        new = _re.sub(r"потрачено \$[0-9.]+", "потрачено $%.4f%s%s" % (usd, tail, extra), new, count=1)
+        tail = " (including worker idle time)" if entry.get("idle_tail_s") else ""
+        extra = (" + ≈ $%.4f may have been charged" % possibly) if possibly > 0 else ""
+        new = _re.sub(r"(Run[Pp]od) ≈ \$[0-9.]+", lambda m: "%s ≈ $%.4f%s%s" % (m.group(1), usd, tail, extra), msg, count=1)
+        new = _re.sub(r"spent ≈ \$[0-9.]+", "spent ≈ $%.4f%s%s" % (usd, tail, extra), new, count=1)
+        new = _re.sub(r"spent \$[0-9.]+", "spent $%.4f%s%s" % (usd, tail, extra), new, count=1)
         if new != msg:
             try:
                 self.store.update_job(project_id, job_id, message=new)
@@ -1052,7 +1051,7 @@ class GenerationQueue:
         return t
 
     def _runpod_cancel_summary(self, job_id: str) -> str:
-        """C: «снято из очереди RunPod: K, доработали и сохранены: J, потрачено $Y»."""
+        """C: “cancelled from the RunPod queue: K, finished and saved: J, spent $Y”."""
         tickets = self._tickets()
         if tickets is None:
             return ""
@@ -1062,17 +1061,17 @@ class GenerationQueue:
         k = sum(1 for t in rows if t["status"] == "cancelled" and not t.get("exec_ms"))
         j = sum(1 for t in rows if t["status"] in ("applied", "raw_saved", "orphaned_applied"))
         usd = sum(float(t.get("usd") or 0) for t in rows)
-        return "снято из очереди RunPod: %d, доработали и сохранены: %d, потрачено $%.4f" % (k, j, usd)
+        return "cancelled from the RunPod queue: %d, finished and saved: %d, spent $%.4f" % (k, j, usd)
 
     def _spend_suffix(self) -> str:
-        """runpod-fish: « · Runpod ≈ $0.0123 из $1.00» for job messages (empty for local backends)."""
+        """runpod-fish: “ · RunPod ≈ $0.0123 of $1.00” for job messages (empty for local backends)."""
         be = self._fish_job[0] if self._fish_job else self.backend
         if not hasattr(be, "job_spend"):
             return ""
         spend = be.job_spend() or {}
         if not spend.get("requests"):
             return ""
-        return " · Runpod ≈ $%.4f из $%g" % (float(spend.get("usd") or 0.0), float(spend.get("limit") or 0.0))
+        return " · RunPod ≈ $%.4f of $%g" % (float(spend.get("usd") or 0.0), float(spend.get("limit") or 0.0))
 
     def _mark_line_error(self, project_id: str, line_id: str, text: str) -> None:
         try:
@@ -1086,7 +1085,7 @@ class GenerationQueue:
             pass
 
     def _attach_rejected(self, project_id: str, line_id: str, params: Dict[str, Any]) -> int:
-        """B1: paid takes rejected by the check go into the line's «Дубли» even when the line
+        """B1: paid takes rejected by the check go into the line's “Takes” even when the line
         failed (they can be listened to and picked with takes/select)."""
         rej = list(getattr(self._tl, "rejected", None) or [])
         if not rej:
@@ -1101,7 +1100,7 @@ class GenerationQueue:
             line = self.store.get_line(project_id, line_id)
             params = dict(line.get("params") or {})
             kept = self._attach_rejected(project_id, line_id, params)
-            params["tts_error"] = ("брак — платный дубль сохранён (%d), его можно прослушать и выбрать в «Дубли». " % kept
+            params["tts_error"] = ("rejected — the paid take was kept (%d); you can listen and pick it in Takes. " % kept
                                    if kept else "") + str(exc)
             params["tts_check"] = exc.attempts
             self.store.update_line(project_id, line_id, {"status": "error", "params": params})
@@ -1211,15 +1210,15 @@ class GenerationQueue:
             if verdict.ok:
                 self._drop_tmp(tmp)
                 if attempt:
-                    self._log("INFO", "повтор %d (seed %d) дал нормальный результат" % (attempt, request.seed))
+                    self._log("INFO", "retry %d (seed %d) produced a normal result" % (attempt, request.seed))
                 return samples, rate, request.seed
             if paid:
-                # pc-run-fixes-10 B1: a paid take rejected by the check is KEPT as a «брак» take
+                # pc-run-fixes-10 B1: a paid take rejected by the check is KEPT as a “rejected” take
                 self._keep_rejected(tmp, verdict, request.seed, result, rate, len(samples))
             else:
                 self._drop_tmp(tmp)
-            self._log("WARN", "попытка %d/%d: %s%s" % (attempt + 1, retries + 1, verdict.reason,
-                                                     " — платный дубль сохранён" if paid else ""))
+            self._log("WARN", "attempt %d/%d: %s%s" % (attempt + 1, retries + 1, verdict.reason,
+                                                     " — the paid take was kept" if paid else ""))
         # pc7 D9 (setting tts_short_line_context): a short line said together with the
         # neighbouring phrase, then only its own words are kept (ASR word times or energy cut).
         if enabled and context and bool(short_lines.setting(self.settings, "tts_short_line_context")) \
@@ -1256,14 +1255,14 @@ class GenerationQueue:
                 elif paid:
                     self._drop_tmp(tmp)
                 if v2.ok:
-                    self._log("INFO", "короткая реплика «%s» озвучена вместе с соседней фразой (seed %d, срез: %s)"
-                              % (text.strip()[:40], request.seed, "по словам ASR" if how == "asr" else "по паузе"))
+                    self._log("INFO", "short line “%s” was voiced together with the neighbouring phrase (seed %d, slice: %s)"
+                              % (text.strip()[:40], request.seed, "according to ASR" if how == "asr" else "on a pause"))
                     self._short_fix = {"method": "context", "cut": how, "seed": request.seed}
                     return cut, rate, request.seed
                 verdict = v2
         raise SynthesisQualityError(
-            "%s Попыток: %d. Попробуйте другой seed/голос или включите/выключите ускорения "
-            "в Настройки → Qwen." % (verdict.reason if verdict else "", retries + 1),
+            "%s Attempts: %d. Try another seed/voice or toggle the accelerations "
+            "in Settings → Qwen." % (verdict.reason if verdict else "", retries + 1),
             attempts,
         )
 
@@ -1287,7 +1286,7 @@ class GenerationQueue:
     def _keep_rejected(self, tmp: Path, verdict: Any, seed: int, result: Any, rate: int, n_samples: int,
                        reason: Optional[str] = None, context: bool = False) -> None:
         """B1: move a rejected PAID take to audio/clips/<line>_rej_<id>.wav and remember it for the
-        line's «Дубли» (status «rejected», reason, ASR similarity, seed, ticket)."""
+        line's “Takes” (status “rejected”, reason, ASR similarity, seed, ticket)."""
         ctx = getattr(self._tl, "ctx", None)
         line_id = getattr(self._tl, "line_id", None)
         if ctx is None or not line_id:
@@ -1306,11 +1305,11 @@ class GenerationQueue:
         meta = getattr(result, "meta", None) or {}
         piece = getattr(self._tl, "piece", None) or {}
         take = {"audio_path": rel, "status": "rejected", "paid": True, "engine": "runpod_fish",
-                "reason": (reason or getattr(verdict, "reason", "") or "брак по проверке")[:300],
+                "reason": (reason or getattr(verdict, "reason", "") or "failed the quality check")[:300],
                 "asr_similarity": d.get("similarity", d.get("asr_similarity")), "seed": seed,
                 "ticket_id": meta.get("ticket_id"), "usd": meta.get("usd"), "created_at": utcnow_iso(),
                 "duration_sec": round(n_samples / float(rate or 24000), 3), "source": "rejected",
-                "label": "брак по проверке", "context": context or None}
+                "label": "failed the quality check", "context": context or None}
         if piece.get("total", 1) > 1:
             take["piece"] = "%d/%d" % (piece.get("index", 0) + 1, piece["total"])
         rej = getattr(self._tl, "rejected", None)
@@ -1355,7 +1354,7 @@ class GenerationQueue:
                 if use_cache and cached.is_file():
                     try:
                         samples, last_rate = read_pcm16_mono(cached)
-                        self._log("INFO", "Runpod: кусок %d/%d строки %s взят из кэша кусков — без оплаты"
+                        self._log("INFO", "RunPod: chunk %d/%d of line %s came from the chunk cache — not billed"
                                   % (idx + 1, spoken_total, line_id))
                     except Exception:  # noqa: BLE001
                         samples = None
@@ -1378,7 +1377,7 @@ class GenerationQueue:
                     if fish_desc and voice.get("seed") is not None:
                         request.seed_locked = True  # noqa: dataclass field
                     request.dedupe_base = base
-                    request.reuse_done = use_cache   # «Перегенерировать» pays for a new take
+                    request.reuse_done = use_cache   # “Regenerate” pays for a new take
                     request.ticket_ctx = {"kind": "line", "project_id": project_id, "line_id": line_id,
                                           "piece_index": idx, "piece_total": spoken_total, "line_sha1": line_sig,
                                           "piece_base": base, "gen_job_id": job_id}
@@ -1461,7 +1460,7 @@ class GenerationQueue:
                 self.store.update_line(project_id, line_id, {"status": "skipped"})
             except KeyError:
                 pass
-            self._log("INFO", "строка %s пропущена: нечего произносить" % line_id)
+            self._log("INFO", "line %s skipped: nothing to speak" % line_id)
             return {"line_id": line_id, "skipped": True, "cache_hit": False}
         self.store.update_line(project_id, line_id, {"status": "generating"})
         self._set_state("synth")
@@ -1471,8 +1470,8 @@ class GenerationQueue:
                 character = self.store.get_character(project_id, line["character_id"])
             except KeyError:
                 character = None
-        # Only the speaker's own name (and aliases) can be a leading cue: «Кира. Ты в
-        # порядке?» said by ФЁДОР is a vocative and must be spoken (pc-run-fixes, «До утра»).
+        # Only the speaker's own name (and aliases) can be a leading cue: “Kira. Are you
+        # all right?” said by FYODOR is a vocative and must be spoken (pc-run-fixes, “Until Morning”).
         if character:
             names = [character.get("name")] + [str(a) for a in (character.get("aliases") or [])]
         else:
@@ -1488,7 +1487,7 @@ class GenerationQueue:
         fish_voice = is_fish_voice(voice) and getattr(line_backend, "name", "") == "runpod_fish"
         fish_desc = fish_description(voice) if fish_voice else ""
         if fish_voice and not fish_desc and not (voice.get("reference_audio_path") or voice.get("reference_audio")):
-            raise ValueError("у Fish-голоса нет описания — выберите голос в библиотеке заново")
+            raise ValueError("the Fish voice has no description — pick the voice in the library again")
         params = line.get("params") or {}
         self._short_fix = None
         short_ctx = self._short_context(project_id, line, marked)
@@ -1554,7 +1553,7 @@ class GenerationQueue:
         # is derived from the cache key (text, voice, model, params), so the same job
         # always produces the same take and the cache key itself is unchanged.
         gen_seed = int(seed) if seed is not None else (int(key[:8], 16) & 0x7FFFFFFF)
-        # pc-run-fixes-6 (do_utra #1): pressing «Озвучить» again on a bad line gave the very same
+        # pc-run-fixes-6 (do_utra #1): pressing “Voice” again on a bad line gave the very same
         # 3 bad takes (seed from the text, retries at fixed offsets). The first synthesis of a
         # line stays deterministic; every later real synthesis (cache bypassed) starts from a new
         # base seed derived from the run number, recorded on the take.
@@ -1595,7 +1594,7 @@ class GenerationQueue:
             params = dict(params)
             params["gen_runs"] = gen_run + 1
             try:
-                # persisted now, so a run that ends in «брак» counts too (status stays «generating»:
+                # persisted now, so a run that ends in “rejected” counts too (status stays «generating»:
                 # a params patch alone would flip it to «stale» — pc10 restart recovery needs it)
                 self.store.update_line(project_id, line_id, {"params": params, "status": "generating"})
             except KeyError:
@@ -1609,11 +1608,11 @@ class GenerationQueue:
                     warn_key = (job_id, (character or {}).get("id"))
                     if warn_key not in self._noref_warned:
                         self._noref_warned.add(warn_key)
-                        self._log("WARN", "Runpod/Drama 3: у персонажа «%s» нет референса голоса — тембр будет "
-                                  "случайным от реплики к реплике; задайте клон в карточке персонажа"
-                                  % ((character or {}).get("name") or "без имени"))
+                        self._log("WARN", "RunPod/Drama 3: character “%s” has no voice reference — the timbre will be "
+                                  "random from line to line; set a clone on the character card"
+                                  % ((character or {}).get("name") or "no name"))
                 if not drama_pieces:
-                    raise ValueError("после разметки не осталось произносимого текста")
+                    raise ValueError("no speakable text remained after markup")
                 spoken_total = sum(1 for p in drama_pieces if p.get("spoken"))
                 spoken_idx = -1
                 voice_sig = json.dumps({"desc": fish_desc, "ref": str(ref_path or ""),
@@ -1719,11 +1718,11 @@ class GenerationQueue:
              "run": (gen_run + 1) if not cache_hit else None,
              "created_at": utcnow_iso(), "mode": self._voice_mode(voice),
              "speaker": voice.get("qwen_speaker") or None, "voice_ref": voice.get("voice_ref") or None,
-             # pc7 D6: what this take is (shown in «Дубли»)
+             # pc7 D6: what this take is (shown in “Takes”)
              "source": "cache" if cache_hit else "generation", "engine": backend_name,
              "rate": plan.get("rate"),
              "voice_name": voice.get("voice_name") or voice.get("fish_voice_id") or voice.get("qwen_speaker") or None})
-        # pc7: which editor voice version made this take («сделано старой версией голоса» badge)
+        # pc7: which editor voice version made this take (“made with an old voice version” badge)
         if voice.get("voice_ref"):
             stored_params["voice_ref"] = voice.get("voice_ref")
         else:

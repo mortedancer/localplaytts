@@ -36,7 +36,7 @@ const FISH = [
 const ch = { id: 'c1', project_id: 'p1', name: 'Анна', voice_profile: { mode: 'custom_voice', qwen_speaker: 'Vivian' }, default_instruct: '', color: '#f00' } as unknown as Character;
 const lines = [
   { id: 'l1', character_id: 'c1', marked_text: '[тихо] Доброе утро.', original_text: 'Доброе утро.' },
-  { id: 'l2', character_id: 'x', marked_text: 'Чужая реплика', original_text: '' },
+  { id: 'l2', character_id: 'x', marked_text: 'Чужая line', original_text: '' },
 ] as unknown as Line[];
 
 const item = (k: string): CompareItem => ({ key: k, label: k, kind: 'fish', url: 'u' + k, text: 't' });
@@ -95,10 +95,10 @@ describe('VoiceLibrary', () => {
     fireEvent.click(screen.getByTestId('t-listen-qwen-Ryan'));
     await waitFor(() => expect(previewVoice).toHaveBeenCalledWith(expect.objectContaining({ mode: 'custom_voice', speaker: 'Ryan', text: 'Доброе утро.' })));
     fireEvent.change(screen.getByTestId('t-text-source'), { target: { value: 'custom' } });
-    fireEvent.change(screen.getByTestId('t-custom-text'), { target: { value: 'Мой текст' } });
+    fireEvent.change(screen.getByTestId('t-custom-text'), { target: { value: 'Мой text' } });
     await waitFor(() => expect(screen.getByTestId('t-listen-qwen-Aiden')).not.toBeDisabled());
     fireEvent.click(screen.getByTestId('t-listen-qwen-Aiden'));
-    await waitFor(() => expect(previewVoice).toHaveBeenCalledWith(expect.objectContaining({ speaker: 'Aiden', text: 'Мой текст' })));
+    await waitFor(() => expect(previewVoice).toHaveBeenCalledWith(expect.objectContaining({ speaker: 'Aiden', text: 'Мой text' })));
     fireEvent.click(screen.getByTestId('t-assign-qwen-Ryan'));
     await waitFor(() => expect(patchCharacter).toHaveBeenCalledWith('p1', 'c1', { voice_profile: expect.objectContaining({ mode: 'custom_voice', qwen_speaker: 'Ryan' }) }));
   });
@@ -131,17 +131,17 @@ describe('pc6 library: sample, pin take, cache, warm-up', () => {
   });
 
   it('engine status label: loading with elapsed, else preparing', () => {
-    expect(listenLabel(5, { state: 'loading', mode: 'custom_voice', elapsed_s: 41 })).toContain('Загружаю модель (готовые голоса)… 41 с');
-    expect(listenLabel(3, { state: 'ready' })).toBe('Готовлю… 3 с');
-    expect(listenLabel(0, null)).toBe('Готовлю…');
+    expect(listenLabel(5, { state: 'loading', mode: 'custom_voice', elapsed_s: 41 })).toContain('Loading the model (preset voices)… 41 s');
+    expect(listenLabel(3, { state: 'ready' })).toBe('Preparing… 3 s');
+    expect(listenLabel(0, null)).toBe('Preparing…');
   });
 
   it('warm-up on mount, anchored/design badges, free sample, pin a preview, clear cache', async () => {
     const onAssigned = vi.fn();
     pinTake.mockResolvedValue({ ...ch, voice_profile: { mode: 'clone', backend: 'runpod_fish' } });
     render(<VoiceLibrary projectId="p1" character={ch} lines={lines} testPrefix="t" onAssigned={onAssigned} />);
-    expect(await screen.findByTestId('t-voice-fish-vc-F1')).toHaveTextContent('Fish · дубль закреплён');
-    expect(screen.getByTestId('t-voice-fish-vf-B')).toHaveTextContent('Fish · по описанию');
+    expect(await screen.findByTestId('t-voice-fish-vc-F1')).toHaveTextContent('Fish · take pinned');
+    expect(screen.getByTestId('t-voice-fish-vf-B')).toHaveTextContent('Fish · from description');
     expect(warmupEngine).toHaveBeenCalledWith('custom_voice');
     expect(screen.queryByTestId('t-sample-vf-B')).toBeNull();
     fireEvent.click(screen.getByTestId('t-sample-vc-F1'));
@@ -152,7 +152,7 @@ describe('pc6 library: sample, pin take, cache, warm-up', () => {
     fireEvent.click(pinBtn);
     await waitFor(() => expect(pinTake).toHaveBeenCalledWith('p1', 'c1', { preview: 'fish-abc123' }));
     expect(onAssigned).toHaveBeenCalled();
-    await waitFor(() => expect(screen.getByTestId('t-cache')).toHaveTextContent('3 файлов, 3.0 МБ'));
+    await waitFor(() => expect(screen.getByTestId('t-cache')).toHaveTextContent('3 files, 3.0 MB'));
     fireEvent.click(screen.getByTestId('t-cache-clear'));
     await waitFor(() => expect(clearPreviewCache).toHaveBeenCalled());
   });

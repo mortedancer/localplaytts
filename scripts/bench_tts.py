@@ -27,10 +27,8 @@ from localplaytts.tts.qwen import QwenTTS  # noqa: E402
 from localplaytts.tts import qwen_fast  # noqa: E402
 
 VARIANTS = [v for v in ("baseline", "loop", "graph", "graph2") if "--only" not in sys.argv or v in sys.argv[sys.argv.index("--only") + 1].split(",")]
-PHRASE = "Привет, это короткая проверка скорости."
-STRESS = "За́мок стои́т на холме́, а ма́стер почини́л замо́к."
-
-
+PHRASE = "\u041F\u0440\u0438\u0432\u0435\u0442, \u044D\u0442\u043E \u043A\u043E\u0440\u043E\u0442\u043A\u0430\u044F \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u0438."
+STRESS = "\u0417\u0430Ì\u043C\u043E\u043A \u0441\u0442\u043E\u0438Ì\u0442 \u043D\u0430 \u0445\u043E\u043B\u043C\u0435Ì, \u0430 \u043C\u0430Ì\u0441\u0442\u0435\u0440 \u043F\u043E\u0447\u0438\u043D\u0438Ì\u043B \u0437\u0430\u043C\u043EÌ\u043A."
 class GpuPoll:
     def __init__(self):
         self.samples = []
@@ -97,7 +95,7 @@ def main() -> int:
     out_dir = Settings().layout.root / "smoke"
     out_dir.mkdir(parents=True, exist_ok=True)
     ref = out_dir / "custom_voice.wav"
-    ref_text = "Привет! Это проверка голоса CustomVoice: сегодня тихий вечер, и мы читаем пьесу."
+    ref_text = "\u041F\u0440\u0438\u0432\u0435\u0442! \u042D\u0442\u043E \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0433\u043E\u043B\u043E\u0441\u0430 CustomVoice: \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0442\u0438\u0445\u0438\u0439 \u0432\u0435\u0447\u0435\u0440, \u0438 \u043C\u044B \u0447\u0438\u0442\u0430\u0435\u043C \u043F\u044C\u0435\u0441\u0443."
     print("CUDA_LAUNCH_BLOCKING overridden:", localplaytts.CUDA_LAUNCH_BLOCKING_OVERRIDDEN)
     print("torch", torch.__version__, "cuda", torch.version.cuda, "flash_attn usable:", qwen_fast.flash_attn_usable())
     tts = QwenTTS(

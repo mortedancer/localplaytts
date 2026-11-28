@@ -127,7 +127,7 @@ def test_xai_key_file_beats_env_and_never_leaks(data_dir, monkeypatch):
     payload = xai_key_status_payload(secrets)
     assert payload["has_key"] is True
     assert payload["source"] == "env"
-    assert "окружения" in payload["label"]
+    assert "environment" in payload["label"]
     blob = json.dumps(payload, ensure_ascii=False)
     assert "xai-env-secret-value-AAAA" not in blob
     assert "key" not in {k.lower() for k in payload if k not in {"has_key"}}
@@ -138,7 +138,7 @@ def test_xai_key_file_beats_env_and_never_leaks(data_dir, monkeypatch):
     payload = xai_key_status_payload(secrets)
     assert payload["has_key"] is True
     assert payload["source"] == "file"
-    assert "сохранён" in payload["label"]
+    assert "saved" in payload["label"]
     blob = json.dumps(payload, ensure_ascii=False)
     assert "xai-file-secret-value-BBBB" not in blob
     assert "xai-env-secret-value-AAAA" not in blob

@@ -32,6 +32,8 @@
 * Очередь генерации с повторами, проверкой результата (длина, тишина, «каша»), детерминированными seed.
 * Таймлайн: клипы реплик, музыка, шумы, фейды; рендер микса; экспорт проекта в ZIP и импорт обратно.
 * `scripts/manage.py`: start/stop/status/doctor/deploy/rollback/автозапуск.
+* Язык интерфейса по умолчанию — английский; в «Настройки → Общие» его можно переключить на русский.
+* Авторазметка xAI: если ответ не разбирается (оборванный JSON, дегенерация), часть помечается как сбой и автоматически повторяется ровно один раз.
 
 ## Требования
 
@@ -197,6 +199,7 @@ These Fish Audio Materials are licensed under the Fish Audio Community License, 
 ## Авторазметка xAI (опционально)
 
 Модуль выключен по умолчанию. Включите его в «Настройки → Модули», ключ положите в `.env` (`XAI_API_KEY=...`) или введите в «Настройки → xAI» (сохраняется в `data/secrets/xai_key`, в ответах API и логах не печатается). Перед каждым запросом показывается оценка токенов и цены; выше порога (8000 токенов или $0.05) нужно явное подтверждение. Модель по умолчанию `grok-4.3-latest`, тарифы правятся в настройках.
+Если ответ модели не разбирается (оборванный JSON или дегенерация), часть получает статус `failed_parse` и автоматически повторяется ровно один раз; третьего вызова нет. У каждого запроса задаётся `max_completion_tokens`.
 
 ## Тесты
 
@@ -214,7 +217,7 @@ src/localplaytts/   бэкенд: api, parse, markup, tts (qwen, runpod_fish, mo
 web/                интерфейс (React + Vite), e2e на Playwright
 tests/              pytest
 examples/           пример пьесы (Чехов, «Медведь»)
-docs/               установка, эксплуатация, модель данных, runpod_fish, openapi.json
+docs/               установка, эксплуатация, модель данных, runpod_fish, openapi.json (EN + `.ru.md`)
 scripts/            manage, run_api, setup_windows, A/B-скрипт Qwen
 ```
 
@@ -231,6 +234,8 @@ scripts/            manage, run_api, setup_windows, A/B-скрипт Qwen
 * Local TTS: **Qwen3-TTS 1.7B** (CustomVoice built-in speakers, VoiceDesign, Base voice cloning from your own reference). NVIDIA GPU with ≥ 8 GB free VRAM; weights are downloaded manually from Hugging Face (Apache-2.0).
 * Optional cloud TTS: **Fish Audio Drama 3** on RunPod Serverless via [mortedancer/fish-drama3-runpod-worker](https://github.com/mortedancer/fish-drama3-runpod-worker). Set `LOCALPLAYTTS_TTS_BACKEND=runpod_fish`, `RUNPOD_API_KEY`, `LOCALPLAYTTS_RUNPOD_ENDPOINT_ID` in `.env`. Measured on L40S: $0.000525/GPU-second, ~45 s billed cold start, a 6-line cloned scene ≈ $0.02. The app keeps a spend counter with a hard per-job limit. Fish Audio Drama 3 is under the Fish Audio Community License v1.0 (see the quote above).
 * Optional xAI auto-markup with a cost estimate and explicit confirmation; key in `.env` (`XAI_API_KEY`).
+* The default interface language is English; switch to Russian in Settings → General.
+* If an xAI answer is unusable (truncated JSON or degeneration) the part is marked `failed_parse` and retried once.
 * Example: `examples/chekhov_medved.txt` (Chekhov, «The Bear», 1888, public domain).
 * Status: early version (0.1), published as is; see «Статус и планы».
 * Quick start: `pip install -r requirements.txt && pip install -e .`, `cd web && npm ci`, then `./scripts/manage.sh start all` (API :4120, UI :4174). Tests: `pytest`, `npm test`.

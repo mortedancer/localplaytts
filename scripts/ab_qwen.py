@@ -11,13 +11,13 @@ joined with the planned pauses).  Every take is seeded the same way as in the ap
 Measures per take: duration, RMS dBFS, voiced share, sha256 of the WAV, the app's
 result validator verdict (tts/validate.py), generation time, and — only if a local ASR
 is already installed — the recognised text and its similarity to the line text with
-all markup stripped (tags, pauses, stress marks; ё folded to е).  «Разборчиво» means
+all markup stripped (tags, pauses, stress marks; yo folded to ye).  “Clear” means
 similarity >= --threshold (0.6, as in the 27.11 PC run).
 
 Determinism: the same (combination, line, seed) repeated --repeat times must give the
 same WAV hash (or at least RMS within 0.1 dB); the share of such groups is reported.
 
-Default text: СЦЕНА 1 of «До утра» (tests/fixtures/do_utra_LocalPlayTTS.txt), first
+Default text: examples/chekhov_medved.txt (Chekhov, The Bear, public domain), first
 18 dialogue lines.  Never downloads anything: Qwen weights load with
 local_files_only=True; ASR models are used only from the local cache unless
 --allow-asr-download is given (the script prints the size first).
@@ -63,8 +63,8 @@ _TAG_RE = re.compile(r"\[[^\]]*\]|<[^>]*>|instruct:\s*«[^»]*»")
 # ------------------------------------------------------------------ text
 
 def norm_words(text: str) -> List[str]:
-    t = strip_stress_marks(_TAG_RE.sub(" ", text or "")).replace("ё", "е").replace("Ё", "Е").casefold()
-    return re.findall(r"[а-яa-z0-9]+", t)
+    t = strip_stress_marks(_TAG_RE.sub(" ", text or "")).replace("\u0451", "\u0435").replace("\u0401", "\u0415").casefold()
+    return re.findall(r"[\u0430-\u044Fa-z0-9]+", t)
 
 
 def similarity(ref: str, hyp: str) -> float:
@@ -77,7 +77,7 @@ def similarity(ref: str, hyp: str) -> float:
 def load_lines(script: Path, scene: int, max_lines: int) -> List[Dict[str, Any]]:
     parsed = parse_text(script.read_text(encoding="utf-8"), fmt="txt")
     if not 1 <= scene <= len(parsed.scenes):
-        raise SystemExit("В файле %d сцен, а запрошена %d" % (len(parsed.scenes), scene))
+        raise SystemExit("The file has %d scenes, but %d was requested" % (len(parsed.scenes), scene))
     out = []
     for ln in parsed.scenes[scene - 1].lines:
         if ln.line_type != "dialogue":
@@ -121,8 +121,8 @@ def load_asr(args) -> Optional[Asr]:
     try:
         from faster_whisper import WhisperModel  # type: ignore
     except ImportError:
-        print("[ASR] faster-whisper не установлен в этом venv — ASR-оценка пропущена "
-              "(метрики длительности/тишины/детерминизма всё равно посчитаны).")
+        print("[ASR] faster-whisper is not installed in this venv — ASR scoring skipped "
+              "(duration/silence/determinism metrics are still computed).")
         if args.asr == "require":
             raise SystemExit(2)
         return None
@@ -132,13 +132,13 @@ def load_asr(args) -> Optional[Asr]:
                              local_files_only=not args.allow_asr_download)
     except Exception as exc:  # not in the local cache
         size = ASR_SIZES_MB.get(name)
-        print("[ASR] модель %r не найдена локально (%s)." % (name, type(exc).__name__))
-        print("[ASR] Для загрузки нужно ~%s МБ. Скачивание только с явным флагом --allow-asr-download."
+        print("[ASR] model %r was not found locally (%s)." % (name, type(exc).__name__))
+        print("[ASR] Download needs ~%s MB. Downloading only with the explicit --allow-asr-download flag."
               % (size if size else "?"))
         if args.asr == "require":
             raise SystemExit(2)
         return None
-    print("[ASR] faster-whisper %s на %s (%s)" % (name, args.asr_device, args.asr_compute))
+    print("[ASR] faster-whisper %s on %s (%s)" % (name, args.asr_device, args.asr_compute))
     return Asr(model, name)
 
 
@@ -149,16 +149,16 @@ def combos(args) -> List[Dict[str, Any]]:
     for fcp, tg, lora in itertools.product((False, True), (False, True), (False, True)):
         tag = "fcp%d_tg%d_lora%d" % (fcp, tg, lora)
         if tg and not fcp:
-            skipped.append((tag, "talker_graph работает только вместе с fast_code_predictor"))
+            skipped.append((tag, "talker_graph only works together with fast_code_predictor"))
             continue
         if lora and args.mode != "clone":
-            skipped.append((tag, "LoRA применяется только в режиме clone"))
+            skipped.append((tag, "LoRA is only applied in clone mode"))
             continue
         if args.only and tag not in args.only.split(","):
             continue
         out.append({"tag": tag, "fcp": fcp, "tg": tg, "lora": lora})
     for tag, why in skipped:
-        print("[matrix] пропуск %s: %s" % (tag, why))
+        print("[matrix] skipping %s: %s" % (tag, why))
     return out
 
 
@@ -227,34 +227,34 @@ def synth_line(backend, line, args, seed: int, dest: Path) -> Dict[str, Any]:
 
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--script", default=str(DEFAULT_SCRIPT), help="txt-пьеса (по умолчанию «До утра»)")
-    ap.add_argument("--scene", type=int, default=1, help="номер сцены (по умолчанию 1)")
-    ap.add_argument("--max-lines", type=int, default=18, help="сколько реплик сцены (0 = все)")
-    ap.add_argument("--seeds", default="12345", help="через запятую")
-    ap.add_argument("--repeat", type=int, default=2, help="повторов на seed (детерминизм)")
+    ap.add_argument("--script", default=str(DEFAULT_SCRIPT), help="txt play (default: examples/chekhov_medved.txt)")
+    ap.add_argument("--scene", type=int, default=1, help="scene number (default 1)")
+    ap.add_argument("--max-lines", type=int, default=18, help="how many scene lines (0 = all)")
+    ap.add_argument("--seeds", default="12345", help="comma-separated")
+    ap.add_argument("--repeat", type=int, default=2, help="repeats per seed (determinism)")
     ap.add_argument("--mode", choices=["custom_voice", "clone", "voice_design"], default=None)
     ap.add_argument("--speaker", default=None, help="CustomVoice speaker id")
-    ap.add_argument("--ref", default=None, help="WAV-референс для clone")
-    ap.add_argument("--ref-text", default=None, help="расшифровка референса")
+    ap.add_argument("--ref", default=None, help="WAV reference for clone")
+    ap.add_argument("--ref-text", default=None, help="reference transcript")
     ap.add_argument("--model-size", default=None)
-    ap.add_argument("--data-dir", default=None, help="папка данных (пути моделей из settings.json)")
-    ap.add_argument("--only", default=None, help="только эти комбинации, напр. fcp0_tg0_lora1")
+    ap.add_argument("--data-dir", default=None, help="data folder (model paths from settings.json)")
+    ap.add_argument("--only", default=None, help="only these combinations, e.g. fcp0_tg0_lora1")
     ap.add_argument("--deterministic", action="store_true",
-                    help="включить torch deterministic-режим (по умолчанию выкл.: ломает clone на torch 2.11)")
-    ap.add_argument("--no-deterministic", action="store_true", help="(по умолчанию) без deterministic-режима")
-    ap.add_argument("--backend", choices=["qwen", "mock"], default="qwen", help="mock = сухой прогон без GPU")
+                    help="enable torch deterministic mode (off by default: breaks clone on torch 2.11)")
+    ap.add_argument("--no-deterministic", action="store_true", help="(default) without deterministic mode")
+    ap.add_argument("--backend", choices=["qwen", "mock"], default="qwen", help="mock = dry run without a GPU")
     ap.add_argument("--asr", choices=["auto", "off", "require"], default="auto")
     ap.add_argument("--asr-model", default="small")
-    ap.add_argument("--asr-device", default="cpu", help="cpu по умолчанию: не отнимать VRAM у TTS")
+    ap.add_argument("--asr-device", default="cpu", help="cpu by default: do not take VRAM from TTS")
     ap.add_argument("--asr-compute", default="int8")
-    ap.add_argument("--allow-asr-download", action="store_true", help="разрешить скачать ASR-модель")
-    ap.add_argument("--threshold", type=float, default=0.6, help="порог «разборчиво»")
+    ap.add_argument("--allow-asr-download", action="store_true", help="allow downloading the ASR model")
+    ap.add_argument("--threshold", type=float, default=0.6, help="‘clear’ threshold")
     ap.add_argument("--out", default=str(ROOT / "data" / "ab_qwen"))
     args = ap.parse_args(argv)
     if args.mode is None:
         args.mode = "clone" if args.ref else "custom_voice"
     if args.mode == "clone" and not args.ref and args.backend != "mock":
-        ap.error("--mode clone требует --ref")
+        ap.error("--mode clone requires --ref")
     return args
 
 
@@ -264,7 +264,7 @@ def main(argv=None) -> int:
     (out / "wav").mkdir(parents=True, exist_ok=True)
     lines = load_lines(Path(args.script), args.scene, args.max_lines)
     seeds = [int(s) for s in str(args.seeds).split(",") if s.strip()]
-    print("[ab] %s, сцена %d: %d реплик; seeds %s x %d повтор(а); режим %s"
+    print("[ab] %s, scene %d: %d lines; seeds %s x %d repeat(s); mode %s"
           % (Path(args.script).name, args.scene, len(lines), seeds, args.repeat, args.mode))
     asr = load_asr(args)
     rows: List[Dict[str, Any]] = []
@@ -283,7 +283,7 @@ def main(argv=None) -> int:
                         except Exception as exc:  # keep going: one failure is a data point
                             row.update({"error": "%s: %s" % (type(exc).__name__, exc), "valid": False})
                             rows.append(row)
-                            print("  l%02d s%d r%d ОШИБКА %s" % (line["n"], seed, rep, row["error"]))
+                            print("  l%02d s%d r%d ERROR %s" % (line["n"], seed, rep, row["error"]))
                             continue
                         if asr is not None:
                             row["asr"] = asr.transcribe(dest)
@@ -292,7 +292,7 @@ def main(argv=None) -> int:
                         rows.append(row)
                         print("  l%02d s%d r%d %.2fs %s %s%s" % (
                             line["n"], seed, rep, row["duration_s"], row["sha256"],
-                            "ok" if row["valid"] else "БРАК",
+                            "ok" if row["valid"] else "FAIL",
                             (" sim=%.2f" % row["similarity"]) if "similarity" in row else ""))
         finally:
             unload = getattr(backend, "unload", None)
@@ -300,7 +300,7 @@ def main(argv=None) -> int:
                 unload()
     summary = summarize(rows, len(lines), asr is not None)
     write_outputs(out, rows, summary, args, len(lines), asr)
-    print("[ab] готово: %s" % (out / "report.md"))
+    print("[ab] done: %s" % (out / "report.md"))
     return 0
 
 
@@ -348,16 +348,16 @@ def write_outputs(out: Path, rows, summary, args, n_lines: int, asr) -> None:
         w.writeheader()
         w.writerows(summary)
     md = ["# A/B Qwen3-TTS — %s" % time.strftime("%Y-%m-%d %H:%M"), "",
-          "- Текст: `%s`, сцена %d, реплик: %d" % (Path(args.script).name, args.scene, n_lines),
-          "- Режим: %s; seeds: %s; повторов: %d; deterministic: %s; backend: %s"
+          "- Text: `%s`, scene %d, lines: %d" % (Path(args.script).name, args.scene, n_lines),
+          "- Mode: %s; seeds: %s; repeats: %d; deterministic: %s; backend: %s"
           % (args.mode, args.seeds, args.repeat, bool(args.deterministic) and not args.no_deterministic, args.backend),
-          "- ASR: %s (сравнение с текстом без разметки, порог %.2f)"
-          % ("faster-whisper " + asr.name if asr else "нет (не установлен или выключен)", args.threshold),
-          "- Цель: разборчиво ≥16/18 на лучшей комбинации.", "",
+          "- ASR: %s (compared with markup-stripped text, threshold %.2f)"
+          % ("faster-whisper " + asr.name if asr else "no (not installed or disabled)", args.threshold),
+          "- Goal: clear ≥16/18 on the best combination.", "",
           "| " + " | ".join(skeys) + " |", "|" + "---|" * len(skeys)]
     for s in summary:
         md.append("| " + " | ".join(str(s.get(k, "")) for k in skeys) + " |")
-    md += ["", "Подробно по каждой записи: `takes.csv`; WAV: `wav/`.", ""]
+    md += ["", "Per-take details: `takes.csv`; WAV: `wav/`.", ""]
     (out / "report.md").write_text("\n".join(md), encoding="utf-8")
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 

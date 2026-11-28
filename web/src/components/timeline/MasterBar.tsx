@@ -1,5 +1,6 @@
 import { ICrown, IPlay, IPause, ISettings } from '@/components/Icons';
 import { formatClock, linearToDb } from '@/lib/format';
+import { t as tu } from '@/i18n';
 
 export default function MasterBar({
   playing, position, duration, master, peakL, peakR, holdL, holdR, onPlay, onMaster, onMixSettings,
@@ -23,23 +24,22 @@ export default function MasterBar({
         {playing ? <IPause size={12} /> : <IPlay size={12} />}
       </button>
       <div className="clock">
-        <div className="muted">Позиция</div>
+        <div className="muted">{tu('s.c139a7f870')}</div>
         <b data-testid="mix-playhead">{formatClock(position, 3)}</b>
       </div>
       <div className="clock">
-        <div className="muted">Длительность</div>
+        <div className="muted">{tu('s.d4168ace06')}</div>
         <b data-testid="mix-duration">{formatClock(duration, 3)}</b>
       </div>
       <div className="master">
-        <ICrown size={14} /> Мастер
-        <b>{db.toFixed(1)} дБ</b>
+        <ICrown size={14} /> {tu('s.dd16b9fb45')}<b>{db.toFixed(1)} {tu('s.ee7194d258')}</b>
         <input data-testid="master-volume" className="tl-range" type="range" min={-24} max={6} step={0.5} value={Math.max(-24, Math.min(6, db))} onChange={(e) => onMaster(Math.pow(10, +e.target.value / 20))} />
       </div>
       <div className="meters" data-testid="meters">
         <MeterRow label="L" peak={peakL} hold={holdL} testId="meter-l" />
         <MeterRow label="R" peak={peakR} hold={holdR} testId="meter-r" />
       </div>
-      <button type="button" className="icon-btn" data-testid="footer-settings" onClick={onMixSettings} title="Настройки микса"><ISettings /></button>
+      <button type="button" className="icon-btn" data-testid="footer-settings" onClick={onMixSettings} title={tu('s.d479b2aeb6')}><ISettings /></button>
     </footer>
   );
 }

@@ -123,7 +123,7 @@ def test_all_unpronounceable_job_finishes_without_tts(data_dir):
             json={"scope": "line", "target_ids": [lid]},
         ).json()
         assert job["status"] == "done", job
-        assert job["message"] == "пропущено: нечего произносить"
+        assert job["message"] == "skipped: nothing to speak"
         assert job.get("produced_clip_ids") in (None, [], "")
         line = client.get("/api/v1/projects/%s/lines/%s" % (pid, lid)).json()
         assert line["status"] == "skipped"

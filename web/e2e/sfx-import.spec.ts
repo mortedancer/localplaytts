@@ -58,8 +58,8 @@ test('import the cue sheet, placeholders, put a file, a cue follows its line', a
   await page.getByTestId('sfx-import-open').click();
   await page.getByTestId('sfx-import-file').setInputFiles(sheetPath);
   await page.getByTestId('sfx-import-submit').click();
-  await expect(page.getByTestId('sfx-import-result')).toContainText('Меток: 28');
-  await expect(page.getByTestId('sfx-import-result')).toContainText('заглушек: 28');
+  await expect(page.getByTestId('sfx-import-result')).toContainText('Markers: 28');
+  await expect(page.getByTestId('sfx-import-result')).toContainText('placeholders: 28');
   await expect(page.getByTestId('sfx-import-missing')).toContainText('BED-01');
   await expect(page.getByTestId('sfx-import-unresolved')).toHaveCount(0);
   await page.getByTestId('sfx-import-close').click();
@@ -71,7 +71,7 @@ test('import the cue sheet, placeholders, put a file, a cue follows its line', a
   // inspector: anchor, licence, put a file on the placeholder
   await page.locator('.clip[data-cue-id="S07"]').click();
   await expect(page.getByTestId('cue-anchor')).toContainText('Тебе какая разница');
-  await expect(page.getByTestId('cue-anchor')).toContainText('+0.30 с');
+  await expect(page.getByTestId('cue-anchor')).toContainText('+0.30 s');
   await page.locator('.clip[data-cue-id="BED-01"]').click();
   await expect(page.getByTestId('cue-duck')).toContainText('-9');
   await expect(page.getByTestId('cue-license')).toContainText('CC BY 4.0');
@@ -86,7 +86,7 @@ test('import the cue sheet, placeholders, put a file, a cue follows its line', a
   const before = await cues();
   const lineClip = (await j<Clip[]>(`/api/v1/projects/${pid}/clips`)).find((c) => c.line_id === before.S07.meta.anchor.line_id)!;
   await page.locator(`.clip[data-clip-id="${lineClip.id}"]`).click();
-  await expect(page.getByTestId('bulk-count')).toHaveText('Выбрано: 1');
+  await expect(page.getByTestId('bulk-count')).toHaveText('Selected: 1');
   await page.getByTestId('bulk-nudge-step').selectOption('1');
   await page.getByTestId('bulk-nudge-right').click();
   await expect.poll(async () => +((await cues()).S07.start_time - before.S07.start_time).toFixed(3)).toBe(1);

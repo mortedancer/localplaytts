@@ -13,6 +13,7 @@ from localplaytts.audio.wavutil import write_pcm16_mono
 from localplaytts.tts.mock import MockTTS
 
 from tests.test_pc5_reference_check import SR, _speechy
+from tests.conftest import RU_HEADERS, api_detail
 
 TEXT = "Сцена 1\nАнна: Доброе утро.\nБорис: Вскипел.\nВера: А мне никто не налил.\n"
 
@@ -71,7 +72,7 @@ def test_preview_three_modes_same_phrase(data_dir, tmp_path):
         assert r.status_code == 200, r.text
         urls.append(r.json()["url"])
         _upload(c, pid, ch["Борис"], tmp_path)
-        r = c.post("/api/v1/tts/preview", json={"mode": "clone", "project_id": pid, "character_id": ch["Борис"]})
+        r = c.post("/api/v1/tts/preview", json={"mode": "clone", "project_id": pid, "character_id": ch["Борис"]}, headers=RU_HEADERS)
         assert r.status_code == 200, r.text
         urls.append(r.json()["url"])
         assert len(set(urls)) == 3
@@ -91,10 +92,10 @@ def test_preview_three_modes_same_phrase(data_dir, tmp_path):
 def test_preview_refuses_without_what_the_mode_needs(data_dir):
     c, pid, ch = _setup(data_dir)
     try:
-        r = c.post("/api/v1/tts/preview", json={"mode": "clone", "project_id": pid, "character_id": ch["Борис"]})
-        assert r.status_code == 422 and "образец" in r.json()["detail"]
-        r = c.post("/api/v1/tts/preview", json={"mode": "voice_design", "voice_description": "  "})
-        assert r.status_code == 422 and "опишите" in r.json()["detail"]
+        r = c.post("/api/v1/tts/preview", json={"mode": "clone", "project_id": pid, "character_id": ch["Борис"]}, headers=RU_HEADERS)
+        assert r.status_code == 422 and "образец" in api_detail(r)
+        r = c.post("/api/v1/tts/preview", json={"mode": "voice_design", "voice_description": "  "}, headers=RU_HEADERS)
+        assert r.status_code == 422 and "опишите" in api_detail(r)
         # the voices library call stays as it was: a speaker, file named by speaker
         r = c.post("/api/v1/tts/preview", json={"speaker": "Ryan"})
         assert r.status_code == 200 and r.json()["url"] == "/api/v1/tts/preview/Ryan"
@@ -118,19 +119,20 @@ def test_preview_uses_unsaved_overrides_over_saved_profile(data_dir):
 def test_voice_check_and_generate_gate(data_dir, tmp_path):
     c, pid, ch = _setup(data_dir)
     try:
-        rows = {r["name"]: r for r in c.get("/api/v1/projects/%s/voice-check" % pid).json()}
+        rows = {r["name"]: r for r in c.get("/api/v1/projects/%s/voice-check" % pid, headers=RU_HEADERS).json()}
         assert not rows["Анна"]["ok"] and rows["Анна"]["problem"] == "не выбран готовый голос"
         _voice(c, pid, ch["Анна"], mode="custom_voice", qwen_speaker="Vivian")
         _voice(c, pid, ch["Борис"], mode="clone")
         _voice(c, pid, ch["Вера"], mode="voice_design")
-        rows = {r["name"]: r for r in c.get("/api/v1/projects/%s/voice-check" % pid).json()}
+        rows = {r["name"]: r for r in c.get("/api/v1/projects/%s/voice-check" % pid, headers=RU_HEADERS).json()}
         assert rows["Анна"]["ok"] and rows["Анна"]["lines"] == 1
         assert rows["Борис"]["problem"] == "нет образца для клона"
         assert rows["Вера"]["problem"] == "нет описания голоса"
 
         scene = c.get("/api/v1/projects/%s/scenes" % pid).json()[0]["id"]
         r = c.post("/api/v1/projects/%s/generate" % pid,
-                   json={"scope": "scene", "target_ids": [scene], "require_voice": True})
+                   json={"scope": "scene", "target_ids": [scene], "require_voice": True},
+                   headers=RU_HEADERS)
         assert r.status_code == 409
         d = r.json()["detail"]
         assert {m["name"] for m in d["characters"]} == {"Борис", "Вера"} and "2 персонажей" in d["message"]

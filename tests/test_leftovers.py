@@ -4,11 +4,12 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from localplaytts.xai.session import LOCAL_TZ, day_start, log_cost, session_spend
+from tests.conftest import RU_HEADERS
 
 
 def test_xai_key_status_empty_does_not_leak_key(client, monkeypatch):
     monkeypatch.delenv("XAI_API_KEY", raising=False)
-    res = client.get("/api/v1/settings/xai-key/status")
+    res = client.get("/api/v1/settings/xai-key/status", headers=RU_HEADERS)
     assert res.status_code == 200
     body = res.json()
     assert body["has_key"] is False
@@ -23,7 +24,7 @@ def test_xai_key_status_empty_does_not_leak_key(client, monkeypatch):
 
 
 def test_xai_key_status_saved_unverified_no_network(client):
-    put = client.put("/api/v1/settings/xai-key", json={"key": "xai-local-test-key-not-real"})
+    put = client.put("/api/v1/settings/xai-key", json={"key": "xai-local-test-key-not-real"}, headers=RU_HEADERS)
     assert put.status_code == 200, put.text
     body = put.json()
     assert body["has_key"] is True
@@ -34,7 +35,7 @@ def test_xai_key_status_saved_unverified_no_network(client):
     blob = put.text.lower()
     assert "xai-local-test-key-not-real" not in blob
 
-    status = client.get("/api/v1/settings/xai-key/status").json()
+    status = client.get("/api/v1/settings/xai-key/status", headers=RU_HEADERS).json()
     assert status["has_key"] is True
     assert status["verified"] is False
     assert "не проверен" in status["label"]
@@ -49,7 +50,7 @@ def test_system_status_reports_mock_backend(client, monkeypatch):
     monkeypatch.setattr(
         app_module, "gpu_status", lambda: {"available": False, "label": "нет данных", "gpu_name": None}
     )
-    res = client.get("/api/v1/system/status")
+    res = client.get("/api/v1/system/status", headers=RU_HEADERS)
     assert res.status_code == 200
     body = res.json()
     assert body["backend"] == "mock"

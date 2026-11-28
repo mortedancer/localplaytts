@@ -8,7 +8,7 @@ The community Russian stress LoRA (siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf)
 is applied only to 1.7B-Base (clone mode) and only from a local path.
 
 CUDA OOM is never allowed to crash the process: it is raised as CUDAOOMError
-with a hint to press «Освободить память GPU».
+with a hint to press “Free GPU memory”.
 """
 from __future__ import annotations
 
@@ -45,8 +45,8 @@ MODE_DESIGN = "voice_design"
 VOICE_MODES = (MODE_CUSTOM, MODE_CLONE, MODE_DESIGN)
 
 OOM_HINT = (
-    "Нехватка памяти GPU (CUDA OOM). Нажмите «Освободить память GPU» и повторите, "
-    "либо остановите другие процессы на видеокарте."
+    "GPU out of memory (CUDA OOM). Click “Free GPU memory” and try again, "
+    "or stop other processes on the GPU."
 )
 
 DEFAULT_STRESS_LORA_ID = "siriusfreak/qwen3-tts-12hz-1.7b-ru-stress-cf"
@@ -132,7 +132,7 @@ class QwenTTS(TTSBackend):
         self._loaded_key: Optional[tuple] = None  # (mode, size, repo)
         self._staged_lora: Optional[Path] = None
         self.lora_applied = 0  # merged LoRA layers in the loaded model (-1: via load_lora)
-        # §13.6 #3: a cold first preview took 63–87 s behind «Готовлю образец…». Loading is
+        # §13.6 #3: a cold first preview took 63–87 s behind “Preparing a sample…”. Loading is
         # serialized (warm-up thread, preview, queue) and visible as load_state.
         self._load_lock = threading.RLock()
         self.load_state: Dict[str, Any] = {"state": "idle", "mode": None, "since": None, "error": None}
@@ -271,8 +271,8 @@ class QwenTTS(TTSBackend):
             from qwen_tts import Qwen3TTSModel  # type: ignore
         except ImportError as exc:
             raise QwenNotAvailable(
-                "Пакет qwen-tts не установлен. Установите его в .venv проекта "
-                "(pip install qwen-tts) либо переключитесь на MockTTS "
+                "The qwen-tts package is not installed. Install it in the project .venv "
+                "(pip install qwen-tts) or switch to MockTTS "
                 "(LOCALPLAYTTS_TTS_BACKEND=mock)."
             ) from exc
 
@@ -310,9 +310,9 @@ class QwenTTS(TTSBackend):
             if is_cuda_oom(exc):
                 raise
             raise QwenNotAvailable(
-                f"Не удалось загрузить {repo} из локального кэша (local_files_only=True). "
-                "Скачайте веса заранее (CustomVoice ~4.62 GB, Base ~4.54 GB, "
-                "VoiceDesign ~4.52 GB; LoRA ~35 MB). Исходная ошибка: "
+                f"Failed to load {repo} from the local cache (local_files_only=True). "
+                "Download the weights ahead of time (CustomVoice ~4.62 GB, Base ~4.54 GB, "
+                "VoiceDesign ~4.52 GB; LoRA ~35 MB). Original error: "
                 f"{exc}"
             ) from exc
 
@@ -344,7 +344,7 @@ class QwenTTS(TTSBackend):
         except Exception as exc:
             if is_cuda_oom(exc):
                 raise
-            raise QwenNotAvailable(f"Не удалось применить локальный LoRA {path}: {exc}") from exc
+            raise QwenNotAvailable(f"Failed to apply the local LoRA {path}: {exc}") from exc
 
     # ------------------------------------------------------------------ generate
     def generate(self, request: TTSRequest, dest: Path) -> TTSResult:
@@ -413,14 +413,14 @@ class QwenTTS(TTSBackend):
             method_name = "generate_voice_clone"
             if ref_audio is None:
                 raise QwenNotAvailable(
-                    "Для режима «Base-клон» нужен референс: загрузите аудио голоса "
-                    "в профиль персонажа (и, лучше, его расшифровку)."
+                    "Base-clone mode needs a reference: upload a voice audio "
+                    "into the character profile (and, better, its transcript)."
                 )
             ref_path = Path(str(ref_audio))
             if not ref_path.is_file():
                 raise QwenNotAvailable(
-                    "Файл референса не найден: %s. Загрузите референс заново в профиле "
-                    "персонажа (режим «Клон»)." % ref_path
+                    "Reference file not found: %s. Upload the reference again in the profile "
+                    "the character (Clone mode)." % ref_path
                 )
             kwargs["ref_audio"] = str(ref_path)
             if ref_text:
@@ -445,8 +445,8 @@ class QwenTTS(TTSBackend):
             fn = getattr(model, "generate", None)
         if not callable(fn):
             raise QwenNotAvailable(
-                f"Модель не предоставляет {method_name} (и нет .generate). "
-                "Обновите пакет qwen-tts."
+                f"The model does not provide {method_name} (and has no .generate). "
+                "Update the qwen-tts package."
             )
         call_kwargs = dict(kwargs)
 
@@ -666,7 +666,7 @@ def merge_stress_lora(wrapper: Any, lora_dir: Path) -> int:
             weight.add_(delta.to(weight.dtype))
             merged += 1
     if merged == 0:
-        raise ValueError("в адаптере не найдено ни одной пары lora_A/lora_B")
+        raise ValueError("no lora_A/lora_B pair was found in the adapter")
     return merged
 
 
@@ -686,19 +686,19 @@ def _ensure_local_model_dir(repo: str) -> str:
     path = Path(repo)
     if not path.exists():
         raise QwenNotAvailable(
-            "Локальный каталог модели не найден: %s. "
-            "Проверьте путь в настройках (или переменной окружения). "
-            "Загрузка весов из сети отключена."
+            "Local model directory not found: %s. "
+            "Check the path in settings (or the environment variable). "
+            "Downloading weights from the network is disabled."
             % repo
         )
     if not path.is_dir():
-        raise QwenNotAvailable("Ожидался каталог модели, а не файл: %s" % repo)
+        raise QwenNotAvailable("Expected a model directory, not a file: %s" % repo)
     has_cfg = (path / "config.json").exists()
     has_weights = (path / "model.safetensors").exists() or any(path.glob("*.safetensors"))
     if not (has_cfg or has_weights):
         raise QwenNotAvailable(
-            "В каталоге %s нет файлов модели (ожидались config.json и model.safetensors, "
-            "токенизатор — в speech_tokenizer/)."
+            "Directory %s has no model files (expected config.json and model.safetensors, "
+            "the tokenizer is in speech_tokenizer/)."
             % repo
         )
     return str(path)
@@ -716,9 +716,9 @@ def resolve_lora_dir(path: Path) -> Path:
         path = path.parent
     if not path.exists():
         raise QwenNotAvailable(
-            "Локальный путь к LoRA не найден: %s. "
-            "Укажите каталог с adapter.json (или adapter_config.json) и "
-            "adapter.safetensors. Загрузка из сети отключена."
+            "Local LoRA path not found: %s. "
+            "Point to a directory with adapter.json (or adapter_config.json) and "
+            "adapter.safetensors. Downloading from the network is disabled."
             % path
         )
     weights = path / "adapter.safetensors"
@@ -726,14 +726,14 @@ def resolve_lora_dir(path: Path) -> Path:
         safes = list(path.glob("*.safetensors"))
         if not safes:
             raise QwenNotAvailable(
-                "В каталоге LoRA нет adapter.safetensors: %s" % path
+                "The LoRA directory has no adapter.safetensors: %s" % path
             )
     if (path / "adapter_config.json").exists():
         return path
     adapter_json = path / "adapter.json"
     if not adapter_json.exists():
         raise QwenNotAvailable(
-            "В каталоге LoRA нет ни adapter_config.json, ни adapter.json: %s" % path
+            "The LoRA directory has neither adapter_config.json nor adapter.json: %s" % path
         )
     dest = Path(tempfile.mkdtemp(prefix="localplaytts-lora-"))
     shutil.copy2(adapter_json, dest / "adapter_config.json")

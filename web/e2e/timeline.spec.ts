@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import { API } from './ids';
 
-const API = process.env.E2E_API_URL || 'http://127.0.0.1:4920';
 const H = { 'Content-Type': 'application/json' };
 
 async function j(res: Response) {

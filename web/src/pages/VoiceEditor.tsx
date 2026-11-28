@@ -1,10 +1,10 @@
-/** pc-run-fixes-7: full voice editor (maintainer: «создавать, редактировать… послушать до того, как применять»). */
+/** pc-run-fixes-7: full voice editor (maintainer: «create, edit… listen before applying»). */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { apiJson } from '@/api/base';
 import type { ProjectDetail } from '@/types/models';
-import { AppShell, DefaultActions, EngineSideFooter, projectNav, APP_NAV } from '@/components/Chrome';
+import { AppShell, DefaultActions, EngineSideFooter, projectNav, appNav } from '@/components/Chrome';
 import {
   createEditorVoice,
   duplicateEditorVoice,
@@ -24,7 +24,7 @@ import {
   type VoiceLibraries,
   type VoiceParams,
 } from '@/api/voiceEditor';
-import { PRESET_SPEAKERS as QWEN_SPEAKERS } from '@/lib/voice-modes';
+import { presetSpeakers as qwenSpeakers } from '@/lib/voice-modes';
 import { formatRuDateTime } from '@/lib/dates';
 import { useAppState } from '@/store/AppState';
 import {
@@ -40,6 +40,7 @@ import {
 } from '@/api/voiceEditor';
 import { AssignDialog, BatchPanel, BatchProgress, DraftStrip, useBatchRunner, useOnePlayer } from '@/components/VoiceWorkshop';
 import { AvatarEditor } from '@/components/Avatar';
+import { t as tu } from '@/i18n';
 
 const TERMINAL = ['done', 'partial', 'error', 'cancelled', 'interrupted'];
 
@@ -50,7 +51,7 @@ const DEFAULT_RANGES: VoiceLibraries['ranges'] = {
   max_new_tokens: { min: 256, max: 4096, step: 64, default: 1024 },
   tempo: { min: 1, max: 1.6, step: 0.05, default: 1 },
 };
-const HINT_LABEL: Record<string, string> = { age: 'Возраст', timbre: 'Тембр', manner: 'Манера' };
+const hintLabel = (k: string) => ({ age: tu('s.f73f17a2bf'), timbre: tu('s.2e39d79f1e'), manner: tu('s.0ec25c7acd') } as Record<string, string>)[k] ?? k;
 
 interface Estimate { jobs: number; usd_total: number; usd_each: number; paid: boolean; cold_start?: boolean }
 
@@ -124,7 +125,7 @@ export default function VoiceEditor() {
       const navMsg = (loc.state as { msg?: string } | null)?.msg;
       if (navMsg && shownNavMsg.current !== loc.key) { shownNavMsg.current = loc.key; setMsg(navMsg); }
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'голос не загрузился');
+      setErr(e instanceof Error ? e.message : tu('s.b73de85d29'));
     }
   }
   useEffect(() => { void load(); }, [voiceId]);
@@ -157,7 +158,7 @@ export default function VoiceEditor() {
     setSessionBatches((s) => [...s, b.id]);
     if (e.stability_token) setStabilityToken(e.stability_token);
     setDraftFilter(b.kind === 'stability' ? draftFilter : b.id);
-    setMsg(`${b.label}: ${b.jobs} заданий в очереди`);
+    setMsg(tu('t.0c101b7ccb', { p0: b.label, p1: b.jobs }));
     void refreshDrafts([...sessionBatches, b.id]);
   }
   const runner = useBatchRunner(onStarted, (m) => setErr(m));
@@ -167,7 +168,7 @@ export default function VoiceEditor() {
   }, [projectId]);
 
   // price before any paid action (c): N Fish jobs for the test phrase
-  const phrase = (p.test_phrase || '').trim() || 'Добрый вечер. Сегодня тихая ночь, и мне есть что рассказать.';
+  const phrase = (p.test_phrase || '').trim() || tu('s.f15f81d908');
   useEffect(() => {
     let cancel = false;
     apiJson<Estimate>('/api/v1/voice-editor/estimate', { method: 'POST', body: JSON.stringify({ engine: p.engine, text: phrase, n }) })
@@ -194,7 +195,7 @@ export default function VoiceEditor() {
     setErr(null);
     const item = voice ? { voice_id: voice.id, params: p } : { params: p };
     void runner.request({ kind: 'variants', voices: [item], texts: [phrase], n, project_id: projectId,
-      with_stability: p.engine === 'fish' }, `Сгенерировать ${n} ${n === 1 ? 'вариант' : n < 5 ? 'варианта' : 'вариантов'}`);
+      with_stability: p.engine === 'fish' }, tu('t.718f3552bb', { p0: n, p1: n === 1 ? tu('s.dc33c0546a') : n < 5 ? tu('s.288ac1952d') : tu('s.28e7a4c37b') }));
   }
 
   async function checkStability() {
@@ -212,36 +213,36 @@ export default function VoiceEditor() {
         setStabilityToken(null); // expired or used: ask again with the price
       }
     }
-    void runner.request(req, 'Проверить стабильность');
+    void runner.request(req, tu('s.5aa2767014'));
   }
 
   function makeAnchor(d: Draft) {
     setPendingAnchor(d);
     setP((x) => ({ ...x, seed: d.seed, test_phrase: x.test_phrase || d.spoken || d.text }));
     setDirty(true);
-    setMsg(`Вариант seed ${d.seed} выбран якорем — проверьте стабильность и сохраните`);
+    setMsg(tu('t.353b98a088', { p0: d.seed }));
   }
 
   async function saveDraftAsVoice(d: Draft) {
     try {
-      const v = await createVoiceFromDraft({ ...p, name: `${p.name || 'Голос'} · seed ${d.seed}`, seed: d.seed }, d.id, projectId ? 'project' : 'shared', projectId, isNew ? sessionBatches : []);
-      nav(`/voices/edit/${encodeURIComponent(v.id)}${projectId ? `?project=${projectId}` : ''}`, { state: { msg: `Вариант сохранён как голос «${v.name}»` } });
+      const v = await createVoiceFromDraft({ ...p, name: tu('t.a35dd7fca0', { p0: p.name || tu('s.c6167f6c09'), p1: d.seed }), seed: d.seed }, d.id, projectId ? 'project' : 'shared', projectId, isNew ? sessionBatches : []);
+      nav(`/voices/edit/${encodeURIComponent(v.id)}${projectId ? `?project=${projectId}` : ''}`, { state: { msg: tu('t.f91b68e0b7', { p0: v.name }) } });
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'не удалось сохранить вариант');
+      setErr(e instanceof Error ? e.message : tu('s.800d51f543'));
     }
   }
 
   async function removeDraft(d: Draft) {
-    if (!window.confirm(`Удалить вариант seed ${d.seed}? Файл удалится навсегда.`)) return;
+    if (!window.confirm(tu('t.11c24f3ba0', { p0: d.seed }))) return;
     await deleteDrafts({ ids: [d.id] });
     if (pendingAnchor?.id === d.id) setPendingAnchor(null);
     void refreshDrafts();
   }
 
   async function removeUnpicked(bid: string) {
-    if (!window.confirm('Удалить все невыбранные варианты этого пакета? Выбранные (якорь, сохранённые как голос) останутся.')) return;
+    if (!window.confirm(tu('s.0122864bc9'))) return;
     const r = await deleteDrafts({ batch_id: bid, unpicked: true });
-    setMsg(`Удалено вариантов: ${r.deleted}`);
+    setMsg(tu('t.778d878866', { p0: r.deleted }));
     void refreshDrafts();
   }
 
@@ -253,30 +254,30 @@ export default function VoiceEditor() {
         const v = pendingAnchor || sessionBatches.length
           ? await createVoiceFromDraft(p, pendingAnchor?.id ?? null, projectId ? 'project' : 'shared', projectId, sessionBatches)
           : await createEditorVoice(p, projectId ? 'project' : 'shared', projectId);
-        nav(`/voices/edit/${encodeURIComponent(v.id)}${projectId ? `?project=${projectId}` : ''}`, { replace: true, state: { msg: `Голос «${v.name}» создан (v1)${v.has_anchor ? ' с якорем' : ''}` } });
+        nav(`/voices/edit/${encodeURIComponent(v.id)}${projectId ? `?project=${projectId}` : ''}`, { replace: true, state: { msg: tu('t.fdd6833582', { p0: v.name, p1: v.has_anchor ? tu('s.e1df95a9e9') : '' }) } });
         return;
       }
-      const v = await saveEditorVoice(voice!.id, p, pendingAnchor ? { anchor: { draft: pendingAnchor.id }, note: `якорь seed ${pendingAnchor.seed}` } : {});
+      const v = await saveEditorVoice(voice!.id, p, pendingAnchor ? { anchor: { draft: pendingAnchor.id }, note: tu('t.346715ae30', { p0: pendingAnchor.seed }) } : {});
       setPendingAnchor(null);
       setVoice(v);
       setP({ ...EMPTY, ...v.params });
       setDirty(false);
-      setMsg(`Сохранено как v${v.version}. Прежняя версия осталась в истории.`);
+      setMsg(tu('t.1906359e04', { p0: v.version }));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'не удалось сохранить');
+      setErr(e instanceof Error ? e.message : tu('s.f99bb71585'));
     } finally {
       setBusy(false);
     }
   }
 
   async function dropAnchor() {
-    if (!voice || !window.confirm('Снять якорь? Голос снова будет строиться по описанию и seed (новая версия, старая сохранится).')) return;
+    if (!voice || !window.confirm(tu('s.38828317aa'))) return;
     try {
-      const v = await saveEditorVoice(voice.id, {}, { anchor: null, note: 'якорь снят' });
+      const v = await saveEditorVoice(voice.id, {}, { anchor: null, note: tu('s.5d4e72e7fe') });
       setVoice(v);
-      setMsg(`Якорь снят — v${v.version}`);
+      setMsg(tu('t.b3101214a9', { p0: v.version }));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'не удалось снять якорь');
+      setErr(e instanceof Error ? e.message : tu('s.96bbf72ffe'));
     }
   }
 
@@ -288,9 +289,9 @@ export default function VoiceEditor() {
       setP({ ...EMPTY, ...v.params });
       setDirty(false);
       setBust((b) => b + 1);
-      setMsg(`Вернул v${version}`);
+      setMsg(tu('t.c3428f126e', { p0: version }));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'не удалось вернуть версию');
+      setErr(e instanceof Error ? e.message : tu('s.37db3d8823'));
     }
   }
 
@@ -299,56 +300,53 @@ export default function VoiceEditor() {
     try {
       const v = await duplicateEditorVoice(voice.id, { scope: projectId ? 'project' : 'shared', project_id: projectId });
       nav(`/voices/edit/${encodeURIComponent(v.id)}${projectId ? `?project=${projectId}` : ''}`);
-      setMsg(`Копия «${v.name}» — теперь её можно менять`);
+      setMsg(tu('t.bf87c2c0f8', { p0: v.name }));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'не удалось дублировать');
+      setErr(e instanceof Error ? e.message : tu('s.a004e6df04'));
     }
   }
 
-  const navItems = projectId && detail ? projectNav(projectId, detail.project.name) : APP_NAV;
-  const price = est ? (est.paid ? `${est.jobs} ${est.jobs === 1 ? 'задание' : est.jobs < 5 ? 'задания' : 'заданий'} · ≈ $${est.usd_total.toFixed(3)}${est.cold_start ? ' (с холодным стартом)' : ''}` : `${est.jobs} · бесплатно (Qwen локально)`) : '…';
+  const navItems = projectId && detail ? projectNav(projectId, detail.project.name) : appNav();
+  const price = est ? (est.paid ? tu('t.7e4ada5536', { p0: est.jobs, p1: est.jobs === 1 ? tu('s.01e3750e1b') : est.jobs < 5 ? tu('s.a5ae179056') : tu('s.c136bb217e'), p2: est.usd_total.toFixed(3), p3: est.cold_start ? tu('s.74006da5c5') : '' }) : tu('t.cf8c16e669', { p0: est.jobs })) : '…';
 
   return (
     <AppShell
       dataScreen="voice-editor"
       nav={navItems}
-      title={<div><h1 style={{ fontSize: 20 }}>{isNew ? 'Новый голос' : `Голос «${voice?.name ?? '…'}»`}</h1>
-        <div className="muted">{isNew ? 'Fish Drama 3 по описанию и seed — или готовый голос Qwen' : voice ? `${ORIGIN_LABEL[voice.origin]} · v${voice.version}${voice.versions > 1 ? ` из ${voice.versions}` : ''}${voice.has_anchor ? ' · с якорем' : ''}` : ''}</div></div>}
+      title={<div><h1 style={{ fontSize: 20 }}>{isNew ? tu('s.59e65573ca') : tu('t.eacb6ea831', { p0: voice?.name ?? '…' })}</h1>
+        <div className="muted">{isNew ? tu('s.61f2939e6d') : voice ? tu('t.5ca94522f6', { p0: ORIGIN_LABEL[voice.origin], p1: voice.version, p2: voice.versions > 1 ? tu('t.792596ea7a', { p0: voice.versions }) : '', p3: voice.has_anchor ? tu('s.61ef777f45') : '' }) : ''}</div></div>}
       actions={<DefaultActions />}
       sideFooter={<EngineSideFooter status={status} showVersion />}
     >
       <div className="page voice-editor" data-testid="voice-editor">
-        <Link to="/voices" className="back-link" data-testid="ve-back">← Все голоса</Link>
+        <Link to="/voices" className="back-link" data-testid="ve-back">{tu('s.0516e6d7f1')}</Link>
         {readonly && (
-          <div className="info-banner" data-testid="ve-readonly">Встроенный голос — только для чтения. Чтобы менять, сделайте копию: <button type="button" className="btn sm" onClick={() => void duplicate()} data-testid="ve-dup-banner">Дублировать</button></div>
+          <div className="info-banner" data-testid="ve-readonly">{tu('s.de4fc33a91')}{' '}<button type="button" className="btn sm" onClick={() => void duplicate()} data-testid="ve-dup-banner">{tu('s.c9a3458cb5')}</button></div>
         )}
         {msg && <div className="ok-msg" data-testid="ve-msg">{msg}</div>}
         {err && <div className="err" role="alert" data-testid="ve-err">{err}</div>}
 
         <div className="ve-grid">
           <section className="panel ve-form">
-            <h3>Голос</h3>
+            <h3>{tu('s.c6167f6c09')}</h3>
             {voice && (
               <AvatarEditor
                 src={voiceAvatarUrl(voice.avatar_url)}
                 name={voice.name}
                 testId="ve-avatar"
-                hint="PNG, JPEG или WebP, обрежется до квадрата"
-                onUpload={(f) => { void uploadVoiceAvatar(voice.id, f).then((updated) => { setVoice(updated); setMsg('Фото сохранено'); }).catch((e) => setErr(e instanceof Error ? e.message : 'не удалось загрузить фото')); }}
-                onDelete={voice.has_avatar ? () => { void deleteVoiceAvatar(voice.id).then((updated) => { setVoice(updated); setMsg('Фото убрано'); }).catch((e) => setErr(e instanceof Error ? e.message : 'не удалось убрать фото')); } : undefined}
+                hint={tu('s.a30dddebcd')}
+                onUpload={(f) => { void uploadVoiceAvatar(voice.id, f).then((updated) => { setVoice(updated); setMsg(tu('s.8f505f8246')); }).catch((e) => setErr(e instanceof Error ? e.message : tu('s.c58f725b4d'))); }}
+                onDelete={voice.has_avatar ? () => { void deleteVoiceAvatar(voice.id).then((updated) => { setVoice(updated); setMsg(tu('s.b551e8e1e0')); }).catch((e) => setErr(e instanceof Error ? e.message : tu('s.e87ad41f1f'))); } : undefined}
               />
             )}
-            <label className="ve-row">Имя
-              <input className="field" value={p.name} disabled={readonly} onChange={(e) => set('name', e.target.value)} data-testid="ve-name" placeholder="Например: Кира — тёплая" />
+            <label className="ve-row">{tu('s.aee78fe860')}<input className="field" value={p.name} disabled={readonly} onChange={(e) => set('name', e.target.value)} data-testid="ve-name" placeholder={tu('s.4a80432f84')} />
             </label>
             <div className="ve-row2">
-              <label className="ve-row">Пол
-                <select className="field" value={p.gender || 'other'} disabled={readonly} onChange={(e) => set('gender', e.target.value as VoiceParams['gender'])} data-testid="ve-gender">
-                  <option value="female">женский</option><option value="male">мужской</option><option value="other">не важно</option>
+              <label className="ve-row">{tu('s.31c8bce4fe')}<select className="field" value={p.gender || 'other'} disabled={readonly} onChange={(e) => set('gender', e.target.value as VoiceParams['gender'])} data-testid="ve-gender">
+                  <option value="female">{tu('s.7120e5a607')}</option><option value="male">{tu('s.503e2dabea')}</option><option value="other">{tu('s.6a2ee6a845')}</option>
                 </select>
               </label>
-              <div className="ve-row">Движок
-                <div className="seg" role="radiogroup" data-testid="ve-engine">
+              <div className="ve-row">{tu('s.8b6c780030')}<div className="seg" role="radiogroup" data-testid="ve-engine">
                   <button type="button" className={p.engine === 'fish' ? 'on' : ''} disabled={readonly} onClick={() => set('engine', 'fish')} data-testid="ve-engine-fish">Fish Drama 3</button>
                   <button type="button" className={p.engine === 'qwen' ? 'on' : ''} disabled={readonly} onClick={() => set('engine', 'qwen')} data-testid="ve-engine-qwen">Qwen</button>
                 </div>
@@ -356,67 +354,60 @@ export default function VoiceEditor() {
             </div>
 
             {p.engine === 'qwen' ? (
-              <label className="ve-row">Готовый голос Qwen
-                <select className="field" value={p.qwen_speaker || ''} disabled={readonly} onChange={(e) => set('qwen_speaker', e.target.value)} data-testid="ve-qwen-speaker">
-                  <option value="">— выберите —</option>
-                  {QWEN_SPEAKERS.map((s) => <option key={s.id} value={s.id}>{s.name} — {s.tags}</option>)}
+              <label className="ve-row">{tu('s.b288a401d7')}<select className="field" value={p.qwen_speaker || ''} disabled={readonly} onChange={(e) => set('qwen_speaker', e.target.value)} data-testid="ve-qwen-speaker">
+                  <option value="">{tu('s.533af9f788')}</option>
+                  {qwenSpeakers().map((s) => <option key={s.id} value={s.id}>{s.name} — {s.tags}</option>)}
                 </select>
               </label>
             ) : (
               <>
-                <label className="ve-row">Описание (тег Fish в [скобках])
-                  <textarea className="field" rows={3} value={p.description || ''} disabled={readonly} onChange={(e) => set('description', e.target.value)} data-testid="ve-description"
-                    placeholder="молодая женщина, тёплый низкий голос, говорит неспешно и разборчиво" />
+                <label className="ve-row">{tu('s.bd90756c3d')}<textarea className="field" rows={3} value={p.description || ''} disabled={readonly} onChange={(e) => set('description', e.target.value)} data-testid="ve-description"
+                    placeholder={tu('s.f9e957217a')} />
                 </label>
                 <div className="ve-hints" data-testid="ve-hints">
                   {lib && (Object.keys(lib.hints) as Array<keyof VoiceLibraries['hints']>).map((g) => (
-                    <div key={g} className="ve-hint-group"><span className="muted">{HINT_LABEL[g]}:</span>
+                    <div key={g} className="ve-hint-group"><span className="muted">{hintLabel(g)}:</span>
                       {lib.hints[g].map((h) => <button key={h} type="button" className="chip" disabled={readonly} onClick={() => addHint(h)} data-testid={`ve-hint-${h}`}>{h}</button>)}
                     </div>
                   ))}
                 </div>
                 <div className="ve-row ve-seed">Seed
                   <input className="field" type="number" value={p.seed ?? ''} disabled={readonly} onChange={(e) => set('seed', e.target.value === '' ? undefined : Math.max(0, Math.floor(+e.target.value)))} data-testid="ve-seed" />
-                  <button type="button" className="btn ghost sm" disabled={readonly} onClick={() => set('seed', randomSeed())} data-testid="ve-seed-random">случайный</button>
+                  <button type="button" className="btn ghost sm" disabled={readonly} onClick={() => set('seed', randomSeed())} data-testid="ve-seed-random">{tu('s.4457141c67')}</button>
                 </div>
                 {voice?.anchor?.design_seed != null && voice.anchor.design_seed !== voice.anchor.seed && (
                   <div className="muted small" data-testid="ve-seed-confirmed">
-                    Seed {voice.anchor.seed} — подтверждён с образцом (seed дизайна был {voice.anchor.design_seed}); реплики идут с ним.
-                  </div>
+                    Seed {voice.anchor.seed} {tu('s.78bf42ebba')} {voice.anchor.design_seed}{tu('s.4a5ce0f000')}</div>
                 )}
-                <Slider label="Температура" k="temperature" value={p.temperature} range={ranges.temperature} disabled={readonly} onChange={(v) => set('temperature', v)} hint="Выше — живее и разнообразнее, ниже — ровнее и предсказуемее" fmt={(v) => v.toFixed(2)} />
-                <Slider label="Top P" k="top_p" value={p.top_p} range={ranges.top_p} disabled={readonly} onChange={(v) => set('top_p', v)} hint="Ограничивает выбор самыми вероятными вариантами" fmt={(v) => v.toFixed(2)} />
-                <Slider label="Макс. токенов" k="max_new_tokens" value={p.max_new_tokens} range={ranges.max_new_tokens} disabled={readonly} onChange={(v) => set('max_new_tokens', v)} hint="Предел длины одного ответа модели" fmt={(v) => String(Math.round(v))} />
+                <Slider label={tu('s.56f7653b88')} k="temperature" value={p.temperature} range={ranges.temperature} disabled={readonly} onChange={(v) => set('temperature', v)} hint={tu('s.f4206a36ab')} fmt={(v) => v.toFixed(2)} />
+                <Slider label="Top P" k="top_p" value={p.top_p} range={ranges.top_p} disabled={readonly} onChange={(v) => set('top_p', v)} hint={tu('s.cd30646438')} fmt={(v) => v.toFixed(2)} />
+                <Slider label={tu('s.74d192c22d')} k="max_new_tokens" value={p.max_new_tokens} range={ranges.max_new_tokens} disabled={readonly} onChange={(v) => set('max_new_tokens', v)} hint={tu('s.6f53181984')} fmt={(v) => String(Math.round(v))} />
               </>
             )}
-            <Slider label="Темп по умолчанию" k="tempo" value={p.tempo} range={ranges.tempo} disabled={readonly} onChange={(v) => set('tempo', v)} hint="Темп экспорта для реплик с этим голосом (высота тона не меняется)" fmt={(v) => `×${v.toFixed(2)}`} />
-            <label className="ve-row">Заметки
-              <textarea className="field" rows={2} value={p.notes || ''} disabled={readonly} onChange={(e) => set('notes', e.target.value)} data-testid="ve-notes" />
+            <Slider label={tu('s.d51a9c59fa')} k="tempo" value={p.tempo} range={ranges.tempo} disabled={readonly} onChange={(v) => set('tempo', v)} hint={tu('s.57cc5a0704')} fmt={(v) => `×${v.toFixed(2)}`} />
+            <label className="ve-row">{tu('s.bbcf06b3c9')}<textarea className="field" rows={2} value={p.notes || ''} disabled={readonly} onChange={(e) => set('notes', e.target.value)} data-testid="ve-notes" />
             </label>
           </section>
 
           <section className="panel ve-listen">
-            <h3>Послушать до применения</h3>
-            <label className="ve-row">Пробная фраза
-              <textarea className="field" rows={2} value={p.test_phrase || ''} onChange={(e) => set('test_phrase', e.target.value)} data-testid="ve-phrase" placeholder={phrase} />
+            <h3>{tu('s.21a0c6068c')}</h3>
+            <label className="ve-row">{tu('s.347194a5ae')}<textarea className="field" rows={2} value={p.test_phrase || ''} onChange={(e) => set('test_phrase', e.target.value)} data-testid="ve-phrase" placeholder={phrase} />
             </label>
             {projectId && (
-              <label className="ve-row">…или реплика из пьесы
-                <select className="field" value="" onChange={(e) => e.target.value && set('test_phrase', e.target.value)} data-testid="ve-phrase-line">
-                  <option value="">— выбрать реплику —</option>
+              <label className="ve-row">{tu('s.1efeba3572')}<select className="field" value="" onChange={(e) => e.target.value && set('test_phrase', e.target.value)} data-testid="ve-phrase-line">
+                  <option value="">{tu('s.3b94e3d933')}</option>
                   {speechLines.map((l) => <option key={l.id} value={l.original_text}>{charName(l.character_id)}: {l.original_text.slice(0, 70)}</option>)}
                 </select>
               </label>
             )}
             <div className="ve-variants-bar">
-              <label>Вариантов
-                <select className="field" value={n} onChange={(e) => setN(+e.target.value)} data-testid="ve-n">
+              <label>{tu('s.3cee46ca0b')}<select className="field" value={n} onChange={(e) => setN(+e.target.value)} data-testid="ve-n">
                   {[1, 2, 3, 4].map((x) => <option key={x} value={x}>{x}</option>)}
                 </select>
               </label>
-              <button type="button" className="btn primary" disabled={readonly && p.engine === 'fish' && !p.description} onClick={generate} data-testid="ve-generate">Сгенерировать {n} {n === 1 ? 'вариант' : n < 5 ? 'варианта' : 'вариантов'}</button>
+              <button type="button" className="btn primary" disabled={readonly && p.engine === 'fish' && !p.description} onClick={generate} data-testid="ve-generate">{tu('s.ecfd95afa7')} {n} {n === 1 ? tu('s.dc33c0546a') : n < 5 ? tu('s.288ac1952d') : tu('s.28e7a4c37b')}</button>
               <span className="ve-price" data-testid="ve-price">{price}</span>
-              <button type="button" className="btn ghost sm" onClick={() => setShowBatch((v) => !v)} data-testid="ve-batch-toggle">Пакетная генерация…</button>
+              <button type="button" className="btn ghost sm" onClick={() => setShowBatch((v) => !v)} data-testid="ve-batch-toggle">{tu('s.ac22167230')}</button>
             </div>
             {showBatch && lib && (
               <BatchPanel
@@ -435,12 +426,12 @@ export default function VoiceEditor() {
             {batches.filter((b) => TERMINAL.includes(b.status) && (b.id === draftFilter || b.id === stabilityBatch)).map((b) => <BatchProgress key={b.id} batch={b} />)}
 
             <div className="ve-drafts-head">
-              <b>Варианты</b>
-              <select className="field" value={draftFilter} onChange={(e) => setDraftFilter(e.target.value)} data-testid="ve-draft-filter" aria-label="Фильтр по пакету">
-                <option value="all">все пакеты ({drafts.filter((d) => d.kind !== 'stability').length})</option>
-                {batches.map((b) => <option key={b.id} value={b.id}>{b.label} · {b.kind === 'stability' ? 'стабильность' : 'варианты'} ({typeof b.drafts === 'number' ? b.drafts : b.done})</option>)}
+              <b>{tu('s.393b99dec4')}</b>
+              <select className="field" value={draftFilter} onChange={(e) => setDraftFilter(e.target.value)} data-testid="ve-draft-filter" aria-label={tu('s.0517763329')}>
+                <option value="all">{tu('s.8f9fa73fe8')}{drafts.filter((d) => d.kind !== 'stability').length})</option>
+                {batches.map((b) => <option key={b.id} value={b.id}>{b.label} · {b.kind === 'stability' ? tu('s.a680f9f6d6') : tu('s.d691dcf9bd')} ({typeof b.drafts === 'number' ? b.drafts : b.done})</option>)}
               </select>
-              {draftFilter !== 'all' && <button type="button" className="btn ghost sm danger" onClick={() => void removeUnpicked(draftFilter)} data-testid="ve-drafts-del-unpicked">Удалить невыбранные</button>}
+              {draftFilter !== 'all' && <button type="button" className="btn ghost sm danger" onClick={() => void removeUnpicked(draftFilter)} data-testid="ve-drafts-del-unpicked">{tu('s.116e09b050')}</button>}
             </div>
             {(() => {
               const shown = drafts.filter((d) => (draftFilter === 'all' ? d.kind !== 'stability' : d.batch_id === draftFilter));
@@ -449,59 +440,59 @@ export default function VoiceEditor() {
                 <DraftStrip drafts={shown} anchorDraftId={pendingAnchor?.id ?? null} showDrift={isStab} readonly={readonly && false}
                   onAnchor={readonly ? undefined : makeAnchor} onSaveAsVoice={saveDraftAsVoice} onDelete={(d) => void removeDraft(d)} />
               ) : (
-                <div className="ve-strip muted" data-testid="ve-strip">Пока нет вариантов. «Сгенерировать» — несколько seed одной фразы; здесь появятся ▶, seed, длительность, средняя высота тона (Гц) и совпадение текста (если настроен ASR). Варианты хранятся в библиотеке, пока вы их не удалите.</div>
+                <div className="ve-strip muted" data-testid="ve-strip">{tu('s.7dde92b7fe')}</div>
               );
             })()}
 
-            <h3 style={{ marginTop: 16 }}>Якорь</h3>
+            <h3 style={{ marginTop: 16 }}>{tu('s.c3e43f7e91')}</h3>
             {pendingAnchor ? (
               <div className="ve-anchor pending" data-testid="ve-anchor-pending">
-                <div><button type="button" className="icon-btn" onClick={() => anchorPlayer.toggle(pendingAnchor.id, draftAudioUrl(pendingAnchor.id))} aria-label="Прослушать якорь">▶</button> новый якорь: seed {pendingAnchor.seed}, {(pendingAnchor.duration_ms / 1000).toFixed(2)} с{pendingAnchor.pitch_hz ? `, ${Math.round(pendingAnchor.pitch_hz)} Гц` : ''}</div>
+                <div><button type="button" className="icon-btn" onClick={() => anchorPlayer.toggle(pendingAnchor.id, draftAudioUrl(pendingAnchor.id))} aria-label={tu('s.82a6ff97f6')}>▶</button> {tu('s.6068807856')} {pendingAnchor.seed}, {(pendingAnchor.duration_ms / 1000).toFixed(2)} {tu('s.b40bbca36d')} {pendingAnchor.pitch_hz ? tu('t.be2d851cd1', { p0: Math.round(pendingAnchor.pitch_hz) }) : ''}</div>
                 <div className="ve-anchor-text">«{pendingAnchor.spoken || pendingAnchor.text}»</div>
-                <div className="muted">Будет сохранён вместе с голосом. <button type="button" className="btn ghost sm" onClick={() => setPendingAnchor(null)}>отменить</button></div>
+                <div className="muted">{tu('s.352e15ea12')}{' '}<button type="button" className="btn ghost sm" onClick={() => setPendingAnchor(null)}>{tu('s.cd92027459')}</button></div>
               </div>
             ) : voice?.anchor ? (
               <div className="ve-anchor" data-testid="ve-anchor">
                 <audio controls preload="none" src={editorAnchorUrl(voice.id, voice.version, `${voice.version}-${bust}`)} data-testid="ve-anchor-audio" />
                 <div className="ve-anchor-text">«{voice.anchor.text}»</div>
                 <div className="muted">{[voice.anchor.seed != null ? `seed ${voice.anchor.seed}` : '', voice.anchor.from || ''].filter(Boolean).join(' · ')}</div>
-                {!readonly && <button type="button" className="btn ghost sm" onClick={() => void dropAnchor()} data-testid="ve-anchor-drop">Снять якорь</button>}
+                {!readonly && <button type="button" className="btn ghost sm" onClick={() => void dropAnchor()} data-testid="ve-anchor-drop">{tu('s.9fd92b4a6d')}</button>}
               </div>
             ) : (
-              <div className="muted" data-testid="ve-anchor-none">Якоря нет: голос строится по описанию и seed. Сделайте якорем удачный вариант — все реплики пойдут от него.</div>
+              <div className="muted" data-testid="ve-anchor-none">{tu('s.2ffc74ebbc')}</div>
             )}
             <button type="button" className="btn ghost sm" disabled={!pendingAnchor && !voice?.has_anchor && p.engine === 'fish'} onClick={() => void checkStability()} data-testid="ve-stability"
-              title="2–3 другие фразы от якоря; показывает дрейф высоты тона">
-              Проверить стабильность{stabilityToken ? ' (уже подтверждено)' : ''}
+              title={tu('s.db1e3b5315')}>
+              {tu('s.5aa2767014')} {stabilityToken ? tu('s.596684c519') : ''}
             </button>
 
             {voice && (
               <>
-                <h3 style={{ marginTop: 16 }}>Версии</h3>
+                <h3 style={{ marginTop: 16 }}>{tu('s.c9717889d5')}</h3>
                 <ol className="ve-versions" data-testid="ve-versions">
                   {voice.history.slice().reverse().map((h) => (
                     <li key={h.v} className={h.current ? 'current' : ''} data-testid={`ve-version-${h.v}`}>
                       <b>v{h.v}</b> <span className="muted">{h.note || ''}{h.created_at ? ` · ${formatRuDateTime(h.created_at)}` : ''}</span>
-                      {h.current ? <span className="badge ok">текущая</span>
-                        : !readonly && <button type="button" className="btn ghost sm" onClick={() => void rollback(h.v)} data-testid={`ve-rollback-${h.v}`}>Вернуть</button>}
+                      {h.current ? <span className="badge ok">{tu('s.99e3a858b6')}</span>
+                        : !readonly && <button type="button" className="btn ghost sm" onClick={() => void rollback(h.v)} data-testid={`ve-rollback-${h.v}`}>{tu('s.c7aaa96778')}</button>}
                     </li>
                   ))}
                 </ol>
               </>
             )}
             {!!voice?.assigned?.length && (
-              <div className="muted" data-testid="ve-assigned">Назначен: {voice.assigned.map((a) => `${a.character_name} (${a.project_name})`).join(', ')}</div>
+              <div className="muted" data-testid="ve-assigned">{tu('s.d6c8369cb7')} {voice.assigned.map((a) => `${a.character_name} (${a.project_name})`).join(', ')}</div>
             )}
           </section>
         </div>
 
         <div className="ve-actions">
           {!readonly && <button type="button" className="btn primary" disabled={busy || (!dirty && !isNew)} onClick={() => void save()} data-testid="ve-save">
-            {isNew ? 'Создать голос' : `Сохранить как v${(voice ? Math.max(...voice.history.map((h) => h.v)) : 0) + 1}`}
+            {isNew ? tu('s.879bbb932a') : tu('t.99a75e2fe9', { p0: (voice ? Math.max(...voice.history.map((h) => h.v)) : 0) + 1 })}
           </button>}
-          {voice && <button type="button" className="btn" onClick={() => void duplicate()} data-testid="ve-duplicate">Дублировать</button>}
-          {voice && <a className="btn ghost" href={editorExportUrl(voice.id)} download data-testid="ve-export">Экспорт в файл</a>}
-          {voice && <button type="button" className="btn ghost" disabled={dirty} title={dirty ? 'Сначала сохраните — назначается сохранённая версия' : 'Назначить персонажам проекта'} onClick={() => setAssignOpen(true)} data-testid="ve-assign">Назначить…</button>}
+          {voice && <button type="button" className="btn" onClick={() => void duplicate()} data-testid="ve-duplicate">{tu('s.c9a3458cb5')}</button>}
+          {voice && <a className="btn ghost" href={editorExportUrl(voice.id)} download data-testid="ve-export">{tu('s.5ba2dad57f')}</a>}
+          {voice && <button type="button" className="btn ghost" disabled={dirty} title={dirty ? tu('s.46e4f90770') : tu('s.aa6b4ee6ed')} onClick={() => setAssignOpen(true)} data-testid="ve-assign">{tu('s.630e419115')}</button>}
         </div>
         {voice && (
           <AssignDialog open={assignOpen} voiceId={voice.id} voiceName={voice.name} voiceRef={`${voice.id}@v${voice.version}`} projectId={projectId}

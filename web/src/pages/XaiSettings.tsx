@@ -1,10 +1,11 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { APP_NAV, AppShell, EngineSideFooter } from '@/components/Chrome';
+import { appNav, AppShell, EngineSideFooter } from '@/components/Chrome';
 import { ISettings, IFolder, IModels, IJournal, IBook, ILogout, IRefresh } from '@/components/Icons';
 import { useAppState } from '@/store/AppState';
 import XaiTab from '@/pages/settings/XaiTab';
 import GeneralTab from '@/pages/settings/GeneralTab';
 import ModulesTab from '@/pages/settings/ModulesTab';
+import { t as tu } from '@/i18n';
 
 const TABS = ['xai', 'general', 'modules'] as const;
 type Tab = (typeof TABS)[number];
@@ -17,17 +18,17 @@ export default function XaiSettingsPage() {
 
   // review #12: the same app menu as everywhere, the settings tabs as its own section
   const NAV = [
-    ...APP_NAV,
-    { to: '/settings?tab=xai', label: 'Настройки xAI', icon: <ISettings />, end: tab === 'xai', sub: true, section: 'Настройки' },
-    { to: '/settings?tab=general', label: 'Общие', icon: <IFolder />, sub: true },
-    { to: '/settings?tab=modules', label: 'Модули', icon: <IModels />, sub: true },
-    { to: '/settings?tab=xai#journal', label: 'Журнал', icon: <IJournal />, sub: true },
+    ...appNav(),
+    { to: '/settings?tab=xai', label: tu('s.4c380bd4ba'), icon: <ISettings />, end: tab === 'xai', sub: true, section: tu('s.7f17c7c62a') },
+    { to: '/settings?tab=general', label: tu('settings.tab.general'), icon: <IFolder />, sub: true },
+    { to: '/settings?tab=modules', label: tu('settings.tab.modules'), icon: <IModels />, sub: true },
+    { to: '/settings?tab=xai#journal', label: tu('s.67ade741ae'), icon: <IJournal />, sub: true },
   ];
 
   const titles: Record<Tab, { h: string; d: string }> = {
-    xai: { h: 'Настройки xAI', d: 'Управление API ключом, бюджетом и использованием модуля авторазметки' },
-    general: { h: 'Общие настройки', d: 'Тема, папка данных и пути к локальным моделям' },
-    modules: { h: 'Модули', d: 'Состояние xAI, RUAccent и ffmpeg' },
+    xai: { h: tu('s.4c380bd4ba'), d: tu('s.9bb46378a9') },
+    general: { h: tu('settings.general.title'), d: tu('s.8785baa824') },
+    modules: { h: tu('settings.tab.modules'), d: tu('s.d20189e300') },
   };
 
   return (
@@ -46,20 +47,18 @@ export default function XaiSettingsPage() {
           <div className="muted">{titles[tab].d}</div>
         </div>
       }
-      actions={<button className="btn sm" type="button" onClick={() => void refreshSettings()}><IRefresh size={13} /> Обновить статус</button>}
+      actions={<button className="btn sm" type="button" onClick={() => void refreshSettings()}><IRefresh size={13} /> {tu('s.6cc5dc8358')}</button>}
       sideFooter={
         <div>
           <div><span className="dot" /> LocalPlayTTS</div>
           <EngineSideFooter status={status} showVersion />
           <div style={{ marginTop: 12 }}>
             <Link to="/about" className="muted" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <IBook size={13} /> Документация
-            </Link>
+              <IBook size={13} /> {tu('s.c53a5edce4')}</Link>
           </div>
           <div>
-            <button className="btn sm ghost" type="button" disabled title="В локальном приложении нет учётки — выход не требуется">
-              <ILogout size={13} /> Выйти
-            </button>
+            <button className="btn sm ghost" type="button" disabled title={tu('s.dd0544e7cd')}>
+              <ILogout size={13} /> {tu('s.026abb1e0a')}</button>
           </div>
         </div>
       }
@@ -68,8 +67,8 @@ export default function XaiSettingsPage() {
         <div className="settings-tabs" role="tablist">
           {([
             ['xai', 'xAI'],
-            ['general', 'Общие'],
-            ['modules', 'Модули'],
+            ['general', tu('settings.tab.general')],
+            ['modules', tu('settings.tab.modules')],
           ] as const).map(([id, label]) => (
             <button
               key={id}
@@ -82,7 +81,7 @@ export default function XaiSettingsPage() {
               {label}
             </button>
           ))}
-          <Link to="/voices" className="tab">Голоса →</Link>
+          <Link to="/voices" className="tab">{tu('s.ef8680b69f')}</Link>
         </div>
         {tab === 'xai' && <XaiTab />}
         {tab === 'general' && <GeneralTab />}

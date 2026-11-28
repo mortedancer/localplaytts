@@ -8,10 +8,10 @@ const info = { stopped: true, done: 3, total: 5, usd: 0.0612, limit_usd: 0.07, r
 
 describe('pc8 limit dialog, update banner, progress', () => {
   it('limit dialog says X of N, $ and the rest; buttons call back', () => {
-    expect(limitText(info)).toBe('Лимит задания $0.07 исчерпан: озвучено 3 из 5, потрачено ≈ $0.061. Осталось 2 реплики ≈ $0.006.');
+    expect(limitText(info)).toBe('Job limit $0.07 reached: voiced 3 of 5, spent ≈ $0.061. 2 lines left ≈ $0.006.');
     const send = vi.fn(); const st = vi.fn();
     render(<LimitDialog info={info} onClose={() => undefined} onSendRest={send} onSettings={st} />);
-    expect(screen.getByTestId('limit-send-rest')).toHaveTextContent('Дослать остаток (≈ $0.006)');
+    expect(screen.getByTestId('limit-send-rest')).toHaveTextContent('Send the remainder (≈ $0.006)');
     fireEvent.click(screen.getByTestId('limit-send-rest'));
     fireEvent.click(screen.getByTestId('limit-settings'));
     expect(send).toHaveBeenCalledOnce();

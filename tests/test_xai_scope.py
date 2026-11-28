@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from localplaytts.api.app import create_app
 from localplaytts.tts.mock import MockTTS
 from localplaytts.xai.transport import MockTransport
+from tests.conftest import RU_HEADERS, api_detail
 
 
 PLAY = (
@@ -41,7 +42,7 @@ def test_empty_ids_without_scope_is_400(data_dir):
         pid, _, _ = _project(c)
         r = c.post("/api/v1/projects/%s/xai/estimate" % pid, json={"mode": "full"})
         assert r.status_code == 400, r.text
-        assert "scope=project" in r.json()["detail"]
+        assert "scope=project" in api_detail(r)
         r2 = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"mode": "full", "confirm": True})
         assert r2.status_code == 400
 

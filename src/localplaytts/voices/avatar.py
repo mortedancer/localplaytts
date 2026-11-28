@@ -9,6 +9,8 @@ from __future__ import annotations
 from io import BytesIO
 from typing import Any, Dict, Optional
 
+from localplaytts.i18n import t
+
 MAX_BYTES = 5 * 1024 * 1024
 MAX_EDGE = 512
 AVATAR_FILENAME = "avatar.webp"
@@ -34,27 +36,27 @@ def sniff_image(data: bytes) -> Optional[str]:
 def prepare_avatar(data: bytes) -> bytes:
     """Validate, center-crop to a square, resize, return WebP bytes."""
     if not data:
-        raise AvatarError("пустой файл")
+        raise AvatarError(t("error.empty_file"))
     if len(data) > MAX_BYTES:
-        raise AvatarError("файл больше 5 МБ")
+        raise AvatarError(t("error.avatar_over_5mb"))
     kind = sniff_image(data)
     if kind not in ALLOWED:
-        raise AvatarError("нужен файл PNG, JPEG или WebP")
+        raise AvatarError(t("error.avatar_types"))
     try:
         from PIL import Image, ImageOps
     except ImportError as exc:  # pragma: no cover
-        raise AvatarError("обработка изображений недоступна (Pillow)") from exc
+        raise AvatarError(t("error.avatar_pillow")) from exc
     try:
         im = Image.open(BytesIO(data))
         im.load()
     except Exception as exc:
-        raise AvatarError("файл изображения повреждён") from exc
+        raise AvatarError(t("error.avatar_corrupt")) from exc
     im = ImageOps.exif_transpose(im)
     if im.mode not in ("RGB", "RGBA"):
         im = im.convert("RGBA") if "A" in im.getbands() else im.convert("RGB")
     w, h = im.size
     if w < 1 or h < 1:
-        raise AvatarError("файл изображения повреждён")
+        raise AvatarError(t("error.avatar_corrupt"))
     side = min(w, h)
     left = (w - side) // 2
     top = (h - side) // 2

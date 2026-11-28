@@ -18,13 +18,15 @@ from localplaytts.xai.pricing import actual_cost_usd, cost_from_usage, estimate_
 from localplaytts.xai.sanitize import MARKUP_CONTRACT_PROMPT, sanitize_marked_line
 from localplaytts.xai.protect import accept_marked_text, is_non_speech, line_scope_stats, protect_payload_line
 from localplaytts.paid.journal import ACTIVE, Backoff, atomic_write_json, poll_until
+from localplaytts.i18n import t as i18n_t
+from localplaytts.xai.degen import MAX_COMPLETION_CAP, detect_degeneration, failure_text, max_completion_tokens
 from localplaytts.xai.transport import MockTransport, Transport, XAIHTTPError, deferred_poll_url
 
 MODES = ("format-only", "stress", "emotion", "full", "selection-only", "expand")
 
 TEXT_LEAVES_WARNING = (
-    "Внимание: подтверждённый запрос отправит текст пьесы на серверы xAI. "
-    "Без ключа и без подтверждения система остаётся полностью локальной."
+    "Warning: a confirmed request will send the play text to xAI servers. "
+    "Without a key and without confirmation the system stays fully local."
 )
 
 SYSTEM_PROMPTS = {
@@ -34,10 +36,10 @@ SYSTEM_PROMPTS = {
     ),
     "stress": (
         "You add Russian stress marks to dialogue using combining acute U+0301 "
-        "after the stressed vowel (за́мок). Return JSON lines with id and marked_text."
+        "after the stressed vowel (\u0437\u0430\u0301\u043C\u043E\u043A). Return JSON lines with id and marked_text."
     ),
     "emotion": (
-        "You add emotion/instruct markup like [устало] or instruct: \"...\" "
+        "You add emotion/instruct markup like [\u0443\u0441\u0442\u0430\u043B\u043E] or instruct: \"...\" "
         "and pauses. Return JSON lines with id and marked_text."
     ),
     "full": (
@@ -46,17 +48,17 @@ SYSTEM_PROMPTS = {
         "Full mode is NOT minimal: for EVERY dialogue line you must add all of the following. "
         "(1) Stress: put the combining acute U+0301 after the stressed vowel of EVERY word "
         "with two or more syllables — numerals, pronouns, prepositions and short words included "
-        "(Без десяти́ час; моро́з, ви́шня, одо́брить, кото́рый, сего́дня); a word with ё needs no extra mark. "
+        "(\u0411\u0435\u0437 \u0434\u0435\u0441\u044F\u0442\u0438\u0301 \u0447\u0430\u0441; \u043C\u043E\u0440\u043E\u0301\u0437, \u0432\u0438\u0301\u0448\u043D\u044F, \u043E\u0434\u043E\u0301\u0431\u0440\u0438\u0442\u044C, \u043A\u043E\u0442\u043E\u0301\u0440\u044B\u0439, \u0441\u0435\u0433\u043E\u0301\u0434\u043D\u044F); a word with \u0451 needs no extra mark. "
         "Do not skip words: before answering, check each line word by word. "
-        "(2) ё: write ё in every word where it belongs, never е instead of ё "
-        "(ещё, всё равно, её, идёт, пойдём, принесёшь, причёска, чёрт, тёмный); keep existing ё. "
-        "(3) Emotion: start the line with one emotion tag in Russian, 1–3 words, e.g. [устало], [с иронией]. "
+        "(2) \u0451: write \u0451 in every word where it belongs, never \u0435 instead of \u0451 "
+        "(\u0435\u0449\u0451, \u0432\u0441\u0451 \u0440\u0430\u0432\u043D\u043E, \u0435\u0451, \u0438\u0434\u0451\u0442, \u043F\u043E\u0439\u0434\u0451\u043C, \u043F\u0440\u0438\u043D\u0435\u0441\u0451\u0448\u044C, \u043F\u0440\u0438\u0447\u0451\u0441\u043A\u0430, \u0447\u0451\u0440\u0442, \u0442\u0451\u043C\u043D\u044B\u0439); keep existing \u0451. "
+        "(3) Emotion: start the line with one emotion tag in Russian, 1–3 words, e.g. [\u0443\u0441\u0442\u0430\u043B\u043E], [\u0441 \u0438\u0440\u043E\u043D\u0438\u0435\u0439]. "
         "(4) Pauses are REQUIRED, not optional: every line with an ellipsis or a dash inside it, or with "
         "two or more sentences, must get at least one <break:300ms>…<break:900ms> at the most natural "
         "point (after the ellipsis/dash, between sentences, before a change of thought); keep every "
         "existing <break:…>. Single short phrases may stay without a pause. "
         "Use <rate:0.9> / <emphasis>…</emphasis> / <whisper>…</whisper> where natural. "
-        "Non-speech lines (stage directions, headings, and any `ЗВУК:` cue) must be "
+        "Non-speech lines (stage directions, headings, and any `\u0417\u0412\u0423\u041A:` cue) must be "
         "returned unchanged: marked_text is the visible cue, copied verbatim. "
         "Do not blank them and do not move the cue into stage_note only. "
         "If a line is attributed to the wrong character, set character_id (preferred) "
@@ -67,14 +69,14 @@ SYSTEM_PROMPTS = {
         "Do not rewrite unselected text."
     ),
     "expand": (
-        "You supplement existing markup of a Russian play (дорасширение). "
+        "You supplement existing markup of a Russian play (auto-expand). "
         "Each input line may already have marked_text. "
-        "Add markup only where it is sparse: intonation/emotion tags like [устало], "
+        "Add markup only where it is sparse: intonation/emotion tags like [\u0443\u0441\u0442\u0430\u043B\u043E], "
         "instruct: \"...\", pauses (<break:400ms>), "
-        "and stress marks (combining acute U+0301) on ambiguous words (за́мок vs замо́к). "
+        "and stress marks (combining acute U+0301) on ambiguous words (\u0437\u0430\u0301\u043C\u043E\u043A vs \u0437\u0430\u043C\u043E\u0301\u043A). "
         "A line may carry a to-do list in `missing` (stress, yo, emotion, pause) with "
         "`unstressed_words` and `yo_words`: you MUST fix every listed item — stress every listed "
-        "word (U+0301 after the stressed vowel), write ё in every listed word, add one emotion tag "
+        "word (U+0301 after the stressed vowel), write \u0451 in every listed word, add one emotion tag "
         "at the start, and add at least one <break:300ms>…<break:900ms> at the natural pause point "
         "(after an ellipsis or dash, between sentences). "
         "Do not rewrite wording and do not strip existing markup. "
@@ -110,45 +112,58 @@ def _hash_input(mode: str, model: str, body: str, selection: Optional[Sequence[s
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-MARKUP_JSON_SCHEMA = {
-    "name": "play_markup",
-    "strict": True,
-    "schema": {
+def _markup_schema(with_splits: bool = False) -> Dict[str, Any]:
+    """The structured-output schema sent to xAI.
+
+    xai-degen-fix: the answer carries only what the app consumes — id, marked_text, character_id,
+    character, line_type, stage_note. REMOVED (2026-11-28 incident, model degenerated inside
+    ``"splits": [`` with thousands of spaces):
+
+    * ``splits`` (optional array) — read only by the opt-in «split long lines» pass of ``expand``
+      (setting ``xai_expand_split_long_lines``, OFF by default); it stays in the schema of exactly
+      that request (``with_splits=True``) and nowhere else;
+    * ``original_text`` — an echo of the input line (doubles the output); the app always uses the
+      stored line text, the echo was only a fallback for ids that do not exist in the project.
+
+    Old saved raw.json that still carry these fields parse as before: unknown keys are ignored.
+    """
+    item: Dict[str, Any] = {
         "type": "object",
         "properties": {
-            "lines": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "id": {"type": "string"},
-                        "original_text": {"type": "string"},
-                        "marked_text": {"type": "string"},
-                        "character_id": {"type": "string"},
-                        "character": {"type": ["string", "null"]},
-                        "line_type": {"type": "string", "enum": ["dialogue", "stage", "pause"]},
-                        "stage_note": {"type": "string"},
-                        "splits": {
-                            "type": "array",
-                            "items": {
-                                "type": "object",
-                                "properties": {
-                                    "offset": {"type": "integer"},
-                                    "text": {"type": "string"},
-                                },
-                                "additionalProperties": True,
-                            },
-                        },
-                    },
-                    "required": ["id", "marked_text", "character", "line_type"],
-                    "additionalProperties": False,
-                },
-            }
+            "id": {"type": "string"},
+            "marked_text": {"type": "string"},
+            "character_id": {"type": "string"},
+            "character": {"type": ["string", "null"]},
+            "line_type": {"type": "string", "enum": ["dialogue", "stage", "pause"]},
+            "stage_note": {"type": "string"},
         },
-        "required": ["lines"],
+        "required": ["id", "marked_text", "character", "line_type"],
         "additionalProperties": False,
-    },
-}
+    }
+    if with_splits:
+        item["properties"]["original_text"] = {"type": "string"}
+        item["properties"]["splits"] = {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"offset": {"type": "integer"}, "text": {"type": "string"}},
+                "additionalProperties": True,
+            },
+        }
+    return {
+        "name": "play_markup",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {"lines": {"type": "array", "items": item}},
+            "required": ["lines"],
+            "additionalProperties": False,
+        },
+    }
+
+
+MARKUP_JSON_SCHEMA = _markup_schema(False)
+MARKUP_JSON_SCHEMA_SPLITS = _markup_schema(True)
 
 
 def limit_day(settings: Optional[Dict[str, Any]] = None, tz_name: Optional[str] = None, now: Optional[datetime] = None) -> str:
@@ -205,25 +220,30 @@ class _ParseFailure(Exception):
 
 
 CONSOLE_USAGE_URL = "https://console.x.ai/"
-MSG_UNKNOWN = ("Связь с xAI оборвалась. Запрос мог быть принят и оплачен. "
-               "Ответ сохранить не удалось.")
+#: polling stops after this many polls in a row that answer with a status that cannot become an answer
+POLL_ODD_STATUS_LIMIT = 8
+#: how much of an unusable answer is kept in the ticket row (the whole raw.json stays on disk)
+RAW_TEXT_KEEP = 20000
+MSG_UNKNOWN = ("The connection to xAI dropped. The request may have been accepted and billed. "
+               "The reply could not be saved.")
 STATUS_TEXT = {
-    "estimated": "оценка готова",
-    "pending_confirm": "ждёт подтверждения цены",
-    "queued": "в очереди на отправку",
-    "sending": "отправляется в xAI",
-    "submitted": "принят xAI, ждём ответ",
-    "waiting": "Ответ xAI ещё готовится, ждём",
-    "received": "ответ получен и сохранён, разбираем",
-    "sent": "готово",
-    "cached": "готово (из кэша, бесплатно)",
-    "parse_error": "ответ сохранён, но не разобрался — «Разобрать заново» бесплатно",
+    "estimated": "estimate ready",
+    "pending_confirm": "waiting for a price confirmation",
+    "queued": "queued to send",
+    "sending": "sending to xAI",
+    "submitted": "accepted by xAI, waiting for the reply",
+    "waiting": "The xAI reply is still being prepared, waiting",
+    "received": "the reply was received and saved; parsing it",
+    "sent": "done",
+    "cached": "done (from cache, free)",
+    "parse_error": "the reply was saved but could not be parsed — “Reprocess” is free",
+    "failed_parse": "the xAI reply is unusable (cut off, degenerate or incomplete) — the part was stopped",
     "transport_error_unknown": MSG_UNKNOWN,
-    "expired": "xAI больше не отдаёт ответ — возможно, он был оплачен",
-    "error": "ошибка",
-    "rejected": "отклонено",
-    "accepted": "применено",
-    "partial": "готово частично",
+    "expired": "xAI no longer returns the reply — it may have been billed",
+    "error": "error",
+    "rejected": "rejected",
+    "accepted": "applied",
+    "partial": "partially done",
 }
 
 
@@ -231,7 +251,7 @@ def status_text(view: Dict[str, Any]) -> str:
     st = view.get("status") or ""
     text = STATUS_TEXT.get(st, st)
     if view.get("chunk_total") and view.get("transport") == "chunks":
-        text = "%s · готово %d из %d" % (text, int(view.get("chunks_done") or 0), int(view.get("chunk_total") or 0))
+        text = "%s · done %d of %d" % (text, int(view.get("chunks_done") or 0), int(view.get("chunk_total") or 0))
     return text
 
 
@@ -311,8 +331,8 @@ class XAIService:
         base = SYSTEM_PROMPTS.get(mode, SYSTEM_PROMPTS["full"])
         style = STYLE_PROMPTS[self._style()]
         if mode in {"full", "expand"}:
-            # pc-run-fixes #5: the style only tunes emotion/pause density, never stress/ё coverage.
-            style += " The style never reduces stress marks or ё: those are required on every dialogue line."
+            # pc-run-fixes #5: the style only tunes emotion/pause density, never stress/yo coverage.
+            style += " The style never reduces stress marks or \u0451: those are required on every dialogue line."
         parts = [
             base,
             style,
@@ -395,8 +415,8 @@ class XAIService:
                  "est_tokens_out": parts[i].get("est_tokens_out")} for i, c in enumerate(chunks)]
         est["chunks"] = len(chunks)
         est["est_wait_s"] = self.est_wait_s(est) + (len(chunks) - 1) * 5.0
-        est["wait_note"] = ("Ответ может готовиться несколько минут. Страницу можно закрыть — "
-                            "ответ сохранится и появится здесь.")
+        est["wait_note"] = ("The reply may take several minutes. You can close the page — "
+                            "the reply will be saved and appear here.")
         usage = self.usage_snapshot(project_id) if project_id else self._empty_usage()
         threshold_usd = self._threshold()
         threshold_tokens = self._token_threshold()
@@ -467,14 +487,20 @@ class XAIService:
             out.append(chunk)
         return out
 
-    def request_schema_json(self) -> str:
-        return json.dumps({"type": "json_schema", "json_schema": MARKUP_JSON_SCHEMA}, ensure_ascii=False)
+    def _schema_for(self, mode: Optional[str]) -> Dict[str, Any]:
+        # `splits` exists only in the opt-in split pass of `expand` (see _markup_schema)
+        if mode == "expand" and self._split_enabled():
+            return MARKUP_JSON_SCHEMA_SPLITS
+        return MARKUP_JSON_SCHEMA
+
+    def request_schema_json(self, mode: Optional[str] = None) -> str:
+        return json.dumps({"type": "json_schema", "json_schema": self._schema_for(mode)}, ensure_ascii=False)
 
     def estimate_tokens(self, mode: str, text: str) -> Dict[str, Any]:
         """pc-run-fixes #4: estimate the exact request (real system prompt + schema + payload)."""
         return estimate_payload(
             self._system_prompt(mode),
-            self.request_schema_json(),
+            self.request_schema_json(mode),
             text or "",
             mode,
             table=self._table(),
@@ -611,7 +637,7 @@ class XAIService:
         )
         if len(chunks) > 1:
             # §2.7: a long `full` scene → child tickets by line ranges, each persisted and paid
-            # separately, run one after another; the parent shows «готово k из N».
+            # separately, run one after another; the parent shows “done k of N”.
             for i, chunk in enumerate(chunks):
                 est_i = self.estimate_tokens(mode, chunk["text"])
                 child = self.store.add_xai_log(
@@ -665,8 +691,11 @@ class XAIService:
             ],
             "response_format": {
                 "type": "json_schema",
-                "json_schema": MARKUP_JSON_SCHEMA,
+                "json_schema": self._schema_for(mode),
             },
+            # xai-degen-fix: a runaway generation is cut at a cap sized from the part (visible
+            # output only — xAI does not count reasoning tokens here). See xai/degen.py.
+            "max_completion_tokens": max_completion_tokens(self.estimate_tokens(mode, text).get("est_tokens_out")),
         }
         effort = self._reasoning_effort()
         body["reasoning_effort"] = effort if effort and effort != "none" else "none"
@@ -700,7 +729,7 @@ class XAIService:
             self.store.update_xai_log(
                 project_id, log_id,
                 status="error",
-                error="Нет транспорта xAI: задайте HTTP-клиент или LOCALPLAYTTS_XAI_TRANSPORT=mock|http. Запрос не отправлялся.",
+                error="No xAI transport: provide an HTTP client or set LOCALPLAYTTS_XAI_TRANSPORT=mock|http. The request was not sent.",
                 completed_at=utcnow_iso(),
             )
             return self.ticket_view(project_id, self.store.get_xai_log(project_id, log_id))
@@ -709,7 +738,7 @@ class XAIService:
             self.store.update_xai_log(
                 project_id, log_id,
                 status="error",
-                error="ключ xAI не задан: сохраните его в data/secrets/xai_key или задайте переменную XAI_API_KEY. Запрос не отправлялся.",
+                error="The xAI key is not set: save it in data/secrets/xai_key or set XAI_API_KEY. The request was not sent.",
                 completed_at=utcnow_iso(),
             )
             return self.ticket_view(project_id, self.store.get_xai_log(project_id, log_id))
@@ -763,6 +792,12 @@ class XAIService:
             log = self.store.get_xai_log(project_id, ticket_id)
         if log["status"] == "received":
             self.finish_from_raw(project_id, ticket_id)
+            log = self.store.get_xai_log(project_id, ticket_id)
+        if log["status"] == "failed_parse":
+            # the answer arrived but is unusable: stop polling (done), and send EXACTLY ONE retry
+            retry_id = self._auto_retry_failed_parse(project_id, ticket_id)
+            if retry_id and not stop.is_set():
+                self.process_ticket(project_id, retry_id, stop)
         if log.get("parent_ticket_id"):
             self._update_parent(project_id, log["parent_ticket_id"])
 
@@ -827,11 +862,27 @@ class XAIService:
         backoff = Backoff(first=float(self.settings.get("xai_poll_first_s") or 0.0),
                           initial=float(self.settings.get("xai_poll_initial_s") or 2.0),
                           maximum=float(self.settings.get("xai_poll_max_s") or 30.0))
-        state = {"404": 0}
+        # xai-degen-fix: a complete answer is already on disk (written atomically on the 200) —
+        # never poll for it again, whatever the ticket's status says (old ticket stuck «waiting»).
+        try:
+            if raw_path.is_file() and raw_path.stat().st_size > 0:
+                self.store.update_xai_log(project_id, tid, status="received", raw_path=rel_raw)
+                return
+        except OSError:
+            pass
+        state = {"404": 0, "odd": 0}
+
+        def note(info: Dict[str, Any]) -> None:
+            # the last poll answer (status + a short body excerpt) for diagnostics: poll_last.json
+            try:
+                atomic_write_json(tdir / "poll_last.json", dict(info, at=utcnow_iso()))
+            except OSError:
+                pass
 
         def poll() -> Optional[str]:
             _, headers = self._endpoint()  # the key is read per poll, never stored
             code = self.transport.poll_deferred(poll_url, headers, raw_path)
+            note({"status": code, "body": str(getattr(self.transport, "last_poll_body", "") or "")[:400]})
             self.store.project_db(project_id).execute(
                 "UPDATE xai_request_logs SET last_poll_at=?, poll_count=COALESCE(poll_count,0)+1, "
                 "status=CASE WHEN status='submitted' THEN 'waiting' ELSE status END WHERE id=?",
@@ -841,9 +892,18 @@ class XAIService:
             if code in (404, 410):
                 state["404"] += 1
                 return "gone" if state["404"] >= 3 else None
+            if code == 202 or code == 429 or code >= 500:
+                state["odd"] = 0
+                return None  # still cooking / rate limit / xAI hiccup: free to ask again
+            # anything else (400, 401, 403, 422 …) will not turn into an answer by waiting
+            state["odd"] += 1
+            if state["odd"] >= POLL_ODD_STATUS_LIMIT:
+                state["code"] = code
+                return "odd_status"
             return None
 
         def on_err(exc: BaseException) -> None:
+            note({"error": type(exc).__name__})
             self.store.project_db(project_id).execute(
                 "UPDATE xai_request_logs SET last_poll_at=?, poll_count=COALESCE(poll_count,0)+1, "
                 "status=CASE WHEN status='submitted' THEN 'waiting' ELSE status END WHERE id=?",
@@ -853,11 +913,18 @@ class XAIService:
                              deadline_passed=lambda: self.now() - sent > ttl, on_network_error=on_err)
         if outcome == "received":
             self.store.update_xai_log(project_id, tid, status="received", raw_path=rel_raw)
+        elif outcome == "odd_status":
+            # polling stops; the request was accepted (maybe paid) — "Check the answer" polls again
+            self.store.update_xai_log(
+                project_id, tid, status="transport_error_unknown", spend_state="possible", completed_at=utcnow_iso(),
+                error="xAI answers the poll with HTTP %s (%d times in a row), polling stopped. "
+                      "The request may have been charged — check console.x.ai → Usage."
+                      % (state.get("code"), POLL_ODD_STATUS_LIMIT))
         elif outcome in ("expired", "gone"):
             self.store.update_xai_log(
                 project_id, tid, status="expired", spend_state="possible", completed_at=utcnow_iso(),
-                error="xAI больше не отдаёт этот ответ (прошло 24 ч или он уже был забран). "
-                      "Запрос мог быть оплачен — проверьте console.x.ai → Usage.")
+                error="xAI no longer returns this reply (24 hours passed or it was already fetched). "
+                      "The request may have been billed — check console.x.ai → Usage.")
 
     def finish_from_raw(self, project_id: str, ticket_id: str, reparse: bool = False) -> Dict[str, Any]:
         """fixes-10 J3: raw on disk → usage/cost recorded → only then JSON, diff, coverage.
@@ -872,7 +939,7 @@ class XAIService:
             raw_text = raw_path.read_text(encoding="utf-8")
         except OSError as exc:
             return self.store.update_xai_log(project_id, ticket_id, status="parse_error",
-                                             error="сохранённый ответ xAI не найден: %s" % exc)
+                                             error="saved xAI reply not found: %s" % exc)
         try:
             payload = json.loads(raw_text)
         except ValueError:
@@ -898,18 +965,57 @@ class XAIService:
                 content = dumps(payload)
         else:
             content = raw_text
-        try:
+        finish_reason = None
+        if isinstance(payload, dict):
+            try:
+                finish_reason = payload["choices"][0].get("finish_reason")
+            except (KeyError, IndexError, TypeError, AttributeError):
+                finish_reason = None
+        log_now = self.store.get_xai_log(project_id, ticket_id)
+        selection = log_now.get("selection") or {}
+        # xai-degen-fix: classify an unusable answer BEFORE trusting it — degenerate (runs of
+        # whitespace / repeats), cut off (finish_reason=length or JSON not closed), not JSON, or
+        # not covering every line id that was sent. All of these are `failed_parse`.
+        parsed: Any = None
+        failure: Optional[Dict[str, Any]] = None
+        text_content = content if isinstance(content, str) else None
+        degen = detect_degeneration(text_content) if text_content is not None else None
+        if degen:
+            failure = {"code": "degenerate", "params": {"kind": degen}}
+        else:
             parsed = _try_parse_json(content) if isinstance(content, str) else content
-            if not _is_markup_payload(parsed):
-                excerpt = (content if isinstance(content, str) else dumps(content))[:400]
-                raise _ParseFailure("модель вернула невалидный JSON: %s" % excerpt)
-            log_now = self.store.get_xai_log(project_id, ticket_id)
-            selection = log_now.get("selection") or {}
-            result = {"raw_text": content, "parsed": parsed, "diff": self._build_diff(project_id, selection, parsed)}
+            if finish_reason == "length":
+                failure = {"code": "truncated", "params": {"finish_reason": "length"}}
+            elif not _is_markup_payload(parsed):
+                parsed = None
+                failure = {"code": "truncated" if _looks_truncated(text_content) else "invalid_json", "params": {}}
+            else:
+                expected = _expected_line_ids(selection)
+                if expected:
+                    got = {str(e.get("id") or e.get("line_id")) for e in _payload_lines(parsed) if isinstance(e, dict)}
+                    missing = [i for i in expected if i not in got]
+                    if missing:
+                        failure = {"code": "missing_ids", "params": {"n": len(missing), "total": len(expected),
+                                                                      "ids": missing[:50]}}
+        if failure is not None:
+            shown = content if isinstance(content, str) else dumps(content)
+            failure["finish_reason"] = finish_reason
+            if reparse:
+                failure["tail"] = "reparsed"  # a free manual reparse never triggers a paid retry
+            failure["completion_tokens"] = int((usage_block or {}).get("completion_tokens") or 0) or None
+            return self.store.update_xai_log(
+                project_id, ticket_id, status="failed_parse", error=failure_text(failure, "en")[:600], confirmed=True,
+                result={"raw_text": shown[:RAW_TEXT_KEEP], "parsed": parsed if failure["code"] == "missing_ids" else None,
+                        "diff": [], "failure": failure},
+                completed_at=utcnow_iso())
+        try:
+            allow_splits = log_now.get("mode") == "expand" and self._split_enabled()
+            result = {"raw_text": content, "parsed": parsed,
+                      "diff": self._build_diff(project_id, selection, parsed, allow_splits=allow_splits)}
             if log_now.get("mode") in {"full", "expand"}:
                 self._attach_coverage(project_id, log_now, result)
         except Exception as exc:  # noqa: BLE001
-            msg = str(exc) if isinstance(exc, _ParseFailure) else "ошибка разбора ответа xAI: %s" % _safe_transport_error(exc)
+            msg = str(exc) if isinstance(exc, _ParseFailure) else "failed to parse the xAI reply: %s" % _safe_transport_error(exc)
             return self.store.update_xai_log(
                 project_id, ticket_id, status="parse_error", error=msg[:600], confirmed=True,
                 result={"raw_text": content if isinstance(content, str) else dumps(content), "parsed": None, "diff": []},
@@ -917,17 +1023,84 @@ class XAIService:
         return self.store.update_xai_log(
             project_id, ticket_id, status="sent", error=None, confirmed=True, result=result, completed_at=utcnow_iso())
 
+    def _auto_retry_failed_parse(self, project_id: str, ticket_id: str) -> Optional[str]:
+        """EXACTLY ONE automatic resend of a part whose answer is unusable (xai-degen-fix).
+
+        The only automatic paid resend in the app — authorised by the maintainers after the 2026-11-28
+        incident. It is a new journal row (``auto_retry=1``, ``retry_of`` = the failed ticket,
+        ``attempt`` + 1), so both calls show up in the usage totals and in the limits; the
+        limits are re-checked right before it is sent. A ticket that is itself an automatic retry
+        never retries again. Returns the id of the retry ticket to run (or None).
+        """
+        log = self.store.get_xai_log(project_id, ticket_id)
+        if log["status"] != "failed_parse":
+            return None
+        existing = self.store.xai_auto_retry_of(project_id, ticket_id)
+        if existing is not None:
+            return existing["id"] if existing["status"] in ACTIVE else None  # resume: no second retry, ever
+        result = dict(log.get("result") or {})
+        failure = dict(result.get("failure") or {})
+
+        def stop_with(tail: str) -> None:
+            failure["tail"] = tail
+            result["failure"] = failure
+            self.store.update_xai_log(project_id, ticket_id, result=result, error=failure_text(failure, "en")[:600])
+
+        if int(log.get("auto_retry") or 0):
+            stop_with("retry_failed")
+            return None
+        if log.get("kind") == "auto_expand":
+            stop_with("retry_skipped_auto_expand")  # its contract since pc-run-fixes-2: run once, never retried
+            return None
+        if self.settings.get("xai_auto_retry_failed_parse", True) in (False, 0, "0", "false", "off"):
+            stop_with("retry_skipped_off")
+            return None
+        if not log.get("usage_json"):
+            # a 200 without usage (proxy HTML, cut body): outcome unknown — not worth a blind second charge
+            stop_with("retry_skipped_unpaid")
+            return None
+        usage = self.usage_snapshot(project_id)
+        if self._limit_block(usage, float(log.get("estimated_cost") or 0)):
+            stop_with("retry_skipped_limit")
+            return None
+        now = utcnow_iso()
+        new = self.store.add_xai_log(
+            project_id, mode=log["mode"], status="queued", estimated_cost=log.get("estimated_cost"),
+            chars=log.get("chars"), est_tokens_in=log.get("est_tokens_in"), est_tokens_out=log.get("est_tokens_out"),
+            model=log.get("model"), confirmed=True, confirmed_at=now, requires_confirmation=False,
+            confirmation_threshold=log.get("confirmation_threshold"), text_leaves_machine=True, cache_hit=False,
+            input_hash=log.get("input_hash"), selection=log.get("selection"), warning=log.get("warning"))
+        self.store.update_xai_log(
+            project_id, new["id"], parent_ticket_id=log.get("parent_ticket_id"), chunk_index=log.get("chunk_index"),
+            chunk_total=log.get("chunk_total"), kind=log.get("kind") or "request",
+            attempt=int(log.get("attempt") or 1) + 1, retry_of=ticket_id, auto_retry=1, est_wait_s=log.get("est_wait_s"))
+        # same request; a part that was merely cut by the cap (not degenerate) gets a doubled cap
+        try:
+            body = json.loads((self.ticket_dir(project_id, ticket_id) / "request.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            body = self._build_body(log["mode"], (log.get("selection") or {}).get("text") or "")
+        if failure.get("finish_reason") == "length" and failure.get("code") == "truncated" and body.get("max_completion_tokens"):
+            body["max_completion_tokens"] = min(MAX_COMPLETION_CAP, int(body["max_completion_tokens"]) * 2)
+        ndir = self.ticket_dir(project_id, new["id"])
+        atomic_write_json(ndir / "request.json", body)
+        self.store.update_xai_log(
+            project_id, new["id"],
+            request_path=str((ndir / "request.json").relative_to(self.store.layout.project_dir(project_id))))
+        if log.get("parent_ticket_id"):
+            self._update_parent(project_id, log["parent_ticket_id"])
+        return new["id"]
+
     def reparse(self, project_id: str, ticket_id: str) -> Dict[str, Any]:
         log = self.store.get_xai_log(project_id, ticket_id)
-        if log["status"] not in ("parse_error", "sent", "received"):
-            raise ValueError("разобрать заново можно только полученный ответ (статус %s)" % log["status"])
+        if log["status"] not in ("parse_error", "failed_parse", "sent", "received"):
+            raise ValueError("reprocessing is only available for a received reply (status %s)" % log["status"])
         self.finish_from_raw(project_id, ticket_id, reparse=True)
         if log.get("parent_ticket_id"):
             self._update_parent(project_id, log["parent_ticket_id"])
         return self.ticket_view(project_id, self.store.get_xai_log(project_id, ticket_id))
 
     def check(self, project_id: str, ticket_id: str) -> Dict[str, Any]:
-        """«Проверить ответ»: poll again (free) when a request id exists; else point to console.x.ai."""
+        """“Check the reply”: poll again (free) when a request id exists; else point to console.x.ai."""
         log = self.store.get_xai_log(project_id, ticket_id)
         if log.get("xai_request_id") and log["status"] in ("transport_error_unknown", "expired", "submitted", "waiting"):
             self.store.update_xai_log(project_id, ticket_id, status="waiting", error=None, completed_at=None)
@@ -936,7 +1109,7 @@ class XAIService:
         return dict(self.ticket_view(project_id, log), console_url=CONSOLE_USAGE_URL)
 
     def retry(self, project_id: str, ticket_id: str, confirm: bool = False) -> Dict[str, Any]:
-        """«Повторить (≈$X, нужно подтверждение)»: a NEW ticket (attempt+1) through the price dialog."""
+        """“Retry (≈$X, confirmation required)”: a NEW ticket (attempt+1) through the price dialog."""
         log = self.store.get_xai_log(project_id, ticket_id)
         if log["status"] in ACTIVE:
             raise InFlight(self.ticket_view(project_id, log))
@@ -949,7 +1122,7 @@ class XAIService:
         """fixes-10 J1: the user checked console.x.ai — the possible spend becomes the real one."""
         log = self.store.get_xai_log(project_id, ticket_id)
         if log.get("spend_state") != "possible":
-            raise ValueError("у этого запроса нет «возможной траты»")
+            raise ValueError("this request has no “possible spend”")
         charged = max(0.0, float(charged_usd))
         self.store.update_xai_log(project_id, ticket_id, spend_state="settled", actual_cost=charged, settled_at=utcnow_iso())
         if charged > 0:
@@ -962,15 +1135,18 @@ class XAIService:
         parent = self.store.get_xai_log(project_id, parent_id)
         if parent["status"] in ("accepted", "rejected"):
             return
-        children = self.store.xai_children(project_id, parent_id)
+        all_children = self.store.xai_children(project_id, parent_id)
+        # a part that was resent automatically has two rows with the same chunk_index: only the
+        # newest one speaks for the part, but BOTH are counted in tokens and cost
+        children = _effective_children(all_children)
         done = [c for c in children if c["status"] in ("sent", "cached", "accepted", "partial")]
         failed = [c for c in children if c["status"] not in ACTIVE and c not in done]
         pending = [c for c in children if c["status"] in ACTIVE]
-        tokens = sum(int(c.get("total_tokens") or 0) for c in children)
-        cost = sum(float(c.get("actual_cost") or 0) for c in children)
+        tokens = sum(int(c.get("total_tokens") or 0) for c in all_children)
+        cost = sum(float(c.get("actual_cost") or 0) for c in all_children)
         fields: Dict[str, Any] = {
-            "prompt_tokens": sum(int(c.get("prompt_tokens") or 0) for c in children),
-            "completion_tokens": sum(int(c.get("completion_tokens") or 0) for c in children),
+            "prompt_tokens": sum(int(c.get("prompt_tokens") or 0) for c in all_children),
+            "completion_tokens": sum(int(c.get("completion_tokens") or 0) for c in all_children),
             "total_tokens": tokens, "actual_cost": round(cost, 6) if (done or failed) else None,
             "last_poll_at": utcnow_iso(),
         }
@@ -985,18 +1161,19 @@ class XAIService:
             result = {
                 "diff": diff, "coverage": cov, "coverage_thresholds": limits,
                 "coverage_warning": coverage_warning(cov, limits) if parent.get("mode") == "full" else None,
-                "chunks": [{"id": c["id"], "index": c.get("chunk_index"), "status": c["status"], "error": c.get("error")} for c in children],
+                "chunks": [{"id": c["id"], "index": c.get("chunk_index"), "status": c["status"], "error": c.get("error"),
+                            "attempt": c.get("attempt"), "auto_retry": bool(c.get("auto_retry"))} for c in children],
             }
             fields.update(result=result, completed_at=utcnow_iso())
             if not failed:
                 fields["status"] = "sent"
             elif done:
                 fields["status"] = "partial"
-                fields["error"] = "готово %d из %d частей; не получилось: %s" % (
+                fields["error"] = "done %d of %d parts; failed: %s" % (
                     len(done), len(children), ", ".join(str(c.get("chunk_index")) for c in failed))
             else:
                 fields["status"] = "error"
-                fields["error"] = "ни одна часть не готова: %s" % ((failed[0].get("error") or "")[:300])
+                fields["error"] = "no part is ready: %s" % ((failed[0].get("error") or "")[:300])
         self.store.update_xai_log(project_id, parent_id, **fields)
 
     def ticket_view(self, project_id: str, log: Dict[str, Any]) -> Dict[str, Any]:
@@ -1010,19 +1187,54 @@ class XAIService:
         view["raw_saved"] = bool(log.get("raw_path"))
         view["possibly_spent_usd"] = float(log.get("estimated_cost") or 0) if log.get("spend_state") == "possible" else 0.0
         if log.get("transport") == "chunks":
-            children = self.store.xai_children(project_id, log["id"])
+            children = _effective_children(self.store.xai_children(project_id, log["id"]))
             view["chunks_done"] = sum(1 for c in children if c["status"] in ("sent", "cached", "accepted", "partial"))
             view["chunks_failed"] = sum(1 for c in children if c["status"] not in ACTIVE and c["status"] not in ("sent", "cached", "accepted", "partial"))
             view["chunk_total"] = len(children)
             view["children"] = [
                 {"id": c["id"], "chunk_index": c.get("chunk_index"), "status": c["status"],
+                 **self._error_fields(project_id, c),
                  "possibly_spent_usd": float(c.get("estimated_cost") or 0) if c.get("spend_state") == "possible" else 0.0}
                 for c in children]
             view["possibly_spent_usd"] = sum(ch["possibly_spent_usd"] for ch in view["children"])
             current = next((c for c in children if c["status"] in ACTIVE), None)
             view["chunk_index"] = (current or {}).get("chunk_index") or (len(children) if children else None)
+            # why the failed parts failed — localized (en default + ru) for the ticket card
+            bad = [c for c in view["children"] if c.get("error_en") and c["status"] not in ACTIVE]
+            if bad:
+                view["error_en"] = i18n_t("xai.degen.parts_head", "en").format(
+                    done=view["chunks_done"], total=len(children),
+                    list="; ".join(i18n_t("xai.degen.part", "en").format(n=c["chunk_index"], reason=c["error_en"])
+                                   for c in bad))
+                view["error_ru"] = i18n_t("xai.degen.parts_head", "ru").format(
+                    done=view["chunks_done"], total=len(children),
+                    list="; ".join(i18n_t("xai.degen.part", "ru").format(n=c["chunk_index"], reason=c["error_ru"])
+                                   for c in bad))
+                view["failed_parts"] = [{"chunk_index": c["chunk_index"], "error_code": c.get("error_code"),
+                                         "error_en": c["error_en"], "error_ru": c["error_ru"]} for c in bad]
+        view.update(self._error_fields(project_id, log))
+        retry = self.store.xai_auto_retry_of(project_id, log["id"]) if log.get("transport") != "chunks" and not log.get("parent_ticket_id") else None
+        if retry is not None:
+            view["auto_retry_id"] = retry["id"]
         view["status_text"] = status_text(view)
         return view
+
+    def _error_fields(self, project_id: str, log: Dict[str, Any]) -> Dict[str, Any]:
+        """``error_code`` / ``error_en`` / ``error_ru`` for a failed_parse ticket (empty otherwise)."""
+        failure = (log.get("result") or {}).get("failure") if isinstance(log.get("result"), dict) else None
+        if log.get("status") != "failed_parse" or not failure:
+            return {}
+        failure = dict(failure)
+        retry = self.store.xai_auto_retry_of(project_id, log["id"])
+        if retry is not None:
+            if retry["status"] in ACTIVE:
+                failure["tail"] = "retrying"
+            elif retry["status"] in ("sent", "cached", "accepted", "partial"):
+                failure["tail"] = "retry_ok"
+            else:
+                failure["tail"] = "retry_failed"
+        return {"error_code": failure.get("code"), "error_en": failure_text(failure, "en"),
+                "error_ru": failure_text(failure, "ru")}
 
     def now(self) -> datetime:
         return self.clock() if self.clock else datetime.now(timezone.utc)
@@ -1041,7 +1253,7 @@ class XAIService:
                     # it died between POST and the answer: the call may have been accepted
                     self.store.update_xai_log(
                         pid, t["id"], status="transport_error_unknown", spend_state="possible",
-                        error=MSG_UNKNOWN + " (API перезапущен во время отправки)", completed_at=utcnow_iso())
+                        error=MSG_UNKNOWN + " (the API was restarted during submit)", completed_at=utcnow_iso())
                     if t.get("parent_ticket_id"):
                         self._update_parent(pid, t["parent_ticket_id"])
                     continue
@@ -1057,10 +1269,23 @@ class XAIService:
                         pass
                 resumed.append(t["id"])
                 self._dispatch(pid, t["id"])
+            # a part that failed_parse just before the restart, with the one retry not yet decided
+            try:
+                undecided = self.store.list_xai_tickets(pid, ("failed_parse",))
+            except Exception:  # noqa: BLE001
+                undecided = []
+            for t in undecided:
+                failure = (t.get("result") or {}).get("failure") or {}
+                if int(t.get("auto_retry") or 0) or failure.get("tail") or self.store.xai_auto_retry_of(pid, t["id"]):
+                    continue
+                rid = self._auto_retry_failed_parse(pid, t["id"])
+                if rid:
+                    resumed.append(rid)
+                    self._dispatch(pid, rid)
         return resumed
 
     def _attach_coverage(self, project_id: str, log: Dict[str, Any], result: Dict[str, Any]) -> None:
-        """pc-run-fixes #5: measure stress/ё/emotion/pause coverage; warn or run «дорасширение».
+        """pc-run-fixes #5: measure stress/yo/emotion/pause coverage; warn or run “auto-expand”.
 
         The optional automatic second pass (setting ``xai_full_auto_expand``, OFF by
         default) is a second paid call: it only runs when its own estimate needs no
@@ -1119,7 +1344,7 @@ class XAIService:
                     pending = cr.log
                 except Exception:  # noqa: BLE001
                     pending = None
-            result["coverage_warning"] = warning + " Автодорасширение не запущено: нужна отдельная оценка цены ($%.4f)." % est["est_cost_usd"]
+            result["coverage_warning"] = warning + " Auto-expand was not started: a separate price estimate is required ($%.4f)." % est["est_cost_usd"]
             if pending:
                 result["expand_pending_id"] = pending.get("id")
             return
@@ -1127,7 +1352,7 @@ class XAIService:
             # below the threshold (as before): one separate ticket, run right here, never retried
             second = self.create_request(project_id, "expand", text, sparse, confirm=True, kind="auto_expand", inline=True)
         except Exception as exc:  # noqa: BLE001
-            result["coverage_warning"] = warning + " Автодорасширение не удалось: %s" % _safe_transport_error(exc)
+            result["coverage_warning"] = warning + " Auto-expand failed: %s" % _safe_transport_error(exc)
             return
         result["expand_log_id"] = second.get("id")
         exp_diff = ((second.get("result") or {}).get("diff")) or []
@@ -1355,7 +1580,7 @@ class XAIService:
         return created["id"]
 
     def _build_diff(
-        self, project_id: str, selection: Dict[str, Any], parsed: Any
+        self, project_id: str, selection: Dict[str, Any], parsed: Any, allow_splits: bool = False
     ) -> List[Dict[str, Any]]:
         items = []
         lines_payload = []
@@ -1419,7 +1644,9 @@ class XAIService:
             char_changed = bool((new_cid and new_cid != old_cid) or (
                 sanitized.character and not old_cid
             ))
-            splits = entry.get("splits") if isinstance(entry.get("splits"), list) else []
+            # `splits` are read only by the opt-in split pass of `expand`; anywhere else (and in old
+            # saved raw.json that still carry them) they are ignored (xai-degen-fix)
+            splits = entry.get("splits") if (allow_splits and isinstance(entry.get("splits"), list)) else []
             changed = False if protected else (
                 (original != proposed) or char_changed or bool(splits) or sanitized.rejected)
             item = {
@@ -1443,6 +1670,76 @@ class XAIService:
             }
             items.append(item)
         return items
+
+
+def _effective_children(children: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """One row per part: of rows sharing a chunk_index (an automatic retry) the newest attempt wins."""
+    best: Dict[Any, Dict[str, Any]] = {}
+    order: List[Any] = []
+    for c in children:
+        key = c.get("chunk_index") if c.get("chunk_index") is not None else ("id", c["id"])
+        if key not in best:
+            order.append(key)
+            best[key] = c
+        elif (int(c.get("attempt") or 1), c.get("timestamp") or "") >= (int(best[key].get("attempt") or 1), best[key].get("timestamp") or ""):
+            best[key] = c
+    return [best[k] for k in order]
+
+
+def _payload_lines(parsed: Any) -> List[Any]:
+    if isinstance(parsed, list):
+        return parsed
+    if isinstance(parsed, dict):
+        if isinstance(parsed.get("lines"), list):
+            return parsed["lines"]
+        if isinstance(parsed.get("scenes"), list):
+            out: List[Any] = []
+            for sc in parsed["scenes"]:
+                out.extend((sc.get("lines") or []) if isinstance(sc, dict) else [])
+            return out
+    return []
+
+
+def _expected_line_ids(selection: Dict[str, Any]) -> List[str]:
+    """Line ids that were sent to xAI (from the request text, which is the contract), in order."""
+    text = (selection or {}).get("text") or ""
+    try:
+        payload = json.loads(text)
+    except (TypeError, ValueError):
+        return []
+    rows = payload.get("lines") if isinstance(payload, dict) else None
+    if not isinstance(rows, list):
+        return []
+    ids = [str(r.get("id")) for r in rows if isinstance(r, dict) and r.get("id")]
+    return list(dict.fromkeys(ids))
+
+
+def _looks_truncated(content: Optional[str]) -> bool:
+    """True when the text starts like JSON but the brackets / the last string never close."""
+    text = (content or "").strip()
+    if text.startswith("```"):
+        text = text.strip("`")
+        if text.startswith("json"):
+            text = text[4:]
+        text = text.strip()
+    if not text or text[0] not in "{[":
+        return False
+    depth, in_str, esc = 0, False, False
+    for ch in text:
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch in "{[":
+            depth += 1
+        elif ch in "}]":
+            depth -= 1
+    return in_str or depth > 0
 
 
 def _is_markup_payload(parsed: Any) -> bool:
@@ -1489,7 +1786,7 @@ def _redact_secrets(text: str) -> str:
 
 def _safe_transport_error(exc: BaseException) -> str:
     message = _redact_secrets("%s: %s" % (exc.__class__.__name__, exc))
-    return "ошибка транспорта xAI: %s" % message[:400]
+    return "xAI transport error: %s" % message[:400]
 
 
 def _http_status_error(status_code: int, payload: Any) -> str:
@@ -1500,5 +1797,5 @@ def _http_status_error(status_code: int, payload: Any) -> str:
         excerpt = str(payload)[:240]
     excerpt = _redact_secrets(excerpt)
     if excerpt:
-        return "транспорт xAI вернул HTTP %s: %s" % (status_code, excerpt)
-    return "транспорт xAI вернул HTTP %s" % status_code
+        return "xAI transport returned HTTP %s: %s" % (status_code, excerpt)
+    return "xAI transport returned HTTP %s" % status_code

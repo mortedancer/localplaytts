@@ -23,6 +23,7 @@ import {
   XAI_LOGS,
   XAI_SETTINGS,
 } from './mock-data';
+import { t as tu } from '@/i18n';
 
 function clone<T>(v: T): T {
   return structuredClone(v);
@@ -43,7 +44,7 @@ export class MockApi implements DramaApi {
 
   async getProject(id: string) {
     const detail = this.details[id];
-    if (!detail) throw new Error(`Проект ${id} не найден`);
+    if (!detail) throw new Error(tu('t.d064d54509', { p0: id }));
     return clone(detail);
   }
 
@@ -133,7 +134,7 @@ export class MockApi implements DramaApi {
       configured: has,
       format_ok: has ? true : null,
       verified: false,
-      label: has ? 'ключ сохранён (не проверен)' : 'ключ не задан',
+      label: has ? tu('s.b3757d025e') : tu('s.36d4843f55'),
     };
   }
 
@@ -196,7 +197,7 @@ export class MockApi implements DramaApi {
   async updateLine(projectId: string, line: Partial<Line> & { id: string }) {
     const detail = this.details[projectId];
     const current = detail?.lines.find((l) => l.id === line.id);
-    if (!current) throw new Error('Реплика не найдена');
+    if (!current) throw new Error(tu('s.1780bde95d'));
     Object.assign(current, line);
     return clone(current);
   }
@@ -205,7 +206,7 @@ export class MockApi implements DramaApi {
     const detail = this.details[projectId];
     const track = detail?.tracks.find((t) => t.id === clip.track_id);
     const current = track?.clips.find((c) => c.id === clip.id);
-    if (!current) throw new Error('Клип не найден');
+    if (!current) throw new Error(tu('s.07fff26445'));
     Object.assign(current, clip);
     return clone(current);
   }
@@ -217,7 +218,7 @@ export class MockApi implements DramaApi {
       project_id: projectId,
       project_name: project?.name ?? projectId,
       scope,
-      scope_label: scope === 'line' ? 'Реплика' : scope === 'scene' ? 'Сцена' : scope === 'character' ? 'Персонаж' : 'Вся пьеса',
+      scope_label: scope === 'line' ? tu('s.56715c97d0') : scope === 'scene' ? tu('s.83c09a9be6') : scope === 'character' ? tu('s.0d49f60bf9') : tu('s.8d2bca8390'),
       character_id: scope === 'character' ? targetId ?? null : null,
       character_name: null,
       progress: 0,
@@ -234,10 +235,10 @@ export class MockApi implements DramaApi {
   async unloadGpu() {
     return {
       available: false,
-      label: 'нет данных',
+      label: tu('s.fdc64e6ca7'),
       unloaded: true,
-      before: { label: 'нет данных', free_mib: null, free_gb: null, total_mib: null },
-      after: { label: 'нет данных', free_mib: null, free_gb: null, total_mib: null },
+      before: { label: tu('s.fdc64e6ca7'), free_mib: null, free_gb: null, total_mib: null },
+      after: { label: tu('s.fdc64e6ca7'), free_mib: null, free_gb: null, total_mib: null },
     };
   }
   async updateTrack(projectId: string, track: Partial<import('@/types/models').Track> & { id: string }) {

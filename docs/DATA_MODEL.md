@@ -1,62 +1,63 @@
-# Модель данных LocalPlayTTS
+# LocalPlayTTS data model
 
-Поля из **ТЗ v1.1 §5** используются в SQLite и в JSON API под теми же именами. В SQL столбец `order` записывается как `"order"` (зарезервированное слово SQLite).
+Russian: [DATA_MODEL.ru.md](DATA_MODEL.ru.md).
 
-## Официальные сущности
+Fields from **spec v1.1 §5** are used in SQLite and in the JSON API under the same names. In SQL the `order` column is written as `"order"` (a reserved SQLite word).
+
+## Official entities
 
 ### Project
-`id`, `name`, `created_at`, `settings` (JSON-объект в API, TEXT в SQLite), `xai_token_usage_total`, `xai_cost_total`.
+`id`, `name`, `created_at`, `settings` (a JSON object in the API, TEXT in SQLite), `xai_token_usage_total`, `xai_cost_total`.
 
-Добавления: `updated_at`, `deleted_at` (мягкое удаление в реестре), `session_token_usage`, `session_cost_usd`.
+Additions: `updated_at`, `deleted_at` (soft delete in the registry), `session_token_usage`, `session_cost_usd`.
 
 ### Scene
 `id`, `project_id`, `title`, `order`.
 
-Добавления: `act_id`, `heading_raw`. Опциональная таблица `acts` (группировка выше сцены) — тоже добавление, в §5 её нет.
+Additions: `act_id`, `heading_raw`. The optional `acts` table (a grouping above the scene) is also an addition; it is not in §5.
 
 ### Character
 `id`, `project_id`, `name`, `voice_profile` (JSON), `default_instruct`.
 
-`voice_profile` хранит, например: `kind`, `qwen_speaker`, `reference_audio_path`, `reference_transcript`, `seed`, `temperature`, `top_p`, `rate`, `pitch`, `language`.
+`voice_profile` stores, for example: `kind`, `qwen_speaker`, `reference_audio_path`, `reference_transcript`, `seed`, `temperature`, `top_p`, `rate`, `pitch`, `language`.
 
-Добавления: `aliases` (массив), `color`, `order`.
+Additions: `aliases` (array), `color`, `order`.
 
 ### Line
 `id`, `scene_id`, `character_id`, `original_text`, `marked_text`, `params` (JSON), `audio_path`, `status`, `seed`, `markup_source` (`manual` | `local` | `xai`).
 
-`params` — instruct/rate/emotion/temperature/top_p и прочие параметры генерации этой реплики.
+`params` holds instruct/rate/emotion/temperature/top_p and other generation parameters for this line.
 
-`status` (не перечислен в ТЗ, принятые значения): `draft`, `marked`, `queued`, `generating`, `ready`, `error`, `stale`.
+`status` (not listed in the spec; accepted values): `draft`, `marked`, `queued`, `generating`, `ready`, `error`, `stale`.
 
-Добавления: `project_id`, `line_type` (`dialogue` | `stage_direction` | `heading`), `order`, `created_at`, `updated_at`, `tts_plan`.
+Additions: `project_id`, `line_type` (`dialogue` | `stage_direction` | `heading`), `order`, `created_at`, `updated_at`, `tts_plan`.
 
 ### Track
 `id`, `project_id`, `type` (`voice` | `music` | `sfx`), `audio_path`, `volume`, `pan`, `start_time`.
 
-Добавления по «etc.»: `name`, `character_id`, `end_time`, `fade_in`, `fade_out`, `order`. Атмосфера пока кладётся в `type=sfx` (отдельного значения `atmosphere` в ТЗ нет).
+Additions under “etc.”: `name`, `character_id`, `end_time`, `fade_in`, `fade_out`, `order`. Atmosphere is stored as `type=sfx` for now (the spec has no `atmosphere` value).
 
 ### Mix
-Финальные настройки микса. Принятые поля (в §5 детализация оборвана): `id`, `project_id`, `name`, `settings` (JSON: `master_volume` и т.п.), `output_path`, `created_at`, `updated_at`.
+Final mix settings. Accepted fields (the §5 detail was cut off): `id`, `project_id`, `name`, `settings` (JSON: `master_volume` and so on), `output_path`, `created_at`, `updated_at`.
 
 ### XAIRequestLog
 `id`, `project_id`, `timestamp`, `mode`, `prompt_tokens`, `completion_tokens`, `estimated_cost`, `actual_cost`, `status`.
 
-Добавления для учёта, подтверждения, кэша и diff: `chars`, `est_tokens_in`, `est_tokens_out`, `total_tokens`, `model`, `confirmed`, `confirmed_at`, `requires_confirmation`, `confirmation_threshold`, `text_leaves_machine`, `cache_hit`, `input_hash`, `selection`, `warning`, `result`, `error`, `completed_at`.
+Additions for accounting, confirmation, cache, and diff: `chars`, `est_tokens_in`, `est_tokens_out`, `total_tokens`, `model`, `confirmed`, `confirmed_at`, `requires_confirmation`, `confirmation_threshold`, `text_leaves_machine`, `cache_hit`, `input_hash`, `selection`, `warning`, `result`, `error`, `completed_at`.
 
 `mode`: `format-only`, `stress`, `emotion`, `full`, `selection-only`.
 
-`status` (принятые): `estimated`, `pending_confirm`, `sent`, `cached`, `rejected`, `error`, `accepted`, `partial`.
+`status` (accepted): `estimated`, `pending_confirm`, `sent`, `cached`, `rejected`, `error`, `accepted`, `partial`.
 
-## Добавленные таблицы (не из §5)
+## Added tables (not from §5)
 
-- `acts` — группировка сцен по актам;
-- `markup_versions` — история разметок реплики;
-- `generation_jobs` — очередь TTS (прогресс, отмена);
-- `tts_cache` — кэш WAV по хэшу текста и параметров (`Line.audio_path` остаётся текущим файлом);
-- `xai_daily_usage` (в app.sqlite) — суточный расход для лимитов.
+- `acts` — grouping of scenes into acts;
+- `markup_versions` — history of a line's markup;
+- `generation_jobs` — the TTS queue (progress, cancel);
+- `tts_cache` — WAV cache keyed by a hash of the text and parameters (`Line.audio_path` remains the current file);
+- `xai_daily_usage` (in app.sqlite) — daily spend for limits.
 
-Каждый проект лежит в `data/projects/<id>/` (свой `meta.sqlite`, `audio/`, `cache/`, `exports/`). Реестр проектов — `data/app.sqlite`.
-
+Each project lives in `data/projects/<id>/` (its own `meta.sqlite`, `audio/`, `cache/`, `exports/`). The project registry is `data/app.sqlite`.
 
 ## Stage 2 additions (voice modes, GPU, xAI grok-4.3)
 
@@ -70,7 +71,7 @@
   (`adapter.json` or `adapter_config.json` + `adapter.safetensors`), RUAccent workdir.
   Missing path → clear error, no download, no crash.
 - `POST /api/v1/system/gpu/unload` unloads the model, runs `gc` and
-  `torch.cuda.empty_cache`, and returns free VRAM before and after (or «нет данных»).
+  `torch.cuda.empty_cache`, and returns free VRAM before and after (or “no data”).
 - Line.status: `draft` | `marked` | `queued` | `generating` | `ready` | `error` | `stale`.
 - Mix official fields: `master_volume`, `normalize_lufs` (default -16), `sample_rate`,
   `format` (wav/flac/mp3), `ducking`, `ducking_db`.

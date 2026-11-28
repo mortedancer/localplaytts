@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import MarkupDiff from './MarkupDiff';
 
-// pc-run-fixes #5: a sparse «Полная» answer must be visible, with a way to run «Дорасширение».
+// pc-run-fixes #5: a sparse «Full» answer must be visible, with a way to run «Expand».
 vi.mock('@/components/xai/XaiMarkupLauncher', () => ({
   default: (p: { label?: string; mode: string; lineIds: string[] }) => (
     <button type="button" data-testid="launcher" data-mode={p.mode} data-ids={p.lineIds.join(',')}>{p.label}</button>
@@ -29,7 +29,7 @@ vi.mock('@/api/xai-flow', () => ({
         pct: { stress: 0, yo: 0, emotion: 0.111, pause: 0.167 },
         sparse_line_ids: ['L1', 'L2'],
       },
-      coverage_warning: 'Разметка неполная: ударения 0%, ё 0%, эмоции 11%, паузы 17% реплик. Ниже порога: ударения, эмоции.',
+      coverage_warning: 'Разметка неполная: stresses 0%, ё 0%, emotions 11%, pauses 17% lines. Ниже порога: stresses, emotions.',
     },
   })),
   listLogs: vi.fn(),
@@ -47,11 +47,11 @@ describe('MarkupDiff coverage', () => {
       </MemoryRouter>,
     );
     expect(await screen.findByTestId('diff-coverage-warning')).toHaveTextContent('Разметка неполная');
-    expect(screen.getByTestId('coverage-stress')).toHaveTextContent('ударения 0%');
-    expect(screen.getByTestId('coverage-emotion')).toHaveTextContent('эмоции 11%');
+    expect(screen.getByTestId('coverage-stress')).toHaveTextContent('stresses 0%');
+    expect(screen.getByTestId('coverage-emotion')).toHaveTextContent('emotions 11%');
     const launcher = screen.getByTestId('launcher');
     expect(launcher).toHaveAttribute('data-mode', 'expand');
     expect(launcher).toHaveAttribute('data-ids', 'L1,L2');
-    expect(launcher).toHaveTextContent('Дорасширить слабые строки (2)');
+    expect(launcher).toHaveTextContent('Expand weak lines (2)');
   });
 });

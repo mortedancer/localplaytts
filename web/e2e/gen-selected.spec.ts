@@ -3,7 +3,7 @@
  * MOCK ONLY: the API runs with LOCALPLAYTTS_RUNPOD_OFFLINE=1 + the mock Runpod transport (checked
  * first); the key is a fake saved into the e2e data dir and deleted afterwards.
  *  1. 5 marked lines (2 error, 3 ready) + the cursor on a 6th → both buttons send exactly the 5, force.
- *  2. price dialog for 1 and 5 lines: «Отмена» → 0 /run, «Озвучить» → N /run; a 428 → the dialog again.
+ *  2. price dialog for 1 and 5 lines: «Cancel» → 0 /run, «Озвучить» → N /run; a 428 → the dialog again.
  *  3. per-line progress: the mock worker gives one result a second → badges change, «5 из 5».
  *  4. the job limit: modal «X из N, $Y», job «partial», «Дослать остаток» sends exactly the rest.
  *  5. «Приложение обновилось» banner when the API build differs.
@@ -109,8 +109,8 @@ test('marked lines: both buttons send exactly the 5 marked (2 error, 3 ready), n
   await page.getByTestId(`line-check-${ids[0]}`).click();
   await page.getByTestId(`line-check-${ids[4]}`).click({ modifiers: ['Shift'] });
   await page.getByTestId(`editor-line-${ids[5]}`).click();                      // the cursor on a 6th line
-  await expect(page.getByTestId('generate-marked')).toHaveText(/Озвучить отмеченные \(5\)/);
-  await expect(page.getByTestId('mass-generate')).toHaveText(/Озвучить выбранные \(5\)/);
+  await expect(page.getByTestId('generate-marked')).toHaveText(/Voice checked \(5\)/);
+  await expect(page.getByTestId('mass-generate')).toHaveText(/Voice selected \(5\)/);
   for (const btn of ['generate-marked', 'mass-generate']) {
     const runs0 = await runs();
     const reqP = page.waitForRequest((r) => r.url().endsWith('/generate/estimate') && r.method() === 'POST');
@@ -121,7 +121,7 @@ test('marked lines: both buttons send exactly the 5 marked (2 error, 3 ready), n
     await expect(page.getByTestId('gen-confirm-jobs')).toContainText('5');
     if (btn === 'generate-marked') {
       await shot(page, '01_price_dialog_5');
-      await page.getByTestId('gen-confirm-cancel').click();                     // «Отмена» → nothing sent
+      await page.getByTestId('gen-confirm-cancel').click();                     // «Cancel» → nothing sent
       await page.waitForTimeout(600);
       expect(await runs()).toBe(runs0);
     } else {
@@ -143,7 +143,7 @@ test('one line is priced too; a 428 opens the dialog again', async ({ page }) =>
   const runs0 = await runs();
   await page.getByTestId('generate-selected').click();
   await expect(page.getByTestId('gen-confirm')).toBeVisible();
-  await expect(page.getByTestId('gen-confirm-jobs')).toContainText('1 реплика');
+  await expect(page.getByTestId('gen-confirm-jobs')).toContainText('1 line');
   await expect(page.getByTestId('gen-confirm-cold')).toBeVisible();
   await page.getByTestId('gen-confirm-cancel').click();
   await page.waitForTimeout(500);
@@ -190,7 +190,7 @@ test('per-line progress: badges change one by one, «5 из 5»', async ({ page 
     }
     expect(seen.has('runpod_queue') || seen.has('synth')).toBe(true);
     expect(readyLastAt - readyFirstAt).toBeGreaterThan(1500);               // one by one, not all at once
-    await expect(page.getByTestId('editor-toast')).toContainText('5 из 5');
+    await expect(page.getByTestId('editor-toast')).toContainText('5 of 5');
   } finally {
     await patchSettings({ runpod_fish_mock_job_s: 0 });
   }
@@ -212,14 +212,14 @@ test('job limit: modal X of N / $, job partial, «Дослать остаток�
     await page.getByTestId('gen-confirm-ok').click();
     const dlg = page.getByTestId('limit-dialog');
     await expect(dlg).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('limit-text')).toContainText('озвучено 3 из 5');
-    await expect(page.getByTestId('limit-text')).toContainText('Осталось 2 реплики');
+    await expect(page.getByTestId('limit-text')).toContainText('voiced 3 of 5');
+    await expect(page.getByTestId('limit-text')).toContainText('2 lines left');
     await shot(page, '04_limit_modal');
     const jobs = await j<Array<{ status: string; limit_info?: { remaining_ids: string[] } }>>(`/api/v1/projects/${pid}/jobs`);
     const job = jobs.find((x) => x.limit_info && x.limit_info.remaining_ids?.length)!;
     expect(job.status).toBe('partial');
     expect(await runs()).toBe(runs0 + 3);
-    for (const id of job.limit_info!.remaining_ids) await expect(page.getByTestId(`line-status-${id}`)).toContainText('не отправлено (лимит)');
+    for (const id of job.limit_info!.remaining_ids) await expect(page.getByTestId(`line-status-${id}`)).toContainText('not sent (limit)');
     await patchSettings({ runpod_fish_job_limit_usd: 1 });
     const reqP = page.waitForRequest((r) => r.url().endsWith('/generate/estimate') && r.method() === 'POST');
     await page.getByTestId('limit-send-rest').click();
@@ -243,7 +243,7 @@ test('«Приложение обновилось» banner when the API runs ano
   });
   await page.reload();
   await expect(page.getByTestId('update-banner')).toBeVisible();
-  await expect(page.getByTestId('update-banner')).toContainText('Приложение обновилось');
+  await expect(page.getByTestId('update-banner')).toContainText('The app was updated');
   await shot(page, '05_update_banner');
 });
 
@@ -258,8 +258,8 @@ test('maintainer: check line 2, Shift-click line 7 → 6 checked, «Озвучи
     if (want) await expect(page.getByTestId(`line-check-${ids[i]}`)).toBeChecked();
     else await expect(page.getByTestId(`line-check-${ids[i]}`)).not.toBeChecked();
   }
-  await expect(page.getByTestId('generate-marked')).toHaveText(/Озвучить отмеченные \(6\)/);
-  await expect(page.getByTestId('mass-generate')).toHaveText(/Озвучить выбранные \(6\)/);
+  await expect(page.getByTestId('generate-marked')).toHaveText(/Voice checked \(6\)/);
+  await expect(page.getByTestId('mass-generate')).toHaveText(/Voice selected \(6\)/);
   await shot(page, '06_shift_range_6');
 });
 

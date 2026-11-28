@@ -24,6 +24,7 @@ from localplaytts.xai.mock import deterministic_markup_handler
 from localplaytts.xai.transport import (
     STREAM_TIMEOUTS, SUBMIT_TIMEOUTS, HttpxTransport, MockTransport, StreamGapTimeout, consume_sse,
 )
+from tests.conftest import RU_HEADERS, api_detail
 
 ROOT = Path(__file__).resolve().parents[1]
 FAST = {"xai_poll_first_s": 0, "xai_poll_initial_s": 0.01, "xai_poll_max_s": 0.03}
@@ -114,7 +115,7 @@ def test_2_confirm_returns_ticket_in_under_a_second_while_xai_takes_ten_minutes(
         t = r.json()
         assert t["id"] and t["status"] in ACTIVE and t["active"] is True
         t = _wait(c, t["id"], ("waiting",))
-        assert t["xai_request_id"] and t["status_text"].startswith("Ответ xAI ещё готовится")
+        assert t["xai_request_id"] and t["status_text"].startswith("The xAI reply is still being prepared")
         clock.t = 601  # ten minutes later the answer is there
         t = _wait(c, t["id"], ("sent",))
         assert len(tr.calls) == 1
@@ -129,10 +130,10 @@ def test_3_deferred_flow_raw_before_parse_usage_recorded(data_dir):
     seen = {}
     real = svc._build_diff
 
-    def spy(project_id, selection, parsed):
+    def spy(project_id, selection, parsed, **kw):
         tid = [t for t in app.state.xai.store.list_xai_tickets(project_id) if t["status"] == "received"][0]["id"]
         seen["raw_before_parse"] = (_ticket_dir(data_dir, project_id, tid) / "raw.json").is_file()
-        return real(project_id, selection, parsed)
+        return real(project_id, selection, parsed, **kw)
 
     svc._build_diff = spy
     with TestClient(app) as c:
@@ -187,7 +188,7 @@ def test_4b_restart_during_sending_without_id_is_unknown_never_resent(data_dir):
     app2 = _app(data_dir, tr)
     with TestClient(app2) as c2:
         t = _wait(c2, tid, ("transport_error_unknown",))
-        assert "мог быть принят и оплачен" in t["error"]
+        assert "may have been accepted and billed" in t["error"]
         assert t["possibly_spent_usd"] > 0
     assert tr.calls == []
 
@@ -214,12 +215,14 @@ def test_6_parse_error_keeps_raw_and_reparse_is_free(data_dir, monkeypatch):
         return good
 
     tr = MockTransport(handler)
-    app = _app(data_dir, tr)
+    # an unparsable answer is `failed_parse` (xai-degen-fix); the free reparse still works.
+    # The automatic paid retry is off here so this stays a one-call scenario.
+    app = _app(data_dir, tr, xai_auto_retry_failed_parse=False)
     with TestClient(app) as c:
         pid = _project(c)
         tid = _send(c, pid).json()["id"]
-        t = _wait(c, tid, ("parse_error", "sent"))
-        assert t["status"] == "parse_error"
+        t = _wait(c, tid, ("failed_parse", "sent"))
+        assert t["status"] == "failed_parse"
         assert (_ticket_dir(data_dir, pid, tid) / "raw.json").is_file()
         assert t["prompt_tokens"] == 80 and t["actual_cost"] > 0      # paid → counted anyway
         calls, polls = len(tr.calls), tr.polls
@@ -249,7 +252,7 @@ def test_7_send_failure_unknown_no_resend_retry_needs_confirmation(data_dir):
         pid = _project(c)
         tid = _send(c, pid).json()["id"]
         t = _wait(c, tid, ("transport_error_unknown",))
-        assert "Связь с xAI оборвалась" in t["error"] and t["xai_request_id"] is None
+        assert "The connection to xAI dropped" in t["error"] and t["xai_request_id"] is None
         time.sleep(0.3)
         assert len(tr.calls) == 1                                          # never resent by itself
         chk = c.post("/api/v1/xai/requests/%s/check" % tid).json()
@@ -328,7 +331,7 @@ def test_9_950_lines_12_chunks_failure_of_5_keeps_the_others(data_dir):
         t = _wait(c, tid, ("sent", "partial", "error"), timeout=120)
         assert t["status"] == "partial"
         assert t["chunk_total"] == 12 and t["chunks_done"] == 11 and t["chunks_failed"] == 1
-        assert "готово 11 из 12" in t["status_text"]
+        assert "done 11 of 12" in t["status_text"]
         kids = app.state.xai.store.xai_children(pid, tid)
         assert [k["chunk_index"] for k in kids] == list(range(1, 13))
         assert all(len(k["selection"]["ids"]) <= 80 for k in kids)
@@ -359,7 +362,7 @@ def test_10_auto_expand_needs_its_own_confirmation_and_never_retries(data_dir):
     modes = []
 
     def handler(url, headers, body):
-        modes.append("expand" if "дорасширение" in body["messages"][0]["content"] else "full")
+        modes.append("expand" if "auto-expand" in body["messages"][0]["content"] else "full")
         return _sparse(url, headers, body)
 
     tr = MockTransport(handler)
@@ -378,7 +381,7 @@ def test_10_auto_expand_needs_its_own_confirmation_and_never_retries(data_dir):
     modes2 = []
 
     def failing(url, headers, body):
-        if "дорасширение" in body["messages"][0]["content"]:
+        if "auto-expand" in body["messages"][0]["content"]:
             modes2.append("expand")
             raise httpx.ReadError("dropped")
         modes2.append("full")
@@ -422,8 +425,8 @@ def test_J1_unknown_outcome_counts_as_possibly_spent_and_blocks_the_limit(data_d
         assert usage["possibly_spent_usd"] == pytest.approx(t["estimated_cost"])
         assert usage["possibly_spent_daily_usd"] == pytest.approx(t["estimated_cost"])
         c.patch("/api/v1/settings", json={"xai_daily_limit_usd": t["estimated_cost"] * 1.5})
-        r = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"scope": "project", "mode": "emotion", "confirm": True})
-        assert r.status_code == 402 and "возможно потрачено" in r.json()["detail"]
+        r = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"scope": "project", "mode": "emotion", "confirm": True}, headers=RU_HEADERS)
+        assert r.status_code == 402 and "возможно потрачено" in api_detail(r)
         assert len(tr.calls) == 1
         s = c.post("/api/v1/xai/requests/%s/settle" % tid, json={"charged_usd": 0}).json()
         assert s["spend_state"] == "settled" and s["possibly_spent_usd"] == 0
@@ -466,14 +469,15 @@ class HtmlTransport(MockTransport):
         return 200
 
 
-def test_J3_html_body_is_saved_and_becomes_parse_error(data_dir):
+def test_J3_html_body_is_saved_and_becomes_failed_parse(data_dir):
     tr = HtmlTransport(deterministic_markup_handler)
     app = _app(data_dir, tr)
     with TestClient(app) as c:
         pid = _project(c)
         tid = _send(c, pid).json()["id"]
-        t = _wait(c, tid, ("parse_error", "sent", "estimated"))
-    assert t["status"] == "parse_error"
+        t = _wait(c, tid, ("failed_parse", "parse_error", "sent", "estimated"))
+    assert t["status"] == "failed_parse"
+    assert len(tr.calls) == 1  # no usage record in the body → outcome unknown → no blind second charge
     raw = _ticket_dir(data_dir, pid, tid) / "raw.json"
     assert raw.read_text(encoding="utf-8").startswith("<html>")
     assert t["spend_state"] == "possible" and t["possibly_spent_usd"] > 0

@@ -1,3 +1,4 @@
+import { t as tu, getLocale, LOCALE_HEADER } from '@/i18n';
 import type { DramaApi } from './client';
 import type {
   Character,
@@ -22,15 +23,15 @@ import type {
 } from '@/types/models';
 import type { CostEstimate } from '@/lib/xai-cost';
 
-const NO_DATA = 'нет данных';
+const noData = () => tu('s.fdc64e6ca7');
 
 function summarize(original: string, proposed: string): string {
   const a = original.trim();
   const b = proposed.trim();
-  if (a === b) return 'без изменений';
+  if (a === b) return tu('s.12f83dc080');
   if (!a && b) return b.slice(0, 80);
-  if (a && !b) return 'удалено';
-  return 'правка разметки';
+  if (a && !b) return tu('s.72a8540f3c');
+  return tu('s.bac6f4a405');
 }
 
 function normStatus(raw: string | undefined | null): Line['status'] {
@@ -170,7 +171,7 @@ function normTrack(t: Record<string, unknown>): Track {
     volume: Number(t.volume ?? 1),
     pan: Number(t.pan ?? 0),
     start_time: Number(t.start_time ?? 0),
-    name: String(t.name ?? t.type ?? 'Дорожка'),
+    name: String(t.name ?? t.type ?? tu('s.59fc0d5ee4')),
     character_id: (t.character_id as string | null) ?? null,
     color: String(t.color ?? '#a78bfa'),
     muted: Boolean(t.muted),
@@ -235,10 +236,19 @@ export class HttpApi implements DramaApi {
     return `${this.base.replace(/\/$/, '')}${path}`;
   }
 
+  private localeHeaders(init?: RequestInit): Record<string, string> {
+    const extra: Record<string, string> = { [LOCALE_HEADER]: getLocale() };
+    const src = init?.headers;
+    if (src && typeof src === 'object' && !Array.isArray(src) && !(src instanceof Headers)) {
+      return { ...extra, ...(src as Record<string, string>) };
+    }
+    return extra;
+  }
+
   private async req<T>(path: string, init?: RequestInit): Promise<T> {
     const res = await fetch(this.url(path), {
       ...init,
-      headers: { ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...(init?.headers ?? {}) },
+      headers: { ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...this.localeHeaders(init) },
     });
     if (!res.ok) {
       const body = await res.text();
@@ -257,7 +267,7 @@ export class HttpApi implements DramaApi {
   }
 
   private async blob(path: string, init?: RequestInit): Promise<Blob> {
-    const res = await fetch(this.url(path), init);
+    const res = await fetch(this.url(path), { ...init, headers: this.localeHeaders(init) });
     if (!res.ok) {
       const body = await res.text();
       throw new Error(`${res.status} ${res.statusText}: ${body}`);
@@ -320,10 +330,10 @@ export class HttpApi implements DramaApi {
       }));
       const cloned = (body.cloned ?? []).map((v, i) => ({
         id: String(v.id),
-        name: String(v.name ?? 'Клон'),
+        name: String(v.name ?? tu('s.94ac62d60a')),
         kind: 'cloned' as const,
         gender: (v.gender as Voice['gender']) || 'other',
-        style_tags: (v.style_tags as string[]) || ['клон'],
+        style_tags: (v.style_tags as string[]) || [tu('s.dabb6636fb')],
         wave_seed: 100 + i,
       }));
       if (presets.length || cloned.length) return [...presets, ...cloned];
@@ -437,7 +447,7 @@ export class HttpApi implements DramaApi {
       configured: has,
       format_ok: st.format_ok == null ? null : Boolean(st.format_ok),
       verified: Boolean(st.verified),
-      label: String(st.label || (has ? 'ключ сохранён (не проверен)' : 'ключ не задан')),
+      label: String(st.label || (has ? tu('s.b3757d025e') : tu('s.36d4843f55'))),
     };
   }
 
@@ -487,7 +497,7 @@ export class HttpApi implements DramaApi {
     const projects = await this.listProjects().catch(() => []);
     const id = projects[0]?.id;
     if (!id) return '';
-    const res = await fetch(this.url(`/api/v1/projects/${id}/xai/logs.csv`));
+    const res = await fetch(this.url(`/api/v1/projects/${id}/xai/logs.csv`), { headers: this.localeHeaders() });
     if (!res.ok) throw new Error(`CSV export failed: ${res.status}`);
     return res.text();
   }
@@ -499,7 +509,7 @@ export class HttpApi implements DramaApi {
       );
       const vram = (raw.vram as Record<string, unknown>) || {};
       const available = Boolean(raw.gpu_available ?? raw.available ?? vram.available);
-      const label = String(raw.gpu_label || raw.label || vram.label || (available ? raw.gpu_name : NO_DATA) || NO_DATA);
+      const label = String(raw.gpu_label || raw.label || vram.label || (available ? raw.gpu_name : noData()) || noData());
       const used = raw.vram_used_gb != null ? Number(raw.vram_used_gb) : vram.used_gb != null ? Number(vram.used_gb) : 0;
       const total = raw.vram_total_gb != null ? Number(raw.vram_total_gb) : vram.total_gb != null ? Number(vram.total_gb) : 0;
       const free = vram.free_gb != null ? Number(vram.free_gb) : raw.vram_free_gb != null ? Number(raw.vram_free_gb) : null;
@@ -509,8 +519,8 @@ export class HttpApi implements DramaApi {
         offline: false,
         available,
         label,
-        gpu_name: available ? String(raw.gpu_name || label) : NO_DATA,
-        gpu_label: available ? String(raw.gpu_label || raw.gpu_name || label) : NO_DATA,
+        gpu_name: available ? String(raw.gpu_name || label) : noData(),
+        gpu_label: available ? String(raw.gpu_label || raw.gpu_name || label) : noData(),
         gpu_available: available,
         backend,
         qwen_model_size: raw.qwen_model_size != null ? String(raw.qwen_model_size) : null,
@@ -532,14 +542,14 @@ export class HttpApi implements DramaApi {
       return {
         offline: true,
         available: false,
-        label: NO_DATA,
-        gpu_name: NO_DATA,
+        label: noData(),
+        gpu_name: noData(),
         vram_used_gb: 0,
         vram_total_gb: 0,
         vram_free_gb: null,
         temperature_c: null,
         engine_version: '',
-        engine_status: NO_DATA,
+        engine_status: noData(),
         workers_active: 0,
         disk_free_gb: 0,
         disk_total_gb: 0,
@@ -558,7 +568,7 @@ export class HttpApi implements DramaApi {
       original: item.original ?? '',
       marked: item.proposed ?? '',
       accepted: null,
-      summary: item.character_changed ? 'смена персонажа' : summarize(item.original ?? '', item.proposed ?? ''),
+      summary: item.character_changed ? tu('s.99fd92da39') : summarize(item.original ?? '', item.proposed ?? ''),
       summary_kind: 'replace' as const,
       character_changed: item.character_changed,
       character_id: item.character_id,
@@ -639,13 +649,13 @@ export class HttpApi implements DramaApi {
   }
 
   async exportMarkedText(projectId: string) {
-    const res = await fetch(this.url(`/api/v1/projects/${projectId}/export/marked-text`));
+    const res = await fetch(this.url(`/api/v1/projects/${projectId}/export/marked-text`), { headers: this.localeHeaders() });
     if (!res.ok) throw new Error(`export failed: ${res.status}`);
     return res.text();
   }
 
   async exportTimecodes(projectId: string, format: 'csv' | 'json' | 'srt') {
-    const res = await fetch(this.url(`/api/v1/projects/${projectId}/export/timecodes?format=${format}`));
+    const res = await fetch(this.url(`/api/v1/projects/${projectId}/export/timecodes?format=${format}`), { headers: this.localeHeaders() });
     if (!res.ok) throw new Error(`export failed: ${res.status}`);
     return res.text();
   }

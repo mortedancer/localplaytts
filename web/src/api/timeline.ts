@@ -55,7 +55,7 @@ export async function uploadTrackClip(
   });
 }
 
-// pc-run-fixes-7: SFX cue sheet import («Импорт SFX-разметки»)
+// pc-run-fixes-7: SFX cue sheet import («Import SFX markup»)
 export interface SfxImportReport {
   scene_id: string;
   scene_title?: string;

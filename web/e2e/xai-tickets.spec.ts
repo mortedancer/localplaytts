@@ -1,7 +1,7 @@
 /**
  * pc-run-fixes-9: xAI calls as persistent tickets, end to end against the mock xAI transport
  * (LOCALPLAYTTS_XAI_TRANSPORT=mock, XAI_OFFLINE=1 — no live call possible).
- *  - price dialog shows chunks + wait estimate + «можно закрыть страницу»;
+ *  - price dialog shows chunks + wait estimate + «you can close this page»;
  *  - a slow deferred answer (mock delay) shows the ticket card, survives a page reload and opens
  *    the Diff when parsed;
  *  - the maintainer's 390 flow (load at 1440, then setViewportSize 390): nothing clipped;
@@ -11,8 +11,8 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
+import { API } from './ids';
 
-const API = process.env.E2E_API_URL || 'http://127.0.0.1:5070';
 const SHOTS = process.env.PC9_SHOTS || '/workspace/drama/ui_plan/pc9_shots';
 const H = { 'content-type': 'application/json' };
 async function j(url: string, init?: RequestInit) { const r = await fetch(API + url, init); if (!r.ok) throw new Error(url + ' ' + r.status + ' ' + await r.text()); return r.json(); }
@@ -77,7 +77,7 @@ test('price dialog: chunks, wait estimate, may-close note (1440 and 390)', async
   await launch(page, pid);
   await expect(page.getByTestId('xai-confirm-chunks')).toContainText('2');
   await expect(page.getByTestId('xai-confirm-wait-time')).not.toHaveText('');
-  await expect(page.getByTestId('xai-confirm-wait-note')).toContainText('закрыть');
+  await expect(page.getByTestId('xai-confirm-wait-note')).toContainText('close');
   await shot(page, '01_price_dialog_1440');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
@@ -85,7 +85,7 @@ test('price dialog: chunks, wait estimate, may-close note (1440 and 390)', async
   await shot(page, '02_price_dialog_390');
   await page.getByTestId('xai-confirm-submit').scrollIntoViewIfNeeded();
   await expect(page.getByTestId('xai-confirm-submit')).toBeInViewport();
-  await page.getByRole('button', { name: 'Отмена' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByTestId('xai-confirm-dialog')).toHaveCount(0);
 });
 
@@ -97,7 +97,7 @@ test('slow answer: ticket card, survives reload, Diff opens when parsed; one pai
   const card = page.getByTestId('xai-ticket-card');
   await expect(card).toBeVisible();
   await expect(card).toHaveAttribute('data-status', /queued|sending|submitted|waiting/);
-  await expect(page.getByTestId('xai-ticket-note')).toContainText('Можно закрыть страницу');
+  await expect(page.getByTestId('xai-ticket-note')).toContainText('You can close this page');
   await expect(page.getByTestId('xai-ticket-id')).toContainText('#');
   await shot(page, '03_ticket_card_waiting_1440');
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -140,8 +140,8 @@ test('unknown outcome: «могли списать», no automatic resend, retry
   await page.getByTestId('xai-confirm-submit').click();
   const card = page.getByTestId('xai-ticket-card');
   await expect(card).toHaveAttribute('data-status', 'transport_error_unknown', { timeout: 20_000 });
-  await expect(page.getByTestId('xai-ticket-status')).toContainText('мог быть принят');
-  await expect(page.getByTestId('xai-ticket-maybe-spent')).toContainText('могли списать');
+  await expect(page.getByTestId('xai-ticket-status')).toContainText('may have been accepted');
+  await expect(page.getByTestId('xai-ticket-maybe-spent')).toContainText('may have been charged');
   await page.getByTestId('xai-ticket-check').click();      // no request_id → only console.x.ai can tell
   await expect(page.getByTestId('xai-ticket-console')).toBeVisible();
   await shot(page, '07_unknown_outcome_1440');

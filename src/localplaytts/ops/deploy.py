@@ -1,6 +1,8 @@
 """deploy / update / rollback. Never git-push. Never wipe uncommitted work."""
 from __future__ import annotations
 
+from localplaytts.i18n import t
+
 import json
 import os
 import subprocess
@@ -103,7 +105,7 @@ def _run(cmd: Sequence[str], cwd: Path, lines: List[str], dry_run: bool, env: Op
     lines.append(shown)
     proc = subprocess.run(list(cmd), cwd=str(cwd), env=env or os.environ.copy())
     if proc.returncode != 0:
-        lines.append("команда завершилась с кодом %s" % proc.returncode)
+        lines.append(t("ops.9a3f6bf8a2") % proc.returncode)
     return int(proc.returncode)
 
 
@@ -129,8 +131,8 @@ def deploy(
     req_path, mode = resolve_requirements(ctx, cpu=cpu, gpu=gpu)
     if mode == "gpu" and not sys.platform.startswith("win") and not dry_run:
         lines.append(
-            "Отказ: requirements-gpu.txt ставится только на Windows GPU-ПК "
-            "(или укажите --dry-run / --cpu). На этой машине это предотвратит установку CUDA-колёс."
+            t("ops.578751c6e0") +
+            t("ops.5dc285f035")
         )
         return 2, lines
 
@@ -139,15 +141,15 @@ def deploy(
         # pull only; never push
         code = _run(["git", "pull", "--ff-only"], ctx.root, lines, dry_run)
         if code != 0:
-            lines.append("git pull не удался; deploy остановлен. (push никогда не выполняется.)")
+            lines.append(t("ops.2a821fbb42"))
             return code, lines
-        lines.append("git pull выполнен (push никогда не выполняется).")
+        lines.append(t("ops.7354d00208"))
     else:
-        lines.append("удалённый git-remote не настроен — git pull пропущен (push никогда не выполняется).")
+        lines.append(t("ops.1d627ca5a2"))
 
     py = ctx.python()
     if not ctx.venv_ok() and not dry_run:
-        lines.append("проектный .venv не найден (%s). Создайте его до deploy." % (ctx.root / ".venv"))
+        lines.append(t("ops.f55f70b302") % (ctx.root / ".venv"))
         return 1, lines
     pip_cmd = [str(py), "-m", "pip", "install", "-r", str(req_path)]
     code = _run(pip_cmd, ctx.root, lines, dry_run)
@@ -172,10 +174,10 @@ def deploy(
         if code != 0:
             return code, lines
     else:
-        lines.append("каталог web/ не найден — npm пропущен.")
+        lines.append(t("ops.cced56b39b"))
 
     # Schema migrations run when the API starts (migrate_project_db). Record a note.
-    lines.append("миграции БД применяются при старте API (добавочные, без удаления колонок).")
+    lines.append(t("ops.ac60de1e05"))
 
     if not dry_run:
         append_history(
@@ -190,9 +192,9 @@ def deploy(
                 "python": str(py),
             },
         )
-        lines.append("записано в %s (commit %s, mode=%s)" % (ctx.deploy_history_path(), git_head(ctx.root)[:12], mode))
+        lines.append(t("ops.ba3afd67b9") % (ctx.deploy_history_path(), git_head(ctx.root)[:12], mode))
     else:
-        lines.append("[dry-run] история деплоя не записана.")
+        lines.append(t("ops.ccad1d774e"))
     return 0, lines
 
 
@@ -200,36 +202,36 @@ def rollback(ctx: ManageContext, *, yes: bool = False) -> Tuple[int, List[str]]:
     lines: List[str] = []
     dirty = dirty_entries(ctx.root)
     if dirty:
-        lines.append("Отказ: рабочее дерево грязное, откат не выполняется (никакого reset --hard).")
-        lines.append("Незакоммиченные изменения:")
+        lines.append(t("ops.86039d36e5"))
+        lines.append(t("ops.978836deb7"))
         lines.extend("  " + row for row in dirty[:40])
         return 2, lines
 
     history = [row for row in read_history(ctx) if row.get("commit")]
     if len(history) < 2:
-        lines.append("Отказ: в var/deploy_history.jsonl нет предыдущего успешного деплоя.")
+        lines.append(t("ops.3077098aad"))
         return 2, lines
     current = history[-1]
     previous = history[-2]
     target = str(previous.get("commit") or "")
     if not target:
-        lines.append("Отказ: в предыдущей записи нет commit.")
+        lines.append(t("ops.2d71f61493"))
         return 2, lines
     here = git_head(ctx.root)
     branch = git_branch(ctx.root)
-    lines.append("текущий HEAD %s (%s)" % (here, branch))
-    lines.append("откат к commit %s (деплой %s)" % (target, previous.get("ts")))
+    lines.append(t("ops.cc000ab051") % (here, branch))
+    lines.append(t("ops.e4b32c1ae5") % (target, previous.get("ts")))
     if not yes:
-        lines.append("Это переведёт дерево в detached HEAD на указанный commit и пересоберёт web.")
-        lines.append("Повторите с --yes для выполнения. Вернуться: git checkout %s" % (branch or "main"))
+        lines.append(t("ops.8b0f802cbd"))
+        lines.append(t("ops.4b1282d0ec") % (branch or "main"))
         return 0, lines
 
     proc = subprocess.run(["git", "checkout", "--detach", target], cwd=str(ctx.root), capture_output=True, text=True)
     if proc.returncode != 0:
-        lines.append("git checkout --detach не удался:")
+        lines.append(t("ops.cabb92e312"))
         lines.append((proc.stderr or proc.stdout or "").strip())
         return proc.returncode, lines
-    lines.append("дерево на detached %s" % target)
+    lines.append(t("ops.b00f1d1cd5") % target)
     code, more = deploy(ctx, cpu=True, gpu=False, dry_run=False)
     lines.extend(more)
     if code != 0:
@@ -247,5 +249,5 @@ def rollback(ctx: ManageContext, *, yes: bool = False) -> Tuple[int, List[str]]:
             "mode": "cpu",
         },
     )
-    lines.append("откат завершён. Вернуться на ветку: git checkout %s" % (branch or "main"))
+    lines.append(t("ops.c1f4bb5552") % (branch or "main"))
     return 0, lines

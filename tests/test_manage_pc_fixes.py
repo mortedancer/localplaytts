@@ -96,7 +96,7 @@ def test_stop_api_without_pid_file_finds_it_by_port(ctx, tmp_path):
         lines = []
         code = services.stop_service(ctx, "api", lines=lines, host="127.0.0.1", port=port)
         assert code == 0, lines
-        assert "pid-файла нет, найден наш процесс" in "\n".join(lines)
+        assert "no pid file, found our process" in "\n".join(lines)
         proc.wait(timeout=10)
         assert port_listener_pid(port, host="127.0.0.1") is None
     finally:
@@ -125,8 +125,8 @@ def test_restart_web_without_pid_file_uses_the_port_it_found(ctx, monkeypatch):
         proc.wait(timeout=10)
         assert started == {"name": "web", "port": real_port}
         text = "\n".join(lines)
-        assert "найден наш процесс pid=%s на порту %s" % (proc.pid, real_port) in text
-        assert "перезапускаю на том же порту %s" % real_port in text
+        assert "found our process pid=%s on port %s" % (proc.pid, real_port) in text
+        assert "restarting on the same port %s" % real_port in text
     finally:
         if proc.poll() is None:
             proc.kill()
@@ -150,7 +150,7 @@ def test_stop_without_pid_file_never_kills_a_foreign_listener(ctx):
         lines = []
         assert services.stop_service(ctx, "web", lines=lines, host="127.0.0.1", port=port) == 0
         text = "\n".join(lines)
-        assert "чужой процесс" in text and "не трогаю" in text
+        assert "another process" in text and "leaving it alone" in text
         assert process_exists(os.getpid())
         assert not port_is_free("127.0.0.1", port)
     finally:
@@ -161,14 +161,14 @@ def test_stop_without_pid_file_never_kills_a_foreign_listener(ctx):
 def test_stop_with_nothing_running_is_quiet(ctx):
     lines = []
     assert services.stop_service(ctx, "web", lines=lines, host="127.0.0.1", port=_free_port()) == 0
-    assert "уже остановлен" in lines[-1]
+    assert "already stopped" in lines[-1]
 
 
 def test_cli_passes_port_to_stop_and_restart(ctx, monkeypatch):
     calls = []
     monkeypatch.setattr(cli, "stop_service", lambda c, n, lines=None, host="", port=None: calls.append(("stop", n, port)) or 0)
     monkeypatch.setattr(cli, "restart_service",
-                        lambda c, n, h, p, lines=None, port_explicit=False: calls.append(("restart", n, p, port_explicit)) or 0)
+                        lambda c, n, h, p, lines=None, port_explicit=False, force=False, drain_timeout=60: calls.append(("restart", n, p, port_explicit)) or 0)
     monkeypatch.setattr(cli, "ManageContext", lambda root=None: ctx)
     assert cli.main(["stop", "web", ]) == 0
     assert cli.main(["restart", "web", "--port", "4999"]) == 0
@@ -217,16 +217,16 @@ def test_manage_start_backend_flag_and_backend_command(ctx, monkeypatch, capsys)
     assert saved["tts_backend"] == "qwen"
     assert cli.main(["backend"]) == 0
     out = capsys.readouterr().out
-    assert "qwen (источник: settings)" in out
+    assert "qwen (source: settings)" in out
     monkeypatch.setenv("LOCALPLAYTTS_TTS_BACKEND", "mock")
     assert cli.main(["backend"]) == 0
-    assert "важнее" in capsys.readouterr().out
+    assert "overrides" in capsys.readouterr().out
 
 
 def test_backend_note_and_offline_env(ctx, monkeypatch):
     (ctx.data_dir / "settings.json").write_text(json.dumps({"tts_backend": "qwen"}), encoding="utf-8")
-    assert "qwen (из настроек" in services._backend_note(ctx, {})
-    assert "из переменной окружения" in services._backend_note(ctx, {"LOCALPLAYTTS_TTS_BACKEND": "qwen"})
+    assert "qwen (from settings" in services._backend_note(ctx, {})
+    assert "from environment variable" in services._backend_note(ctx, {"LOCALPLAYTTS_TTS_BACKEND": "qwen"})
 
 
 def test_manage_ps1_is_a_pass_through_wrapper():

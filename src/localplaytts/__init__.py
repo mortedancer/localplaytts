@@ -1,10 +1,10 @@
-"""LocalPlayTTS (ПьесаОзвучка) — backend core."""
+"""LocalPlayTTS backend core."""
 
 from __future__ import annotations
 
 __version__ = "0.1.0"
 APP_NAME = "LocalPlayTTS"
-APP_TITLE_RU = "ПьесаОзвучка"
+APP_TITLE_RU = "\u041F\u044C\u0435\u0441\u0430\u041E\u0437\u0432\u0443\u0447\u043A\u0430"
 # Default HTTP port. Avoid 8787, 5090, 3181-3183 as requested.
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 4120

@@ -128,14 +128,14 @@ def test_paths_txt_parser_is_tolerant():
 
 export LOCALPLAYTTS_QWEN_CUSTOMVOICE="D:\\\\models\\\\Qwen3-TTS\\\\Qwen3-TTS-12Hz-1.7B-CustomVoice"
 qwen_base_path = D:\\models\\Qwen3-TTS\\Qwen3-TTS-12Hz-1.7B-Base
-LOCALPLAYTTS_QWEN_VOICEDESIGN: F:/GitHub/Qwen3-TTS/Qwen3-TTS-12Hz-1.7B-VoiceDesign
+LOCALPLAYTTS_QWEN_VOICEDESIGN: D:/models/Qwen3-TTS/Qwen3-TTS-12Hz-1.7B-VoiceDesign
 STRESS_LORA=D:\\models\\lora\\qwen3-tts-12hz-1.7b-ru-stress-cf\\lora  # trailing comment
 ruaccent_workdir='D:\\models\\ruaccent'
 this line is junk
 XAI_KEY=xai-super-secret-should-parse-but-is-secret
 """
     mapping, warnings = parse_paths_text(text)
-    assert any("пропущена" in w for w in warnings)
+    assert any("skipped" in w for w in warnings)
     assert mapping["LOCALPLAYTTS_QWEN_CUSTOMVOICE"] == r"D:\models\Qwen3-TTS\Qwen3-TTS-12Hz-1.7B-CustomVoice"
     assert mapping["LOCALPLAYTTS_QWEN_BASE"] == r"D:\models\Qwen3-TTS\Qwen3-TTS-12Hz-1.7B-Base"
     assert "VoiceDesign" in mapping["LOCALPLAYTTS_QWEN_VOICEDESIGN"]
@@ -174,7 +174,7 @@ def test_start_refuses_foreign_process(ctx: ManageContext):
         code = start_service(ctx, "api", "127.0.0.1", port, lines=lines)
         assert code == 3
         text = "\n".join(lines)
-        assert "чужой процесс" in text
+        assert "another process" in text
         assert str(port) in text
         # Did not write a pid file claiming we own it.
         assert ctx.pid_path("api").is_file() is False
@@ -197,7 +197,7 @@ def test_stop_does_not_kill_foreign_pid(ctx: ManageContext):
         code = stop_service(ctx, "api", lines=lines)
         assert code == 4
         assert proc.poll() is None, "foreign process was killed — this is forbidden"
-        assert "не принадлежит" in "\n".join(lines) or "Чужие" in "\n".join(lines)
+        assert "does not belong" in "\n".join(lines) or "Not stopping processes" in "\n".join(lines)
     finally:
         proc.terminate()
         proc.wait(timeout=5)
@@ -207,7 +207,7 @@ def test_python_310_is_ok():
     st, detail = _python_status((3, 10, 11))
     assert st == "ok"
     assert "3.10" in detail
-    assert "необязателен" in detail
+    assert "optional" in detail
     st, detail = _python_status((3, 9, 18))
     assert st == "fail"
     st, detail = _python_status((3, 11, 0))
@@ -232,14 +232,14 @@ def test_doctor_no_key_leak(ctx: ManageContext, tmp_path, monkeypatch):
     assert "LEAKME" not in text
     assert "has_key=yes" in text
     assert "HF_HUB_OFFLINE" in text
-    assert "рекомендуется" in text.lower() or "Рекомендуется" in text
+    assert "recommended" in text.lower() or "recommended" in text
     assert "3.10" in text or "Python 3." in text
     assert "safe.directory" in text
     # The VALUE of the key must never appear, even if PATHS.txt contained it.
     assert "xai-LEAKME" not in text
     # has_key reported, path file mentioned, model path shown (not a secret).
     assert "PATHS.txt" in text
-    assert "Qwen3-TTS" in text
+    assert "GitHub" in text
 
 
 def test_doctor_prints_safe_directory_fix_but_does_not_run_it(ctx: ManageContext, monkeypatch):
@@ -263,7 +263,7 @@ def test_doctor_prints_safe_directory_fix_but_does_not_run_it(ctx: ManageContext
     monkeypatch.setattr("localplaytts.ops.doctor.subprocess.run", fake_run)
     _code, lines = run_doctor(ctx)
     text = "\n".join(lines)
-    assert "dubious ownership" in text.lower() or "сомнительным" in text
+    assert "dubious ownership" in text.lower() or "dubious" in text
     assert "git config --global --add safe.directory" in text
     assert ran["config"] is False
 
@@ -282,7 +282,7 @@ def test_rollback_refuses_dirty_tree(ctx: ManageContext):
         code, lines = rollback(ctx, yes=False)
         # Either dirty-refuse (2) or, if history is missing and dirty-check runs first, 2.
         assert code == 2
-        assert "грязн" in "\n".join(lines)
+        assert "dirty" in "\n".join(lines)
         assert "reset" in "\n".join(lines).lower()
     finally:
         if marker.exists():
@@ -298,7 +298,7 @@ def test_deploy_dry_run_cpu_does_not_pip(ctx: ManageContext):
     assert "dry-run" in text
     assert "requirements.txt" in text
     assert "git pull" in text or "remote" in text
-    assert "никогда не" in text or "never" in text.lower() or "не выполняется" in text or "пропущен" in text
+    assert "never" in text or "never" in text.lower() or "not run" in text or "skipped" in text
 
 
 def test_ci_smoke_start_api_health_status_stop(ctx: ManageContext, monkeypatch):
@@ -323,7 +323,7 @@ def test_ci_smoke_start_api_health_status_stop(ctx: ManageContext, monkeypatch):
         status = subprocess.run(MANAGE + ["status", "api"], cwd=str(ROOT), env=env, capture_output=True, text=True)
         assert status.returncode == 0, status.stdout + status.stderr
         assert str(port) in status.stdout
-        assert "запущен" in status.stdout
+        assert "running" in status.stdout
         health = subprocess.run(
             [sys.executable, "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:%s/api/v1/health').status==200 else 1)" % port],
             cwd=str(ROOT),

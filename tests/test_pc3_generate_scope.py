@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from localplaytts.api.app import create_app
 from localplaytts.tts.mock import MockTTS
+from tests.conftest import RU_HEADERS, api_detail
 
 
 @pytest.fixture
@@ -27,13 +28,13 @@ def test_unknown_scope_is_400_and_nothing_queued(client, scope):
     pid, lines = _project(client)
     r = client.post("/api/v1/projects/%s/generate" % pid, json={"scope": scope, "target_ids": [lines[0]["id"]]})
     assert r.status_code == 400, r.text
-    assert "scope" in r.json()["detail"]
+    assert "scope" in api_detail(r)
     assert client.get("/api/v1/projects/%s/jobs" % pid).json() == []
     assert all(l["status"] != "queued" for l in client.get("/api/v1/projects/%s/lines" % pid).json())
 
 
 def test_line_scope_without_targets_stays_a_noop(client):
-    """Empty target_ids keep the old behaviour (an empty «нечего произносить» job), never the project."""
+    """Empty target_ids keep the old behaviour (an empty “nothing to speak” job), never the project."""
     pid, _ = _project(client)
     r = client.post("/api/v1/projects/%s/generate" % pid, json={"scope": "line", "target_ids": []})
     assert r.status_code == 200 and r.json()["target_ids"] == []

@@ -13,7 +13,7 @@ const enqueueGenerate = vi.fn().mockResolvedValue({ id: 'j3' });
 vi.mock('@/api/client', () => ({
   api: {
     getXaiSettings: vi.fn().mockResolvedValue({}),
-    getSystemStatus: vi.fn().mockResolvedValue({ available: false, label: 'нет данных', vram_used_gb: 0, vram_total_gb: 0 }),
+    getSystemStatus: vi.fn().mockResolvedValue({ available: false, label: 'no data', vram_used_gb: 0, vram_total_gb: 0 }),
     updateXaiSettings: vi.fn(),
     unloadGpu: vi.fn(),
   },
@@ -74,7 +74,7 @@ describe('Queue', () => {
       </AppStateProvider>,
     );
     await waitFor(() => expect(screen.getByTestId('kpi-runpod-total')).toHaveTextContent('$0.0421'));
-    expect(screen.getByTestId('kpi-runpod')).toHaveTextContent('задание $0.0120 из $1.00');
+    expect(screen.getByTestId('kpi-runpod')).toHaveTextContent('job $0.0120 of $1.00');
   });
 
   it('runpod-fish: no Runpod KPI when the status is unavailable', async () => {
@@ -128,22 +128,22 @@ describe('Queue', () => {
     expect(listAllJobs.mock.calls.length).toBeGreaterThan(callsAfterMount);
   });
 
-  it('do_utra #6: a partial job says «готово 2 из 4, 2 с ошибкой», lists them and re-voices only them', async () => {
+  it('do_utra #6: a partial job says «done 2 of 4, 2 with an error», lists them and re-voices only them', async () => {
     listAllJobs.mockResolvedValue([
-      { id: 'job-part', project_id: 'p', project_name: 'До утра', scope: 'scene', status: 'partial', progress: 1, error: 'Брак синтеза в 1 репл.',
+      { id: 'job-part', project_id: 'p', project_name: 'До утра', scope: 'scene', status: 'partial', progress: 1, error: 'Брак synthesisа в 1 репл.',
         done_count: 4, total_count: 4,
         failed_lines: [
-          { line_id: 'line-aaaa1111', kind: 'quality', message: 'Проверьте референс…\nОбщие советы' },
+          { line_id: 'line-aaaa1111', kind: 'quality', message: 'Check the reference…\nGeneral tips' },
           { line_id: 'line-bbbb2222', kind: 'error', message: 'OOM' },
         ] },
     ]);
     render(<MemoryRouter><AppStateProvider><Queue /></AppStateProvider></MemoryRouter>);
-    expect(await screen.findByTestId('job-failed-sum-job-part')).toHaveTextContent('готово 2 из 4, 2 с ошибкой');
+    expect(await screen.findByTestId('job-failed-sum-job-part')).toHaveTextContent('done 2 of 4, 2 with an error');
     fireEvent.click(screen.getByTestId('job-failed-toggle-job-part'));
     const list = await screen.findByTestId('job-failed-list-job-part');
-    expect(list).toHaveTextContent('брак');
-    expect(list).toHaveTextContent('Проверьте референс…');
-    expect(list).not.toHaveTextContent('Общие советы');
+    expect(list).toHaveTextContent('reject');
+    expect(list).toHaveTextContent('Check the reference…');
+    expect(list).not.toHaveTextContent('General tips');
     expect(screen.getByTestId('job-failed-line-line-aaaa1111')).toHaveAttribute('href', '/project/p?line=line-aaaa1111');
     fireEvent.click(screen.getByTestId('job-revoice-failed-job-part'));
     await waitFor(() => expect(enqueueGenerate).toHaveBeenCalledWith('p', 'line', ['line-aaaa1111', 'line-bbbb2222'], true, true, undefined));

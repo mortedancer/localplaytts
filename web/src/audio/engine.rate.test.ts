@@ -10,7 +10,7 @@ function clip(id: string, start: number, duration: number, tempo?: number): Trac
 }
 function project(clips: TrackClip[]): EngineProject {
   const track: Track = { id: 't1', project_id: 'p', type: 'voice', audio_path: null, volume: 1, pan: 0, start_time: 0,
-    name: 'Голос', character_id: null, color: '#fff', muted: false, solo: false, clips };
+    name: 'Voice', character_id: null, color: '#fff', muted: false, solo: false, clips };
   return { projectId: 'p', tracks: [track], mix: { master_volume: 1, ducking: false, ducking_db: -9 }, crossfade_ms: 0 };
 }
 function recordingFetch(urls: string[]): typeof fetch {

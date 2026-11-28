@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from localplaytts.compat import utcnow_iso
+from localplaytts.i18n import t
 
 FORMAT = "localplaytts.fish_voices/1"
 FISH_MODE = "fish_design"
@@ -117,7 +118,7 @@ def _inside(folder: Path, rel: Any) -> Optional[Path]:
 def _clean_id(vid: str) -> str:
     vid = re.sub(r"[^A-Za-z0-9_.-]+", "-", vid).strip("-.")[:80]
     if not vid:
-        raise ValueError("пустой id")
+        raise ValueError(t("error.empty_id"))
     return vid
 
 
@@ -125,17 +126,17 @@ def _clean_id(vid: str) -> str:
 def normalize(raw: Any, source: str = "") -> Dict[str, Any]:
     """Generic entry → canonical dict (no files); ValueError with a Russian reason."""
     if not isinstance(raw, dict):
-        raise ValueError("ожидался объект голоса")
+        raise ValueError(t("error.expected_voice_object"))
     name = str(raw.get("name") or "").strip()
     description = str(raw.get("description") or raw.get("voice_description") or "").strip()
     if not name:
-        raise ValueError("нет name")
+        raise ValueError(t("error.no_name"))
     if not description:
-        raise ValueError("у «%s» нет description" % name)
+        raise ValueError(t("error.voice_no_description_named", name=name))
     try:
         seed = int(raw.get("seed"))
     except (TypeError, ValueError):
-        raise ValueError("у «%s» нет целого seed" % name)
+        raise ValueError(t("error.voice_no_int_seed", name=name))
     sampling_in = raw.get("sampling") if isinstance(raw.get("sampling"), dict) else {}
     sampling: Dict[str, float] = {}
     for key in ("temperature", "top_p"):
@@ -144,10 +145,10 @@ def normalize(raw: Any, source: str = "") -> Dict[str, Any]:
             try:
                 sampling[key] = min(1.0, max(0.1, float(val)))
             except (TypeError, ValueError):
-                raise ValueError("у «%s» неверный sampling.%s" % (name, key))
+                raise ValueError(t("error.voice_bad_sampling", name=name, key=key))
     vid = str(raw.get("id") or "").strip() or slug(name)
     if not re.match(r"^[A-Za-z0-9_.-]{1,80}$", vid):
-        raise ValueError("неверный id «%s»" % vid[:80])
+        raise ValueError(t("error.invalid_id", **{"id": vid[:80]}))
     tag = str(raw.get("voice_tag") or "").strip().strip("[]").strip() or description
     out: Dict[str, Any] = {
         "id": vid, "name": name, "description": description[:MAX_DESCRIPTION], "voice_tag": tag[:MAX_DESCRIPTION],
@@ -185,27 +186,27 @@ def _parse_candidates(folder: Path, data: Dict[str, Any], errors: List[str]) -> 
     out: List[Entry] = []
     cands = data.get("candidates")
     if not isinstance(cands, dict):
-        errors.append("candidates.json: нет объекта candidates")
+        errors.append("candidates.json: missing a candidates object")
         return out
     for key, c in cands.items():
         try:
             if not isinstance(c, dict):
-                raise ValueError("не объект")
+                raise ValueError(t("error.not_an_object"))
             vd = c.get("voice_design") if isinstance(c.get("voice_design"), dict) else {}
             m = _TAG_RE.match(str(vd.get("text") or ""))
             tag = m.group(1).strip() if m else ""
             desc = str(c.get("description") or "").strip()
             if not (tag or desc):
-                raise ValueError("нет описания голоса")
+                raise ValueError(t("error.no_voice_description"))
             try:
                 seed = int(vd.get("seed"))
             except (TypeError, ValueError):
-                raise ValueError("нет seed")
+                raise ValueError(t("error.no_seed"))
             pin = c.get("pinned_reference") if isinstance(c.get("pinned_reference"), dict) else {}
             files: Dict[str, Path] = {}
             ref = _inside(folder, pin.get("file"))
             if pin.get("file") and ref is None:
-                raise ValueError("файл образца «%s» не найден в папке" % str(pin.get("file"))[:80])
+                raise ValueError(t("error.sample_file_not_in_folder", name=str(pin.get("file"))[:80]))
             if ref is not None and str(pin.get("transcript") or "").strip():
                 files["ref"] = ref
             sample = _inside(folder, c.get("file"))
@@ -242,20 +243,20 @@ def _parse_voices_list(folder: Path, items: List[Any], errors: List[str], fname:
     for i, v in enumerate(items):
         try:
             if not isinstance(v, dict):
-                raise ValueError("не объект")
+                raise ValueError(t("error.not_an_object"))
             if "anchor" not in v and "sample_files" not in v:
                 out.append((normalize(v, source=fname), {}))
                 continue
             name = str(v.get("name") or "").strip()
             if not name:
-                raise ValueError("нет name")
+                raise ValueError(t("error.no_name"))
             anchor = v.get("anchor") if isinstance(v.get("anchor"), dict) else {}
             tag = str(anchor.get("tag") or "").strip().strip("[]").strip()
             desc = str(v.get("description") or "").strip()
             try:
                 seed = int(v.get("seed"))
             except (TypeError, ValueError):
-                raise ValueError("у «%s» нет seed" % name)
+                raise ValueError(t("error.named_no_seed", name=name))
             files: Dict[str, Path] = {}
             transcript = str(anchor.get("text") or "").strip()
             lr = v.get("line_request") if isinstance(v.get("line_request"), dict) else {}
@@ -263,7 +264,7 @@ def _parse_voices_list(folder: Path, items: List[Any], errors: List[str], fname:
                 transcript = str(lr["reference_text"][0]).strip()
             ref = _inside(folder, anchor.get("file"))
             if anchor.get("file") and ref is None:
-                raise ValueError("файл образца «%s» не найден в папке" % str(anchor.get("file"))[:80])
+                raise ValueError(t("error.sample_file_not_in_folder", name=str(anchor.get("file"))[:80]))
             if ref is not None and transcript:
                 files["ref"] = ref
             for sf in v.get("sample_files") or []:
@@ -309,7 +310,7 @@ def read_dir(folder: Path) -> Tuple[List[Entry], List[str]]:
 
     def load(path: Path) -> Any:
         if path.stat().st_size > MAX_JSON_BYTES:
-            raise ValueError("слишком большой файл")
+            raise ValueError(t("error.file_too_large"))
         return json.loads(path.read_text(encoding="utf-8"))
 
     cand = folder / "candidates.json"

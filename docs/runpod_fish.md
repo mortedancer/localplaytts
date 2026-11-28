@@ -1,12 +1,14 @@
 # runpod_fish — Fish Audio Drama 3 on Runpod Serverless
 
+Russian: [runpod_fish.ru.md](runpod_fish.ru.md).
+
 TTS backend `runpod_fish` sends each utterance to a Runpod Serverless endpoint that runs the
 Drama 3 worker (`/workspace/fish_runpod/worker`, separate repo). Synthesis happens in the cloud on a
 48 GB GPU; the app pays per GPU second.
 
 ## Turning it on
 
-1. Settings → Общие → «TTS-бэкенд при запуске API» → `runpod_fish`, then restart the API
+1. Settings → General → “TTS backend when the API starts” → `runpod_fish`, then restart the API
    (`.\scripts\manage.ps1 restart api`). `LOCALPLAYTTS_TTS_BACKEND` in the environment wins over the setting.
 2. In the Runpod panel on the same tab: **Endpoint ID**, the **key** and the **job limit**.
    * The key is written to `data/secrets/runpod_key` (or comes from `RUNPOD_API_KEY`). The UI and API never
@@ -37,12 +39,11 @@ Drama 3 worker (`/workspace/fish_runpod/worker`, separate repo). Synthesis happe
 
 * Cost of a request = (`executionTime` from the Runpod response + `boot_overhead_s` if the worker was cold)
   × price. After the job's last request the idle timeout is added once. Totals go to
-  `data/runpod_spend.json` (per job, per project) and to the queue log; the queue page shows a «Runpod,
-  расход» counter and the job message ends with `· Runpod ≈ $X из $limit`.
+  `data/runpod_spend.json` (per job, per project) and to the queue log; the queue page shows a “Runpod spend” counter and the job message ends with `· Runpod ≈ $X of $limit`.
 * **Before** each request the backend estimates its cost (cold start included while the worker is
   probably cold). If spent + estimate would exceed the job limit, nothing is sent: the job stops with
-  «Лимит расхода Runpod…», the line gets that error and every remaining queued line is marked
-  «не синтезировано: …». The request's `executionTimeout` is also cut to what the remaining budget buys,
+  “RunPod spend limit…”, the line gets that error and every remaining queued line is marked
+  “not synthesized: …”. The request's `executionTimeout` is also cut to what the remaining budget buys,
   so one runaway request cannot overspend (worst case = limit + one idle timeout).
 * Fatal errors (no key, wrong endpoint, 401/403/404, weights missing on the worker, server start
   timeout) stop the job the same way; per-line errors (broken reference, OOM, text too long) fail only
@@ -61,16 +62,16 @@ Drama 3 reads directions from the text itself (docs.fish.audio/features/text-to-
 
 | our markup | Drama 3 |
 |---|---|
-| `[устало]` (emotion bracket) | `[устало]` verbatim |
-| `[шёпотом]` | `[шёпотом]` verbatim (a direction) |
+| emotion bracket (Russian tags stay as model input; see the Russian doc) | kept verbatim |
+| whisper / stage-direction bracket | kept verbatim (a direction) |
 | `<whisper>…</whisper>`, `<emphasis>…</emphasis>` | same tags; nested tags are flattened (the innermost wins) |
-| `instruct: «…»` | leading `[…]` |
+| `instruct: "…"` | leading `[…]` |
 | character / line default instruct | leading `[…]` if the line has no leading `[..]` of its own |
 | `<rate:x>` / line speed | x ≥ 1.15 → `<fast>…</fast>`, x ≤ 0.87 → `<slow>…</slow>`, otherwise nothing |
 | `<break:Nms>`, mode `tag` | N ≤ 300 → `[short pause]`, ≤ 1000 → `[pause]`, more → `[long pause]` |
 | `<break:Nms>`, mode `split` | N ≥ `split_ms` → the line is split, the next part is a new request and exact N ms of silence is inserted locally; shorter pauses → tags |
 | `...` / `…` | kept (the model voices it) |
-| stress `о́` / RUAccent `+о` | `strip` (default): removed; `keep`: sent as U+0301. Drama 3 has no documented Russian stress syntax; `ё` is never touched |
+| stress (vowel + U+0301) / RUAccent `+vowel` | `strip` (default): removed; `keep`: sent as U+0301. Drama 3 has no documented Russian stress syntax; the letter yo is never touched |
 | `// note: …` | dropped |
 | any other `<tag>` | dropped (never sent to the model) |
 

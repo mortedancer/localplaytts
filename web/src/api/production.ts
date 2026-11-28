@@ -2,8 +2,9 @@
  * Stream 04 (ui-production) API helpers. New requests live here so http.ts
  * stays untouched except for retryJob / listVoices.
  */
-import { API_BASE, ApiError, apiJson } from './base';
+import { API_BASE, ApiError, apiErrorMessage, apiJson } from './base';
 import type { Character, GenerationJob, Line, LineParams, Project, QueueLogEntry, Voice } from '@/types/models';
+import { t as tu } from '@/i18n';
 
 export interface QueueState {
   paused: boolean;
@@ -32,11 +33,13 @@ export interface EnrichedJob extends GenerationJob {
 
 /** pc8: a line inside a running job */
 export type LineState = 'queued' | 'runpod_queue' | 'runpod_wait_net' | 'synth' | 'check' | 'ready' | 'bad' | 'error' | 'not_sent' | 'skipped';
-export const LINE_STATE_LABEL: Record<LineState, string> = {
-  queued: 'в очереди', runpod_queue: 'в очереди RunPod', runpod_wait_net: 'ждём ответ RunPod (нет связи)',
-  synth: 'синтез', check: 'проверка', ready: 'готово',
-  bad: 'брак — дубль сохранён', error: 'ошибка', not_sent: 'не отправлено (лимит)', skipped: 'пропуск',
+export function lineStateLabels(): Record<LineState, string> {
+  return {
+  queued: tu('s.81e54bd8de'), runpod_queue: tu('s.1062ae907e'), runpod_wait_net: tu('s.f624a9537e'),
+  synth: tu('s.1b8a097128'), check: tu('s.7b50e3148b'), ready: tu('s.15465696c6'),
+  bad: tu('s.b79469bc1e'), error: tu('s.c394f7f85f'), not_sent: tu('s.091ed269f6'), skipped: tu('s.b602c57d22'),
 };
+}
 
 /** pc-run-fixes-10: a job is over (an API restart leaves «interrupted»; RunPod answers in flight still land). */
 export const JOB_TERMINAL = ['done', 'partial', 'error', 'cancelled', 'interrupted'];
@@ -56,7 +59,7 @@ export interface LimitInfo {
   stopped?: boolean; done: number; total: number; usd: number; limit_usd?: number | null;
   remaining_ids: string[]; remaining: number; remaining_usd: number; bad?: number; reason?: string;
 }
-/** pc8: «N из M готово» from line states */
+/** pc8: «N of M ready» from line states */
 export function readyCount(states: Record<string, LineState> | undefined): { ready: number; total: number } {
   const v = Object.values(states || {});
   return { ready: v.filter((x) => x === 'ready').length, total: v.length };
@@ -158,7 +161,7 @@ export function getVoiceCheck(projectId: string): Promise<VoiceCheckRow[]> {
 /** pc-run-fixes-6 (blocker 1): a sample phrase in any of the 3 modes; returns a playable URL. */
 export interface PreviewResult {
   url: string;
-  /** cache name in data/previews — «Закрепить дубль как голос» pins it */
+  /** cache name in data/previews — «Pin take as a voice» pins it */
   name?: string;
   anchored?: boolean;
   duration_ms?: number;
@@ -318,7 +321,7 @@ export async function getReferenceCheck(projectId: string, characterId: string):
   const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/characters/${characterId}/reference/check`);
   if (res.status === 404) return null;
   const parsed = await res.json().catch(() => undefined);
-  if (!res.ok) throw new ApiError(res.status, (parsed && parsed.detail) || res.statusText, parsed);
+  if (!res.ok) throw new ApiError(res.status, apiErrorMessage(parsed, res.statusText), parsed);
   return parsed as ReferenceCheck;
 }
 
@@ -352,7 +355,7 @@ export async function uploadReference(
   if (res.status === 422 && parsed?.detail && typeof parsed.detail === 'object' && parsed.detail.too_long) {
     throw new ReferenceTooLongError(parsed.detail as TooLongInfo);
   }
-  if (!res.ok) throw new ApiError(res.status, (parsed && parsed.detail) || res.statusText, parsed);
+  if (!res.ok) throw new ApiError(res.status, apiErrorMessage(parsed, res.statusText), parsed);
   return parsed;
 }
 
@@ -415,10 +418,10 @@ export async function listVoiceLibrary(): Promise<VoiceLibrary> {
   }));
   const cloned = (body.cloned ?? []).map((v, i) => ({
     id: String(v.id),
-    name: String(v.name ?? 'Клон'),
+    name: String(v.name ?? tu('s.94ac62d60a')),
     kind: 'cloned' as const,
     gender: (v.gender as Voice['gender']) || 'other',
-    style_tags: (v.style_tags as string[]) || ['клон'],
+    style_tags: (v.style_tags as string[]) || [tu('s.dabb6636fb')],
     wave_seed: 100 + i,
     project_id: v.project_id ? String(v.project_id) : undefined,
     character_id: v.character_id ? String(v.character_id) : undefined,
@@ -477,7 +480,7 @@ export async function deleteCharacter(projectId: string, characterId: string): P
   const res = await fetch(`${API_BASE}/api/v1/projects/${projectId}/characters/${characterId}`, { method: 'DELETE' });
   if (!res.ok) {
     const body = await res.json().catch(() => undefined);
-    throw new ApiError(res.status, (body && body.detail) || res.statusText, body);
+    throw new ApiError(res.status, apiErrorMessage(body, res.statusText), body);
   }
 }
 
@@ -529,7 +532,7 @@ export function assignFishVoice(projectId: string, characterId: string, voiceId:
 
 export interface RecheckState { state: 'idle' | 'running' | 'done'; total: number; done: number; suspects: { line_id: string; reason: string }[]; errors: unknown[]; asr?: boolean }
 
-/** Yuzi #2: «Перепроверить» a voiced scene (the generation's quality check on the audio as it is). */
+/** Yuzi #2: «Recheck» a voiced scene (the generation's quality check on the audio as it is). */
 export function startRecheck(projectId: string, body: { scene_id?: string; line_ids?: string[] }): Promise<RecheckState> {
   return apiJson<RecheckState>(`/api/v1/projects/${projectId}/recheck`, { method: 'POST', body: JSON.stringify(body) });
 }
@@ -543,7 +546,7 @@ export function fishSampleUrl(voiceId: string): string {
   return `${API_BASE}/api/v1/voices/fish/${encodeURIComponent(voiceId)}/sample`;
 }
 
-/** «Закрепить дубль как голос»: a preview (by name) or a line's take becomes the reference. */
+/** «Pin take as a voice»: a preview (by name) or a line's take becomes the reference. */
 export function pinTake(projectId: string, characterId: string, body: { preview?: string; line_id?: string; audio_path?: string; text?: string }): Promise<Character> {
   return apiJson<Character>(`/api/v1/projects/${projectId}/characters/${characterId}/pin-take`, {
     method: 'POST',

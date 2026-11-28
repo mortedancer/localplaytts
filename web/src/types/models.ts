@@ -1,6 +1,7 @@
+import { t as tu } from '@/i18n';
 /** API domain types for LocalPlayTTS.
  *
- * Field names follow ТЗ v1.1 §5 (t823u). Extra fields the UI needs are
+ * Field names follow spec v1.1 §5 (t823u). Extra fields the UI needs are
  * marked EXT and may also appear in OpenAPI once the backend publishes it.
  */
 
@@ -137,7 +138,7 @@ export interface LineTake {
   voice_ref?: string | null;
   label?: string | null;
   run?: number | null;
-  /** pc-run-fixes-10 B1: «rejected» (брак по проверке, paid — kept) / «recovered» (after an API restart) */
+  /** pc-run-fixes-10 B1: «rejected» (failed the quality check, paid — kept) / «recovered» (after an API restart) */
   status?: 'rejected' | 'recovered' | string | null;
   reason?: string | null;
   asr_similarity?: number | null;
@@ -346,6 +347,8 @@ export interface QueueLogEntry {
 }
 
 export interface XaiSettings {
+  /** UI locale; independent of TTS synthesis language. Default en. */
+  ui_locale?: 'en' | 'ru' | string;
   key_configured: boolean;
   /** Always masked. The full key is never sent back by the API or stored in UI state after save. */
   key_preview: string;
@@ -476,11 +479,13 @@ export interface CreateProjectInput {
   parse_method: 'xai' | 'local';
 }
 
-export const XAI_MODE_LABEL: Record<XaiMode, string> = {
-  'format-only': 'Форматирование',
-  stress: 'Ударения',
-  emotion: 'Эмоции',
-  full: 'Полная разметка',
-  'selection-only': 'Точечная',
-  expand: 'Дорасширение',
+export function xaiModeLabels(): Record<XaiMode, string> {
+  return {
+  'format-only': tu('s.546e0037ae'),
+  stress: tu('s.0f92faf5f2'),
+  emotion: tu('s.09ba471fba'),
+  full: tu('s.c150d488c2'),
+  'selection-only': tu('s.9a02e44046'),
+  expand: tu('s.48af330c0e'),
 };
+}

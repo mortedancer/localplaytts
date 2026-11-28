@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from 'react';
 import { API_BASE } from '@/api/base';
+import { t as tu } from '@/i18n';
 
 declare const __APP_BUILD__: string;
 export const APP_BUILD: string = typeof __APP_BUILD__ !== 'undefined' ? __APP_BUILD__ : 'unknown';
@@ -34,8 +35,8 @@ export default function UpdateBanner({ intervalMs = 60_000 }: { intervalMs?: num
   if (!buildsDiffer(APP_BUILD, server)) return null;
   return (
     <div className="update-banner" role="alert" data-testid="update-banner" data-build={APP_BUILD} data-server-build={server ?? ''}>
-      <span>Приложение обновилось — перезагрузите страницу, иначе работает старая версия интерфейса.</span>
-      <button type="button" className="btn sm primary" onClick={() => window.location.reload()} data-testid="update-reload">Перезагрузить</button>
+      <span>{tu('s.92e32d9bf3')}</span>
+      <button type="button" className="btn sm primary" onClick={() => window.location.reload()} data-testid="update-reload">{tu('s.942438813d')}</button>
     </div>
   );
 }

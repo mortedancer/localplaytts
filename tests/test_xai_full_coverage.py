@@ -67,7 +67,7 @@ def _handler(calls, sparse=True):
     def handler(url, headers, body):
         system = body["messages"][0]["content"]
         payload = json.loads(body["messages"][1]["content"])
-        mode = "expand" if "дорасширение" in system else "full"
+        mode = "expand" if "auto-expand" in system else "full"
         calls.append({"mode": mode, "system": system, "ids": [ln["id"] for ln in payload["lines"]]})
         lines = []
         for i, ln in enumerate(payload["lines"]):
@@ -157,7 +157,7 @@ def test_auto_expand_respects_confirmation_threshold(data_dir):
         pid = _import(c)
         log = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"scope": "project", "mode": "full", "confirm": True}).json()
     assert [x["mode"] for x in calls] == ["full"]
-    assert "Автодорасширение не запущено" in log["result"]["coverage_warning"]
+    assert "Auto-expand was not started" in log["result"]["coverage_warning"]
 
 
 def test_replay_fixture_reports_coverage(data_dir, monkeypatch):

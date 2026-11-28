@@ -15,7 +15,7 @@ function clip(id: string, start: number, duration: number, extra: Record<string,
 function project(clips: ReturnType<typeof clip>[]): EngineProject {
   const track = {
     id: 't1', project_id: 'p', type: 'voice' as const, audio_path: null,
-    volume: 1, pan: 0, start_time: 0, name: 'Голос', character_id: null,
+    volume: 1, pan: 0, start_time: 0, name: 'Voice', character_id: null,
     color: '#fff', muted: false, solo: false, clips,
   } satisfies Track;
   return { projectId: 'p', tracks: [track], mix: { master_volume: 1, ducking: false, ducking_db: -9 }, crossfade_ms: 40 };

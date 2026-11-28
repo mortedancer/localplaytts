@@ -18,7 +18,7 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: BASE,
-    locale: 'ru-RU',
+    locale: 'en-US',
     timezoneId: 'Europe/Moscow',
     channel: 'chrome',
     trace: 'off',

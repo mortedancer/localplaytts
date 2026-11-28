@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "localplaytts"
 version = "0.1.0"
-description = "ПьесаОзвучка (LocalPlayTTS) — локальная озвучка пьес"
+description = "LocalPlayTTS — local play-dubbing backend"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

@@ -1,4 +1,5 @@
 import { useRef, type ChangeEvent } from 'react';
+import { t as tu } from '@/i18n';
 
 export type AvatarSize = 'sm' | 'md' | 'lg';
 
@@ -61,13 +62,12 @@ export function AvatarEditor({
       <Avatar src={src} name={name} size="lg" color={color} testId={`${testId}-img`} />
       <div className="avatar-editor-actions">
         <label className="btn ghost sm">
-          {src ? 'Заменить фото' : 'Загрузить фото'}
+          {src ? tu('s.f023a24623') : tu('s.127838430a')}
           <input ref={input} type="file" accept={ACCEPT} hidden onChange={onChange} data-testid={`${testId}-file`} />
         </label>
         {src && onDelete ? (
           <button type="button" className="btn ghost sm" onClick={onDelete} data-testid={`${testId}-delete`}>
-            Убрать
-          </button>
+            {tu('s.9c7449bfd1')}</button>
         ) : null}
         {hint ? <div className="muted" style={{ fontSize: 11 }}>{hint}</div> : null}
       </div>

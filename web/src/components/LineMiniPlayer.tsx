@@ -4,6 +4,7 @@ import { useClipPlayer } from '@/audio/useClipPlayer';
 import Waveform from '@/components/Waveform';
 import { IPause, IPlay, IDownload } from '@/components/Icons';
 import { formatClock } from '@/lib/format';
+import { t as tu } from '@/i18n';
 
 /** Mini-player on the stream-01 useClipPlayer (HTMLAudioElement, one player at a time).
  *  Play is disabled with a title only while metadata is loading or the file is missing.
@@ -51,10 +52,10 @@ export default function LineMiniPlayer({
   const position = hookLive ? player.position : 0;
   const progress = duration > 0 ? Math.min(1, position / duration) : -1;
   const title = !src
-    ? 'нет аудио'
+    ? tu('s.a702e4b28d')
     : hookLive
-      ? (player.playing ? 'Пауза' : 'Прослушать')
-      : 'аудио загружается…';
+      ? (player.playing ? tu('s.03498e395a') : tu('s.6aa61e4f0a'))
+      : tu('s.231d843d30');
 
   return (
     <div className="prod-mini-player" data-testid={testId}>
@@ -82,8 +83,8 @@ export default function LineMiniPlayer({
             className="icon-btn"
             href={src}
             download
-            title="Скачать"
-            aria-label="Скачать"
+            title={tu('s.fe8f79f29d')}
+            aria-label={tu('s.fe8f79f29d')}
             data-testid={testId ? `${testId}-download` : undefined}
             onClick={(e) => e.stopPropagation()}
             style={{ marginLeft: 'auto' }}

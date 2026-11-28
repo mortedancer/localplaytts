@@ -143,7 +143,7 @@ def export_text_files(store: AppStore, project_id: str) -> Dict[str, Path]:
     from localplaytts.sfx.cues import credits
     rows = credits(store, project_id)
     if rows:
-        lines = ["Звуки (SFX / атмосферы)", ""]
+        lines = ["Sounds (SFX / atmospheres)", ""]
         for r in rows:
             text = r.get("credits") or " — ".join(x for x in (r.get("label"), r.get("author"), r.get("source_url"), r.get("license")) if x)
             lines.append("%s: %s" % (r.get("cue_id"), text))

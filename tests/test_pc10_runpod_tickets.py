@@ -30,6 +30,7 @@ from localplaytts.tts.runpod_fish import (MockRunpodTransport, RunpodFishError, 
 from localplaytts.tts.validate import Verdict
 
 from paidgen import confirmed_generate
+from tests.conftest import RU_HEADERS, api_detail
 
 KEY = "rp_TEST_FAKE_not_a_secret"
 PRICE = 0.00034
@@ -189,7 +190,7 @@ def test_A2_timeout_after_accept_is_unknown_not_resent(tmp_path):
     be.begin_job("p", "job-a2")
     with pytest.raises(RunpodFishError) as ei:
         be.generate(TTSRequest(text="Раз два три четыре."), tmp_path / "a.wav")
-    assert ei.value.code == "SUBMIT_UNKNOWN" and "могло быть принято и оплачено" in str(ei.value)
+    assert ei.value.code == "SUBMIT_UNKNOWN" and "may have been accepted and billed" in str(ei.value)
     assert tr.run_calls() == 1
     (t,) = be.tickets.list(gen_job_id="job-a2")
     assert t["status"] == "submit_unknown" and t["spend_state"] == "possible"
@@ -221,7 +222,7 @@ def test_A3_twenty_network_errors_then_completed(tmp_path):
     assert res.path.is_file() and tr.run_calls() == 1
     (t,) = be.tickets.list(gen_job_id="job-a3")
     assert t["status"] == "applied" and t["poll_errors"] == 20
-    assert any("не удался" in m for _, m in be.logs)
+    assert any("failed" in m for _, m in be.logs)
 
 
 def test_A3_poller_404_after_restart_expires_as_possibly_spent(data_dir):
@@ -237,7 +238,7 @@ def test_A3_poller_404_after_restart_expires_as_possibly_spent(data_dir):
         c2 = _app(data_dir, tr)
         t2 = _until(lambda: (lambda x: x if x["status"] == "expired" else None)(
             c2.get("/api/v1/runpod/tickets/%s" % t["id"]).json()), what="expired")
-        assert "RunPod уже не отдаёт результат" in (t2["error"] or "")
+        assert "RunPod no longer returns the result" in (t2["error"] or "")
         st = c2.get("/api/v1/runpod/status").json()
         assert st["possibly_spent_usd"] == pytest.approx(float(t2["est_usd"]))
         assert any(x["id"] == t["id"] for x in st["tickets_unknown"])
@@ -259,19 +260,19 @@ def test_A4_bad_audio_raw_kept_and_reprocess_without_network(data_dir):
         jid = confirmed_generate(c, pid, {"scope": "line", "target_ids": [lid]}).json()["id"]
         _done(c, jid)
         ln = _line(c, pid, lid)
-        assert ln["status"] == "error" and "ошибка обработки" in json.dumps(ln["params"], ensure_ascii=False) \
-            or "Обработать заново" in json.dumps(ln["params"], ensure_ascii=False)
+        assert ln["status"] == "error" and "processing error" in json.dumps(ln["params"], ensure_ascii=False) \
+            or "Reprocess" in json.dumps(ln["params"], ensure_ascii=False)
         (t,) = _tickets(c, job_id=jid)
-        assert t["status"] == "raw_saved" and "ошибка обработки" in t["error"]
+        assert t["status"] == "raw_saved" and "processing error" in t["error"]
         raw = Path(t["raw_path"])
         assert raw.is_file() and raw.with_suffix(".json").is_file()
         n_calls = len(tr.calls)
-        r = c.post("/api/v1/runpod/tickets/%s/reprocess" % t["id"])
-        assert r.status_code == 422 and "сырой ответ остаётся" in r.json()["detail"]
+        r = c.post("/api/v1/runpod/tickets/%s/reprocess" % t["id"], headers=RU_HEADERS)
+        assert r.status_code == 422 and "сырой ответ остаётся" in api_detail(r)
         # the worker's bytes are fixed by hand (e.g. a decoder update) → reprocess applies them
         from localplaytts.tts.runpod_fish import _wav_bytes
         raw.write_bytes(_wav_bytes(1.2, seed=3))
-        r = c.post("/api/v1/runpod/tickets/%s/reprocess" % t["id"])
+        r = c.post("/api/v1/runpod/tickets/%s/reprocess" % t["id"], headers=RU_HEADERS)
         assert r.status_code == 200, r.text
         assert r.json()["status"] == "applied"
         assert _line(c, pid, lid)["status"] == "ready"
@@ -321,7 +322,7 @@ def test_A_never_sent_is_rejected_not_unknown(tmp_path):
     be.begin_job("p", "j")
     with pytest.raises(RunpodFishError) as ei:
         be.generate(TTSRequest(text="Раз."), tmp_path / "a.wav")
-    assert "запрос не ушёл" in str(ei.value)
+    assert "was not sent" in str(ei.value)
     assert be.tickets.list()[0]["status"] == "rejected" and be.tickets.possibly_spent() == 0
 
 
@@ -351,10 +352,10 @@ def test_B1_rejected_paid_take_kept_and_selectable(data_dir, monkeypatch):
         _done(c, jid)
         assert tr.run_calls() == 1
         ln = _line(c, pid, lid)
-        assert ln["status"] == "error" and "брак — платный дубль сохранён" in ln["params"]["tts_error"]
+        assert ln["status"] == "error" and "rejected — the paid take was kept" in ln["params"]["tts_error"]
         rej = [t for t in ln["params"]["takes"] if t.get("status") == "rejected"]
         assert len(rej) == 1 and rej[0]["paid"] and rej[0]["seed"] is not None and rej[0]["ticket_id"]
-        assert rej[0]["reason"] and rej[0]["label"] == "брак по проверке"
+        assert rej[0]["reason"] and rej[0]["label"] == "failed the quality check"
         assert (data_dir / "projects").exists()
         r = c.post("/api/v1/projects/%s/lines/%s/takes/select" % (pid, lid), json={"audio_path": rej[0]["audio_path"]})
         assert r.status_code == 200, r.text
@@ -370,7 +371,7 @@ def test_B2_auto_retry_two_means_three_runs_and_max_price(data_dir, monkeypatch)
     try:
         pid, (lid,) = _project(c, ["Повторы стоят денег, это видно в диалоге."])
         est = c.post("/api/v1/projects/%s/generate/estimate" % pid,
-                     json={"scope": "line", "target_ids": [lid]}).json()
+                     json={"scope": "line", "target_ids": [lid]}, headers=RU_HEADERS).json()
         assert est["auto_retry"] == 2 and est["usd_max"] == pytest.approx(3 * est["usd_total"], rel=1e-3)
         assert "максимум $" in est["text"] and "запросов 1" in est["text"]
         jid = confirmed_generate(c, pid, {"scope": "line", "target_ids": [lid]}).json()["id"]
@@ -430,7 +431,7 @@ def test_B4_estimate_counts_requests_within_30pct(data_dir):
         pid, (lid,) = _project(c, [LONG3])
         est = c.post("/api/v1/projects/%s/generate/estimate" % pid, json={"scope": "line", "target_ids": [lid]}).json()
         assert est["paid_lines"] == 1 and est["requests"] == 3 and est["jobs"] == 3
-        assert est["text"].startswith("реплик 1, запросов 3, ≈$")
+        assert est["text"].startswith("1 lines, 3 requests, ≈$")
         jid = confirmed_generate(c, pid, {"scope": "line", "target_ids": [lid]}).json()["id"]
         _done(c, jid)
         assert tr.run_calls() == 3
@@ -459,7 +460,7 @@ def test_C_cancel_sends_cancel_for_queued_only(data_dir):
         tr.release()
         done = _done(c, jid)
         assert done["status"] == "cancelled"
-        assert "снято из очереди RunPod: 9" in done["message"] and "доработали и сохранены: 1" in done["message"]
+        assert "cancelled from the RunPod queue: 9" in done["message"] and "finished and saved: 1" in done["message"]
         led = _ledger(c, jid)
         assert led["requests"] == 1
         ready = [i for i in ids if _line(c, pid, i)["status"] == "ready"]
@@ -537,7 +538,7 @@ def test_D3_billing_both_forms_and_reconcile(data_dir, form):
         assert r["error"] is None and len(r["hours"]) == 2
         assert sum(h["usd"] for h in r["hours"]) == pytest.approx(0.0323)
         assert (data_dir / "runpod_billing.json").is_file()
-        st = c.get("/api/v1/runpod/status").json()
+        st = c.get("/api/v1/runpod/status", headers=RU_HEADERS).json()
         assert st["provider_usd_24h"] == pytest.approx(0.0323) and st["provider_error"] is None
         assert st["billing_warning"] and "расходятся" in st["billing_warning"]     # app says $0
         assert all("billing" not in x["url"] or not x.get("body") for x in tr.calls)
@@ -550,8 +551,8 @@ def test_D3_billing_403_is_provider_error(data_dir):
     c = _app(data_dir, tr)
     try:
         r = c.post("/api/v1/runpod/reconcile").json()
-        assert "нет права на биллинг" in r["error"]
-        assert "нет права" in c.get("/api/v1/runpod/status").json()["provider_error"]
+        assert "no RunPod billing permission" in r["error"]
+        assert "no RunPod billing permission" in c.get("/api/v1/runpod/status").json()["provider_error"]
     finally:
         _close(c)
 
@@ -575,7 +576,7 @@ def test_D4_unknown_outcome_blocks_next_line(tmp_path):
     be.estimate_request_usd = lambda text, warm=None: 0.001          # noqa: E731
     with pytest.raises(Exception) as ei:
         be.generate(TTSRequest(text="Два."), tmp_path / "b.wav")
-    assert "могли списать" in str(ei.value) and tr.run_calls() == 1
+    assert "may have been charged" in str(ei.value) and tr.run_calls() == 1
     st = be.end_job("j4", status="partial")
     assert st["possibly_spent_usd"] == pytest.approx(0.06)
 
@@ -590,7 +591,7 @@ def test_D4_job_message_matches_ledger(data_dir):
         # the job turns «done» a moment before end_job adds the idle tail; then they agree
         ok = _until(lambda: (lambda j, l: (j, l) if l.get("idle_tail_s") and ("$%.4f" % l["usd"]) in j["message"]
                              else None)(_job(c, jid), _ledger(c, jid)), 10, "message = ledger")
-        assert "(с простоем воркера)" in ok[0]["message"]
+        assert "(including worker idle time)" in ok[0]["message"]
     finally:
         _close(c)
 
@@ -612,9 +613,7 @@ def test_D5_health_retried_delta_is_logged(tmp_path):
     tr.health["retried"] += 2
     out = be.check_health()
     assert out["retried_delta"] == 2
-    assert any("возможно двойное списание" in m for _, m in be.logs)
-
-
+    assert any("a double charge is possible" in m for _, m in be.logs)
 
 
 # ======================================================================== E: journal + interrupted
@@ -634,7 +633,7 @@ def test_E_restart_mid_job_interrupted_and_journal_kept(data_dir):
         _crash(c1)
         c2 = _app(data_dir, tr, runpod_fish_window=1)
         job = _job(c2, jid)
-        assert job["status"] == "interrupted" and "API перезапущен" in job["message"]
+        assert job["status"] == "interrupted" and "API was restarted" in job["message"]
         tr.release()
         _until(lambda: c2.get("/api/v1/runpod/tickets/%s" % third["id"]).json()["status"] == "applied", what="applied")
         assert [_line(c2, pid, i)["status"] for i in ids[:3]] == ["ready"] * 3
@@ -642,7 +641,7 @@ def test_E_restart_mid_job_interrupted_and_journal_kept(data_dir):
         assert tr.run_calls() == 3
         jr = c2.get("/api/v1/queue/journal").json()
         msgs = " ".join(x.get("message", "") for x in jr)
-        assert "API перезапущен" in msgs and "пришёл после рестарта" in msgs and len(jr) > 5
+        assert "API was restarted" in msgs and "arrived after a restart" in msgs and len(jr) > 5
         assert (data_dir / "var" / "queue_journal.jsonl").is_file()
         assert c2.get("/api/v1/queue/journal", params={"since": "2999-01-01"}).json() == []
         assert c2.get("/api/v1/jobs", params={"active": 1}).json() == []
@@ -660,7 +659,7 @@ def test_E_batches_left_running_are_interrupted(data_dir):
     c = _app(data_dir, MockRunpodTransport())
     try:
         got = [x for x in c.get("/api/v1/voice-editor/batches").json() if x["id"] == b["id"]][0]
-        assert got["status"] == "interrupted" and "API перезапущен" in got["errors"][-1]
+        assert got["status"] == "interrupted" and "API restarted" in got["errors"][-1]
     finally:
         _close(c)
 
@@ -704,8 +703,6 @@ def test_F_paid_previews_outside_lru_and_no_double_pay(data_dir):
         assert c.get("/api/v1/tts/previews/stats").json()["paid_files"] == 1
     finally:
         _close(c)
-
-
 
 
 # ======================================================================== guards

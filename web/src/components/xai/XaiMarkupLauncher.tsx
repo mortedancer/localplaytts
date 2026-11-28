@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { XaiMode } from '@/types/models';
-import { XAI_MODE_LABEL } from '@/types/models';
+import { xaiModeLabels } from '@/types/models';
 import { useAppState } from '@/store/AppState';
 import XaiConfirmDialog from '@/components/XaiConfirmDialog';
 import type { CostEstimate } from '@/lib/xai-cost';
@@ -15,12 +15,13 @@ import type { XaiRequestLog } from '@/api/xai-flow';
 import { confirmRequest, createRequest, estimate, isActive, listTickets, ticketErrorText, waitForResult } from '@/api/xai-flow';
 import XaiTicketCard from '@/components/xai/XaiTicketCard';
 import { ISpark } from '@/components/Icons';
+import { t as tu } from '@/i18n';
 
 export interface XaiMarkupLauncherProps {
   projectId: string;
   /** lines of the default scope (current scene or the checkbox selection). Never empty for the toolbar. */
   lineIds: string[];
-  /** all play lines — used when the user picks «весь проект» */
+  /** all play lines — used when the user picks «the whole project» */
   allLineIds?: string[];
   scope?: "scene" | "selection" | "project";
   allowScopeSelect?: boolean;
@@ -32,7 +33,7 @@ export interface XaiMarkupLauncherProps {
   /** optional: show a mode <select> next to the button (default hidden) */
   allowModeSelect?: boolean;
   /** pc-run-fixes-5 #7: open the estimate/confirm dialog once on mount (deep link ?confirm=1
-   *  from «О приложении»). Never sends anything by itself — the user still confirms. */
+   *  from «About»). Never sends anything by itself — the user still confirms. */
   autoOpen?: boolean;
 }
 
@@ -40,7 +41,7 @@ export default function XaiMarkupLauncher({
   projectId,
   lineIds,
   mode,
-  label = 'Авторазметка',
+  label = tu('s.1a8cf50452'),
   className = 'btn sm',
   onApplied,
   allowModeSelect = false,
@@ -60,15 +61,15 @@ export default function XaiMarkupLauncher({
   const [ticket, setTicket] = useState<XaiRequestLog | null>(null);
 
   const disabledReason = !settings
-    ? 'Настройки ещё загружаются'
+    ? tu('s.fede92608a')
     : !settings.module_enabled
-      ? 'Модуль авторазметки выключен в настройках'
+      ? tu('s.c703fc1f5d')
       : busy
-        ? 'Запрос выполняется'
+        ? tu('s.ede29b7ceb')
         : ticket && isActive(ticket)
-          ? 'Запрос к xAI уже выполняется — дождитесь ответа'
+          ? tu('s.59c8f92ae9')
         : !projectId
-          ? 'Сначала создайте проект'
+          ? tu('s.0daf5fef8f')
           : '';
 
   // pc-run-fixes-9: the request is a ticket on the server; the launcher shows its card and polls
@@ -114,7 +115,7 @@ export default function XaiMarkupLauncher({
   async function send(_est: CostEstimate | null, confirmed: boolean, sc = scope) {
     const ids = idsFor(sc);
     if (!ids.length && sc !== "project") {
-      setError("нечего отправлять: нет реплик в текущей области");
+      setError(tu('s.667c040e76'));
       return;
     }
     setBusy(true);
@@ -139,7 +140,7 @@ export default function XaiMarkupLauncher({
       }
       follow(log);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не удалось отправить запрос');
+      setError(e instanceof Error ? e.message : tu('s.3ef15aa97c'));
     } finally {
       setBusy(false);
       setOpen(false);
@@ -154,7 +155,7 @@ export default function XaiMarkupLauncher({
       const sc = scope;
       const ids = idsFor(sc);
       if (!ids.length && sc !== "project") {
-        setError("нечего отправлять: нет реплик в текущей области");
+        setError(tu('s.667c040e76'));
         return;
       }
       const est = await estimate(projectId, {
@@ -170,7 +171,7 @@ export default function XaiMarkupLauncher({
       }
       setOpen(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не удалось оценить стоимость');
+      setError(e instanceof Error ? e.message : tu('s.a019c17ee1'));
     } finally {
       setBusy(false);
     }
@@ -181,11 +182,11 @@ export default function XaiMarkupLauncher({
     if (!autoOpen || autoOpened.current || !settings || busy) return;
     if (disabledReason) {
       autoOpened.current = true;
-      setError(`Авторазметку открыть нельзя: ${disabledReason}`);  // say why the deep link did nothing
+      setError(tu('t.1555cf01d5', { p0: disabledReason }));  // say why the deep link did nothing
       return;
     }
     // Editor sets sceneId only after detail loads; wait for those ids so ?confirm=1
-    // still opens the dialog instead of "нечего отправлять".
+    // still opens the dialog instead of "nothing to send".
     if (scope !== "project" && idsFor(scope).length === 0) return;
     autoOpened.current = true;
     void start(true);
@@ -197,13 +198,13 @@ export default function XaiMarkupLauncher({
       {allowModeSelect && (
         <select
           className="field"
-          aria-label="Режим авторазметки"
+          aria-label={tu('s.8138972728')}
           value={activeMode}
           onChange={(e) => setActiveMode(e.target.value as XaiMode)}
           disabled={Boolean(disabledReason)}
         >
-          {(Object.keys(XAI_MODE_LABEL) as XaiMode[]).map((id) => (
-            <option key={id} value={id}>{XAI_MODE_LABEL[id]}</option>
+          {(Object.keys(xaiModeLabels()) as XaiMode[]).map((id) => (
+            <option key={id} value={id}>{xaiModeLabels()[id]}</option>
           ))}
         </select>
       )}
@@ -215,7 +216,7 @@ export default function XaiMarkupLauncher({
         title={disabledReason || label}
         data-testid="xai-markup-launch"
       >
-        <ISpark size={13} /> {busy ? 'Отправка…' : label}
+        <ISpark size={13} /> {busy ? tu('s.6140319474') : label}
       </button>
       {error && <span className="err" role="alert">{error}</span>}
       {ticket && (
@@ -244,7 +245,7 @@ export default function XaiMarkupLauncher({
               const est = await estimate(projectId, { mode: activeMode, line_ids: ids.length ? ids : undefined, scope: sc });
               setEstimateData(est);
             } catch (e) {
-              setError(e instanceof Error ? e.message : "Не удалось оценить стоимость");
+              setError(e instanceof Error ? e.message : tu('s.a019c17ee1'));
             } finally {
               setBusy(false);
             }

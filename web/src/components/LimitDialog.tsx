@@ -2,11 +2,12 @@
 import { IWarn, IXmark } from './Icons';
 import { fmtUsd } from '@/api/voiceEditor';
 import type { LimitInfo } from '@/api/production';
+import { t as tu } from '@/i18n';
 
 export function limitText(i: LimitInfo): string {
-  const lim = i.limit_usd != null ? `$${i.limit_usd}` : 'на задание';
-  return `Лимит задания ${lim} исчерпан: озвучено ${i.done} из ${i.total}, потрачено ≈ ${fmtUsd(i.usd)}. `
-    + `Осталось ${i.remaining} ${i.remaining === 1 ? 'реплика' : (i.remaining >= 2 && i.remaining <= 4 ? 'реплики' : 'реплик')} ≈ ${fmtUsd(i.remaining_usd)}.`;
+  const lim = i.limit_usd != null ? `$${i.limit_usd}` : tu('s.76890c4d0e');
+  return tu('t.0fa311ada2', { p0: lim, p1: i.done, p2: i.total, p3: fmtUsd(i.usd) })
+    + tu('t.7ab7e4cd40', { p0: i.remaining, p1: i.remaining === 1 ? tu('s.800b0c7892') : (i.remaining >= 2 && i.remaining <= 4 ? tu('s.5fca8c8090') : tu('s.5f40a8cc80')), p2: fmtUsd(i.remaining_usd) });
 }
 
 export default function LimitDialog({ info, onClose, onSendRest, onSettings }: {
@@ -16,17 +17,16 @@ export default function LimitDialog({ info, onClose, onSendRest, onSettings }: {
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
       <div className="modal paid-confirm" role="dialog" aria-modal="true" aria-labelledby="limit-title" onClick={(e) => e.stopPropagation()} data-testid="limit-dialog">
         <header className="modal-head">
-          <h2 id="limit-title" style={{ fontSize: 18 }}>Остановлено по лимиту</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть"><IXmark /></button>
+          <h2 id="limit-title" style={{ fontSize: 18 }}>{tu('s.63f3e0d6b5')}</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={tu('s.4ae50d3073')}><IXmark /></button>
         </header>
         <div className="confirm-warn" role="alert"><IWarn size={16} /><span data-testid="limit-text">{limitText(info)}</span></div>
         <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-          Оставшиеся реплики не отправлялись и денег не стоили — у них статус «не отправлено (лимит)», это не ошибка синтеза.
-          {info.bad ? ` С браком или ошибкой: ${info.bad}.` : ''}
+          {tu('s.0ae02ba4f1')} {info.bad ? tu('t.1c8e18683a', { p0: info.bad }) : ''}
         </div>
         <div className="modal-actions" style={{ flexWrap: 'wrap' }}>
-          <button type="button" className="btn ghost" onClick={onSettings} data-testid="limit-settings">Открыть настройки лимита</button>
-          <button type="button" className="btn primary" disabled={!info.remaining} onClick={onSendRest} data-testid="limit-send-rest">Дослать остаток (≈ {fmtUsd(info.remaining_usd)})</button>
+          <button type="button" className="btn ghost" onClick={onSettings} data-testid="limit-settings">{tu('s.aa51a2b25d')}</button>
+          <button type="button" className="btn primary" disabled={!info.remaining} onClick={onSendRest} data-testid="limit-send-rest">{tu('s.3dbeb89bbb')} {fmtUsd(info.remaining_usd)})</button>
         </div>
       </div>
     </div>

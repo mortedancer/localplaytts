@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppStateProvider } from '@/store/AppState';
+import { LocaleProvider } from '@/i18n/LocaleProvider';
 import Dashboard from '@/pages/Dashboard';
 import Editor from '@/pages/Editor';
 import Timeline from '@/pages/Timeline';
@@ -19,6 +20,7 @@ import UpdateBanner from '@/components/UpdateBanner';
 export default function App() {
   return (
     <AppStateProvider>
+      <LocaleProvider>
       <UpdateBanner />
       <Routes>
         <Route path="/" element={<Dashboard />} />
@@ -38,6 +40,7 @@ export default function App() {
         {import.meta.env.VITE_DEV_ROUTES === '1' && <Route path="/dev/audio/:id" element={<DevAudioPage />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </LocaleProvider>
     </AppStateProvider>
   );
 }

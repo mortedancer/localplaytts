@@ -93,3 +93,33 @@ def app(data_dir, xai_transport):
 def client(app):
     with TestClient(app) as c:
         yield c
+
+
+def api_detail(resp):
+    """User-facing error message, whether FastAPI `detail` is a string or `{code,message}`."""
+    body = resp.json() if hasattr(resp, "json") else resp
+    if not isinstance(body, dict):
+        return "" if body is None else str(body)
+    detail = body.get("detail")
+    if isinstance(detail, dict):
+        return str(detail.get("message") or "")
+    if isinstance(detail, str):
+        return detail
+    if isinstance(detail, list):
+        return " ".join(
+            (item.get("msg") if isinstance(item, dict) else str(item)) for item in detail
+        )
+    return "" if detail is None else str(detail)
+
+
+def api_code(resp):
+    body = resp.json() if hasattr(resp, "json") else resp
+    if not isinstance(body, dict):
+        return None
+    detail = body.get("detail")
+    if isinstance(detail, dict):
+        return detail.get("code")
+    return body.get("code")
+
+
+RU_HEADERS = {"X-UI-Locale": "ru"}

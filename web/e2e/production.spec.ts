@@ -2,8 +2,7 @@ import { test, expect } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-
-const API = process.env.E2E_API_URL || 'http://127.0.0.1:4940';
+import { API } from './ids';
 
 async function j(path: string, init?: RequestInit) {
   const r = await fetch(API + path, init);
@@ -16,8 +15,8 @@ test.describe('production stream', () => {
   test('Раневская has 2 lines and the name is visible', async ({ page }) => {
     const demo = await j('/api/v1/demo/cherry-orchard', { method: 'POST' });
     await page.goto(`/project/${demo.id}`);
-    await expect(page.getByTestId('char-count-Раневская')).toHaveText('2 строки')  // pc-run-fixes-6: «строка» is declined now;
-    await expect(page.getByTestId('editor-line-character').first()).toHaveText('Раневская');
+    await expect(page.getByTestId('char-count-Раневская')).toHaveText('2 lines')  // pc-run-fixes-6: «строка» is declined now;
+    await expect(page.getByTestId('editor-line-character').first()).toContainText('Раневская');
   });
 
   test('rebuild a line, then it becomes ready with a new updated_at', async ({ page }) => {
@@ -64,7 +63,7 @@ test.describe('production stream', () => {
     const wav = path.join(dir, 'ref5s.wav');
     execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=5', '-ac', '1', '-ar', '24000', wav], { stdio: 'ignore' });
     await page.goto(`/project/${demo.id}/character/${ch.id}`);
-    // pc-run-fixes-6: the upload belongs to «Голос по образцу» and is shown in that mode only.
+    // pc-run-fixes-6: the upload belongs to «Voice from a sample» and is shown in that mode only.
     await page.getByTestId('mode-clone').click();
     await page.getByTestId('char-ref-file').setInputFiles(wav);
     await expect(page.getByTestId('char-ref-path')).toBeVisible({ timeout: 15000 });
@@ -73,7 +72,7 @@ test.describe('production stream', () => {
     // ui-integration: real useClipPlayer — metadata loads, play enables and actually plays.
     await expect(play).toBeEnabled({ timeout: 15000 });
     await play.click();
-    await expect(play).toHaveAttribute('title', 'Пауза', { timeout: 5000 });
+    await expect(play).toHaveAttribute('title', 'Pause', { timeout: 5000 });
     await expect.poll(async () => page.getByTestId('char-ref-player-time').innerText(), { timeout: 5000 }).not.toMatch(/^0?0:00[.,]00 /);
   });
 });

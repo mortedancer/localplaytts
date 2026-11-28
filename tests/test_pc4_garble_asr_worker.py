@@ -124,7 +124,7 @@ def test_regression_real_worker_transcribes_despite_import_queue(pc):
     assert res[0] is None and res[1] > 0.9
     pc["heard.txt"].write_text("МОНОТО СОНОНОНО", encoding="utf-8")
     res = garble.asr_problem("С начала минут двадцать.", _tone(), SR, pc["cfg"])
-    assert res is not None and res[0] and "распознано" in res[0]
+    assert res is not None and res[0] and "recognized" in res[0]
 
 
 def test_worker_folder_not_on_sys_path_and_nothing_shadows_stdlib(pc):
@@ -145,7 +145,7 @@ def test_status_probe_is_a_real_transcription(pc):
     pc["mode.txt"].write_text("fail", encoding="utf-8")
     st = garble.asr_status(pc["cfg"])
     assert st["mode"] == "error" and not st["verified"]
-    assert "No module named 'localplaytts'" in st["warning"] and "эвристики" in st["warning"]
+    assert "No module named 'localplaytts'" in st["warning"] and "heuristics" in st["warning"]
     # cached: no new worker start within the TTL
     starts = pc["asr.log"].read_text(encoding="utf-8")
     assert garble.asr_status(pc["cfg"])["mode"] == "error"
@@ -170,7 +170,7 @@ def test_probe_times_out(pc, tmp_path):
     t0 = time.monotonic()
     st = garble.asr_status(cfg)
     assert time.monotonic() - t0 < 15
-    assert st["mode"] == "unavailable" and "не ответил" in st["warning"]
+    assert st["mode"] == "unavailable" and "did not respond" in st["warning"]
 
 
 def test_worker_stderr_goes_to_api_log(pc, caplog):
@@ -235,8 +235,8 @@ def test_queue_journal_warn_and_status_error_on_asr_failure(pc, data_dir):
         assert _wait(lambda: c.get("/api/v1/projects/%s/lines" % pid).json()[0]["status"] in ("ready", "error"))
         logs = _journal(c)
         warns = [x["message"] for x in logs if x.get("level") == "WARN"]
-        assert any("Детектор каши: ASR не сработал" in m and "No module named 'localplaytts'" in m
-                   and "только эвристиками" in m for m in warns), warns
+        assert any("Garble detector: ASR failed" in m and "No module named 'localplaytts'" in m
+                   and "heuristics only" in m for m in warns), warns
         st = c.get("/api/v1/system/status").json()["garble_asr"]
         assert st["mode"] == "error" and "No module named 'localplaytts'" in st["warning"]
 
@@ -248,8 +248,8 @@ def test_status_endpoint_does_not_block_and_startup_probe_journals(pc, data_dir)
         assert first["mode"] in ("checking", "error")
         st = _wait(lambda: (lambda s: s if s["mode"] == "error" else None)(
             c.get("/api/v1/system/status").json()["garble_asr"]))
-        assert st and "пробное распознавание" in st["warning"]
-        assert _wait(lambda: any(x.get("level") == "WARN" and "пробное распознавание" in x["message"]
+        assert st and "probe transcription" in st["warning"]
+        assert _wait(lambda: any(x.get("level") == "WARN" and "probe transcription" in x["message"]
                                  for x in _journal(c)))
 
 
@@ -258,5 +258,5 @@ def test_status_endpoint_external_after_probe(pc, data_dir):
         st = _wait(lambda: (lambda s: s if s["mode"] == "external" else None)(
             c.get("/api/v1/system/status").json()["garble_asr"]))
         assert st and st["verified"] is True and st["warning"] is None
-        assert _wait(lambda: any("прошёл пробное распознавание" in x["message"]
+        assert _wait(lambda: any("probe transcription succeeded" in x["message"]
                                  for x in _journal(c)))

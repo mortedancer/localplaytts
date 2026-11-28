@@ -19,12 +19,12 @@ const settings: XaiSettings = {
 
 const status: SystemStatus = {
   offline: false,
-  gpu_name: 'нет данных',
+  gpu_name: 'no data',
   vram_used_gb: 0,
   vram_total_gb: 0,
   temperature_c: null,
   engine_version: '',
-  engine_status: 'нет данных',
+  engine_status: 'no data',
   workers_active: 0,
   disk_free_gb: 0,
   disk_total_gb: 0,
@@ -69,7 +69,7 @@ describe('ImportWizard', () => {
     estimatePreview.mockRejectedValue(new Error('offline'));
     parsePreview.mockResolvedValue({
       acts: [],
-      scenes: [{ id: 's1', title: 'Сцена 1' }],
+      scenes: [{ id: 's1', title: 'Scene 1' }],
       characters: [
         { id: 'c1', name: 'Лопахин' },
         { id: 'c2', name: 'Дуняша' },
@@ -84,9 +84,9 @@ describe('ImportWizard', () => {
 
   it('starts on step 1 and blocks Next without a name', async () => {
     renderWizard();
-    expect(screen.getByRole('heading', { name: /Новый проект/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /New project/ })).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('import-next'));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/название/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/title|name/i);
   });
 
   it('walks through four steps and previews four characters after a file is chosen', async () => {
@@ -94,7 +94,7 @@ describe('ImportWizard', () => {
     fireEvent.change(screen.getByTestId('import-name'), { target: { value: 'Вишнёвый сад' } });
     fireEvent.click(screen.getByTestId('import-next'));
     const file = new File(
-      ['АКТ I\nСцена 1\nЛопахин: А\nДуняша: Б\nАня: В\nРаневская: Г\n'],
+      ['АКТ I\nScene 1\nЛопахин: А\nДуняша: Б\nАня: В\nРаневская: Г\n'],
       'play.txt',
       { type: 'text/plain' },
     );
@@ -105,9 +105,9 @@ describe('ImportWizard', () => {
     expect(screen.getByText('Аня')).toBeInTheDocument();
     expect(screen.getByText('Раневская')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('import-next'));
-    expect(screen.getByText(/Способ разбора/)).toBeInTheDocument();
+    expect(screen.getByText(/How the text is parsed/)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('import-next'));
-    expect(screen.getByText(/Голоса персонажей/)).toBeInTheDocument();
+    expect(screen.getByText(/Character voices/)).toBeInTheDocument();
     expect(screen.getByTestId('import-create')).toBeEnabled();
   });
 

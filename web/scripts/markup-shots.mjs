@@ -7,8 +7,8 @@ const API = process.env.E2E_API_URL || 'http://127.0.0.1:4930';
 const OUT = process.env.SHOT_DIR || '/workspace/drama/ui_plan/after/markup';
 fs.mkdirSync(OUT, { recursive: true });
 
-const SAMPLE = `АКТ I. Вишнёвый сад
-Сцена 1. Детская
+const SAMPLE = `АКТ I. The Cherry Orchard
+Scene 1. Детская
 Лопахин: Поезд пришёл, слава богу.
 Дуняша: Почти два. Уже светло.
 Аня: Я так устала от дороги.
@@ -25,7 +25,7 @@ await fetch(`${API}/api/v1/settings`, {
 });
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--disable-dev-shm-usage'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'ru-RU' });
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'en-US' });
 
 async function shot(name) {
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -36,8 +36,8 @@ async function shot(name) {
 }
 
 await page.goto(`${WEB}/import`);
-await page.getByTestId('import-name').fill('Вишнёвый сад');
-await page.locator('textarea.field').first().fill('Разбор ролей для постановки.');
+await page.getByTestId('import-name').fill('The Cherry Orchard');
+await page.locator('textarea.field').first().fill('Parse ролей для постановки.');
 await shot('import_step1.png');
 
 await page.getByTestId('import-next').click();
@@ -46,11 +46,11 @@ await page.getByTestId('preview-characters').locator('.tag').first().waitFor();
 await shot('import_step2.png');
 
 await page.getByTestId('import-next').click();
-await page.getByText('Способ разбора и подготовки текста').waitFor();
+await page.getByText('How the text is parsed and prepared').waitFor();
 await shot('import_step3.png');
 
 await page.getByTestId('import-next').click();
-await page.getByText('Голоса персонажей').waitFor();
+await page.getByText('Character voices').waitFor();
 await shot('import_step4.png');
 
 await page.getByTestId('import-create').click();

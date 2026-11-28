@@ -34,7 +34,7 @@ def test_lazy_looping_whisper_stopped_softly_worker_kept(pc, tmp_path):
     t0 = time.monotonic()
     problem, sim = garble.asr_problem("Сколько?", _tone(), SR, pc["cfg"])
     took = time.monotonic() - t0
-    assert problem.startswith("не распознано") and sim == 0.0
+    assert problem.startswith("not recognized") and sim == 0.0
     assert took < 3, took                                   # soft deadline ≈1.1 s, not 20 s
     assert worker.proc.poll() is None                       # NOT killed …
     assert garble._EXTERNAL.get(pc["py"]) is worker         # … and reused
@@ -48,4 +48,4 @@ def test_validator_marks_softly_stopped_take_bad(pc, tmp_path):
     (tmp_path / "fakepkgs" / "faster_whisper.py").write_text(LAZY, encoding="utf-8")
     pc["mode"].write_text("lazy", encoding="utf-8")
     v = validate_utterance("Сколько?", _tone(), SR, dict(pc["cfg"], tts_min_ms_per_syllable=1))
-    assert not v.ok and any(p.startswith("не распознано") for p in v.problems), v.problems
+    assert not v.ok and any(p.startswith("not recognized") for p in v.problems), v.problems

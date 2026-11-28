@@ -20,6 +20,7 @@ from localplaytts.tts.validate import retry_seed
 
 from tests.test_pc5_reference_check import SR, _speechy
 from tests.test_tts_validate_seed import ScriptedBackend
+from tests.conftest import RU_HEADERS, api_detail
 
 
 def _wait(c, pid, n=1):
@@ -41,11 +42,12 @@ def _project(c, text="КИРА: Сколько?\nФЁДОР: Час, навер�
     return pid, chars
 
 
-def _upload(c, pid, cid, path, **data):
+def _upload(c, pid, cid, path, headers=None, **data):
     with Path(path).open("rb") as fh:
         return c.post("/api/v1/projects/%s/characters/%s/reference" % (pid, cid),
                       files={"file": (Path(path).name, fh, "audio/wav")},
-                      data=dict({"transcript": "Проверка."}, **{k: str(v).lower() if isinstance(v, bool) else str(v) for k, v in data.items()}))
+                      data=dict({"transcript": "Проверка."}, **{k: str(v).lower() if isinstance(v, bool) else str(v) for k, v in data.items()}),
+                      headers=headers)
 
 
 def _noisy(seconds, speech_db, noise_db, seed=3):
@@ -91,7 +93,7 @@ def test_noisy_reference_warns_and_denoise_backs_up(data_dir, tmp_path):
         r = _upload(c, pid, ch["КИРА"], wav)
         assert r.status_code == 200, r.text
         chk = r.json()["reference_check"]
-        assert chk["noisy"] and not chk["quiet"] and any("шумно" in w for w in chk["warnings"])
+        assert chk["noisy"] and not chk["quiet"] and any("noisy" in w for w in chk["warnings"])
         d = c.post("/api/v1/projects/%s/characters/%s/reference/denoise" % (pid, ch["КИРА"]))
         assert d.status_code == 200, d.text
         body = d.json()
@@ -116,18 +118,18 @@ def test_silence_hint_mentions_reference_only_when_it_failed(data_dir, tmp_path)
         c.post("/api/v1/projects/%s/generate" % pid, json={"scope": "line", "target_ids": [line["id"]]})
         _wait(c, pid, 1)
         err = c.get("/api/v1/projects/%s/lines/%s" % (pid, line["id"])).json()["params"]["tts_error"]
-        assert "Проверьте референс" not in err and "новый seed" in err
+        assert "Check the voice reference" not in err and "new seed" in err
         assert _upload(c, pid, kira, quiet).status_code == 200
         c.post("/api/v1/projects/%s/generate" % pid, json={"scope": "line", "target_ids": [line["id"]], "force": True})
         _wait(c, pid, 2)
         err = c.get("/api/v1/projects/%s/lines/%s" % (pid, line["id"])).json()["params"]["tts_error"]
-        assert err.startswith("Проверьте референс") and "тихий" in err
+        assert err.startswith("Check the voice reference") and "quiet" in err
 
 
 # --- #4 -------------------------------------------------------------------------------------------
 
 def test_long_recording_offers_best_window_then_trims(data_dir, tmp_path):
-    wav = tmp_path / "dasha_31s.wav"
+    wav = tmp_path / "clip_31s.wav"
     samples = [0] * (SR * 8) + _speechy(14.0, -24.0) + _noisy(9.0, -40.0, -55.0)  # speech 8–22 s
     write_pcm16_mono(wav, samples, SR)
     with TestClient(create_app(data_dir=data_dir, tts_backend=MockTTS(), settings_override={"tts_backend": "mock"})) as c:
@@ -144,8 +146,8 @@ def test_long_recording_offers_best_window_then_trims(data_dir, tmp_path):
         assert abs(refcheck.check_file(data_dir / "projects" / pid / vp["reference_audio_path"])["duration_sec"] - (b - a)) < 0.1
         auto = _upload(c, pid, ch["КИРА"], wav, trim_auto=True)
         assert auto.status_code == 200, auto.text
-        bad = _upload(c, pid, ch["КИРА"], wav, trim_start=0, trim_end=20)
-        assert bad.status_code == 422 and "нужно от 3 до 15" in bad.json()["detail"]
+        bad = _upload(c, pid, ch["КИРА"], wav, trim_start=0, trim_end=20, headers=RU_HEADERS)
+        assert bad.status_code == 422 and "нужно от 3 до 15" in api_detail(bad)
 
 
 # --- #5 -------------------------------------------------------------------------------------------

@@ -1,3 +1,4 @@
+import { t as tu } from '@/i18n';
 /** Tokenizer and highlighter for play markup (ТЗ §2.4). */
 
 export type MarkupKind =
@@ -127,18 +128,18 @@ export function tokenClassName(kind: MarkupKind): string {
 }
 
 export const MARKUP_KIND_LABEL: Record<MarkupKind, string> = {
-  text: 'текст',
-  character: 'персонаж',
-  emotion: 'эмоция',
-  stress: 'ударение',
-  break: 'пауза',
-  pause_tag: 'пауза',
+  text: tu('s.4b9709cf0d'),
+  character: tu('s.656799158d'),
+  emotion: tu('s.ed7fad5a6c'),
+  stress: tu('s.953b7986b7'),
+  break: tu('s.9627af1c25'),
+  pause_tag: tu('s.9627af1c25'),
   instruct: 'instruct',
-  rate: 'темп',
-  emphasis: 'акцент',
-  whisper: 'шёпот',
-  note: 'примечание',
-  ellipsis: 'многоточие',
+  rate: tu('s.af85d77f04'),
+  emphasis: tu('s.c22aef0e95'),
+  whisper: tu('s.302ac2cd43'),
+  note: tu('s.6018f95509'),
+  ellipsis: tu('s.8c0ec10c89'),
 };
 
 

@@ -73,7 +73,7 @@ def test_legacy_wrapper_pid_is_ours_through_its_child_and_the_tree_dies(ctx, mon
     assert services.stop_service(ctx, "web", lines=out) == 0, out
     assert set(fake.killed) == {100, 101, 102}
     assert not ctx.pid_path("web").exists()
-    assert "дерево" in out[-1]
+    assert "tree" in out[-1]
 
 
 def test_foreign_tree_is_refused(ctx, monkeypatch):
@@ -83,7 +83,7 @@ def test_foreign_tree_is_refused(ctx, monkeypatch):
     out = []
     assert services.stop_service(ctx, "web", lines=out) == 4
     assert fake.killed == [] and ctx.pid_path("web").exists()
-    assert "не принадлежит" in out[-1]
+    assert "does not belong" in out[-1]
 
 
 def test_start_records_the_vite_pid_and_stop_kills_wrapper_and_tree(ctx, monkeypatch):
@@ -105,11 +105,11 @@ def test_start_records_the_vite_pid_and_stop_kills_wrapper_and_tree(ctx, monkeyp
     assert services.read_pid(ctx.pid_path("web")) == 102
     meta = services.read_meta(ctx, "web")
     assert meta["wrapper_pid"] == 100 and meta["tree"] == [100, 101, 102] and meta["pid"] == 102
-    assert "обёртка npm pid=100" in out[-1]
+    assert "npm wrapper pid=100" in out[-1]
     out = []
     assert services.restart_service(ctx, "web", "127.0.0.1", 45999, lines=out) == 0, out
     assert {100, 101, 102} <= set(fake.killed)
-    assert any("остановлен (был pid=102; дерево: 100, 101" in line for line in out), out
+    assert any("stopped (was pid=102; tree: 100, 101" in line for line in out), out
 
 
 VITE_LIKE = (

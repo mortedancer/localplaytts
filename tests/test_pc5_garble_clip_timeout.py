@@ -3,7 +3,7 @@ similarity for lines of 3+ words.
 
 pc_run_2711c §10/§11.5: on gibberish whisper looped — 127–220 s for an 8–11 s clip, while a
 normal line takes ~12 s.  Now each clip gets max(30 s, 3 × clip + 10 s); when that expires
-the take is «не распознано» (bad), the worker is killed and the next clip gets a fresh one.
+the take is «не recognized» (bad), the worker is killed and the next clip gets a fresh one.
 Shuffled takes scored 0.447–0.47 (threshold was 0.45); live lines of 3+ words ≥0.636.
 The external python is this interpreter with -S and a FAKE faster_whisper (slow on demand).
 """
@@ -120,7 +120,7 @@ def test_slow_whisper_is_not_recognised_bad_and_worker_recycled(pc):
     problem, sim = garble.asr_problem("Сколько?", _tone(), SR, pc["cfg"])
     took = time.monotonic() - t0
     assert took < 5, took                          # not 120 s
-    assert problem.startswith("не распознано") and sim == 0.0
+    assert problem.startswith("not recognized") and sim == 0.0
     assert worker.proc.poll() is not None          # the looping worker was killed …
     assert pc["py"] not in garble._EXTERNAL
     assert garble.last_error(pc["py"]) is None     # … and it is a verdict, not an ASR error
@@ -137,7 +137,7 @@ def test_model_load_gets_the_long_timeout_not_the_clip_one(pc):
 def test_validator_marks_the_take_bad(pc):
     pc["mode"].write_text("slow", encoding="utf-8")
     v = validate_utterance("Сколько?", _tone(), SR, dict(pc["cfg"], tts_min_ms_per_syllable=1))
-    assert not v.ok and any(p.startswith("не распознано") for p in v.problems), v.problems
+    assert not v.ok and any(p.startswith("not recognized") for p in v.problems), v.problems
     assert v.notes == []
 
 
@@ -183,7 +183,7 @@ def test_queue_does_not_hang_on_a_looping_clip(pc, data_dir):
         st = lambda lid: [l for l in c.get("/api/v1/projects/%s/lines" % pid).json() if l["id"] == lid][0]["status"]
         assert _wait(lambda: st(a["id"]) == "error")
         assert time.monotonic() - t0 < 15
-        assert any("не распознано" in x["message"] for x in _journal(c))
+        assert any("not recognized" in x["message"] for x in _journal(c))
         pc["mode"].write_text("ok", encoding="utf-8")
         pc["text"].write_text("Без десяти час.", encoding="utf-8")
         c.post("/api/v1/projects/%s/generate" % pid, json={"scope": "line", "target_ids": [b["id"]]})

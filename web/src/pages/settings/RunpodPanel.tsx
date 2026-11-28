@@ -3,6 +3,7 @@ import { useAppState } from '@/store/AppState';
 import {
   deleteRunpodKey, formatRunpodUsd, getRunpodStatus, reconcileRunpod, saveRunpodKey, settleRunpodTicket, type RunpodStatus,
 } from '@/api/runpod';
+import { t as tu } from '@/i18n';
 
 /** runpod-fish: endpoint, key (never shown), price, hard per-job limit and money spent so far. */
 export default function RunpodPanel() {
@@ -28,9 +29,9 @@ export default function RunpodPanel() {
     if (!draftKey.trim()) return;
     try {
       await saveRunpodKey(draftKey.trim());
-      setMsg('Ключ сохранён в data/secrets/runpod_key');
+      setMsg(tu('s.64c5e8164a'));
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'не удалось сохранить ключ');
+      setMsg(e instanceof Error ? e.message : tu('s.ee3b23ecb5'));
     }
     setDraftKey('');
     await reload();
@@ -39,9 +40,9 @@ export default function RunpodPanel() {
   async function dropKey() {
     try {
       await deleteRunpodKey();
-      setMsg('Ключ удалён');
+      setMsg(tu('s.1ff7fccb82'));
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'не удалось удалить ключ');
+      setMsg(e instanceof Error ? e.message : tu('s.24a33836a6'));
     }
     await reload();
   }
@@ -51,90 +52,81 @@ export default function RunpodPanel() {
     <div className="panel" style={{ marginBottom: 12 }} data-testid="runpod-panel">
       <b>Runpod · Fish Audio Drama 3</b>
       <div className="muted">
-        Облачный синтез на Runpod Serverless (GPU 48 ГБ). Платно: GPU-секунды × цена. Ключ берётся из data/secrets/runpod_key
-        или переменной RUNPOD_API_KEY и никогда не показывается.
-      </div>
+        {tu('s.a8e9cf3b7a')}</div>
       <label style={{ display: 'block', marginTop: 10 }}>Endpoint ID
         <input className="field" data-testid="runpod-endpoint" defaultValue={String(s.runpod_fish_endpoint_id ?? '')}
-          key={String(s.runpod_fish_endpoint_id ?? '')} placeholder="например abc123xyz"
+          key={String(s.runpod_fish_endpoint_id ?? '')} placeholder={tu('s.87cde781fa')}
           onBlur={(e) => { const v = e.target.value.trim(); if (v !== String(s.runpod_fish_endpoint_id ?? '')) void patchSettings({ runpod_fish_endpoint_id: v }).then(reload); }}
           style={{ width: '100%' }} />
       </label>
       <div className="key-row" style={{ marginTop: 10, display: 'flex', gap: 8, alignItems: 'center' }}>
         <input type="password" autoComplete="off" data-testid="runpod-key-input" className="field"
-          placeholder={key?.has_key ? 'Ключ задан — вставьте новый, чтобы заменить' : 'Вставьте ключ Runpod'}
+          placeholder={key?.has_key ? tu('s.d108ccd3b7') : tu('s.3afb7ce2e0')}
           value={draftKey} onChange={(e) => setDraftKey(e.target.value)} style={{ flex: 1 }} />
-        <button className="btn primary sm" type="button" data-testid="runpod-key-save" disabled={!draftKey.trim()} title={draftKey.trim() ? 'Сохранить ключ в data/secrets/runpod_key' : 'Сначала вставьте ключ'} onClick={() => void saveKey()}>Сохранить ключ</button>
+        <button className="btn primary sm" type="button" data-testid="runpod-key-save" disabled={!draftKey.trim()} title={draftKey.trim() ? tu('s.98bf8b9e4c') : tu('s.58bea1b579')} onClick={() => void saveKey()}>{tu('s.d3719f25bc')}</button>
         {key?.has_key && key.source === 'file' && (
-          <button className="btn sm" type="button" data-testid="runpod-key-delete" data-action="delete-runpod-key" title="Удалить data/secrets/runpod_key" onClick={() => void dropKey()}>Удалить</button>
+          <button className="btn sm" type="button" data-testid="runpod-key-delete" data-action="delete-runpod-key" title={tu('s.7d99ea21ea')} onClick={() => void dropKey()}>{tu('s.86ea33aef5')}</button>
         )}
       </div>
       <div className="muted" data-testid="runpod-key-status" style={{ marginTop: 4 }}>
-        {st == null ? 'Статус ключа: нет данных' : key?.has_key ? `Ключ задан (${key.source === 'env' ? 'переменная RUNPOD_API_KEY' : 'файл'})` : 'Ключ не задан'}
+        {st == null ? tu('s.1b3734cc80') : key?.has_key ? tu('t.967d5d2b1b', { p0: key.source === 'env' ? tu('s.8cff508e4c') : tu('s.2ba78e8e01') }) : tu('s.59b94e657c')}
       </div>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 10 }}>
-        <label>Цена GPU, $/с
-          <input className="field" type="number" step="0.00001" min={0} data-testid="runpod-price"
+        <label>{tu('s.3810736a6a')}<input className="field" type="number" step="0.00001" min={0} data-testid="runpod-price"
             value={num(s.runpod_fish_gpu_price_usd_per_s, 0.000525)}
             onChange={(e) => void patchSettings({ runpod_fish_gpu_price_usd_per_s: Math.max(0, Number(e.target.value) || 0) })}
             style={{ width: 110, marginLeft: 8 }} />
         </label>
-        <label>Лимит на задание, $
-          <input className="field" type="number" step="0.1" min={0} data-testid="runpod-job-limit"
+        <label>{tu('s.493550b175')}<input className="field" type="number" step="0.1" min={0} data-testid="runpod-job-limit"
             value={num(s.runpod_fish_job_limit_usd, 1)}
             onChange={(e) => void patchSettings({ runpod_fish_job_limit_usd: Math.max(0, Number(e.target.value) || 0) })}
             style={{ width: 90, marginLeft: 8 }} />
         </label>
-        <label>Паузы
-          <select data-testid="runpod-break-mode" value={String(s.runpod_fish_break_mode ?? 'tag')}
+        <label>{tu('s.92aacaa839')}<select data-testid="runpod-break-mode" value={String(s.runpod_fish_break_mode ?? 'tag')}
             onChange={(e) => void patchSettings({ runpod_fish_break_mode: e.target.value as 'tag' | 'split' })} style={{ marginLeft: 8 }}>
-            <option value="tag">теги [pause] (дешевле)</option>
-            <option value="split">точная тишина (длинные паузы — отдельный запрос)</option>
+            <option value="tag">{tu('s.3fb9e5bd7b')}</option>
+            <option value="split">{tu('s.d5b400e9e1')}</option>
           </select>
         </label>
-        <label>Ударения
-          <select data-testid="runpod-stress-mode" value={String(s.runpod_fish_stress_mode ?? 'strip')}
+        <label>{tu('s.0f92faf5f2')}<select data-testid="runpod-stress-mode" value={String(s.runpod_fish_stress_mode ?? 'strip')}
             onChange={(e) => void patchSettings({ runpod_fish_stress_mode: e.target.value as 'strip' | 'keep' })} style={{ marginLeft: 8 }}>
-            <option value="strip">убирать знаки ударения</option>
-            <option value="keep">передавать как акут (о́)</option>
+            <option value="strip">{tu('s.2a0c6a2d78')}</option>
+            <option value="keep">{tu('s.a3aeec609f')}</option>
           </select>
         </label>
       </div>
       <div className="muted" style={{ marginTop: 6 }}>
-        Жёсткий лимит: реплика не отправляется, если оценка её стоимости выводит задание за лимит; таймаут на Runpod
-        урезается до остатка лимита.
-      </div>
+        {tu('s.295d248657')}</div>
       <div data-testid="runpod-spend" style={{ marginTop: 10 }}>
-        {st == null ? 'Расход Runpod: нет данных' : (
-          <>Расход Runpod всего: <b data-testid="runpod-spend-total">{formatRunpodUsd(st.spent_total_usd)}</b>
-            {' '}· GPU {Number(st.spent_gpu_s || 0).toFixed(1)} с · запросов {st.requests}
-            {st.active_job ? <> · текущее задание {formatRunpodUsd(st.active_job.usd)} из {formatRunpodUsd(st.active_job.limit)}</> : null}
+        {st == null ? tu('s.63884ca57f') : (
+          <>{tu('s.78c962f39b')}{' '}<b data-testid="runpod-spend-total">{formatRunpodUsd(st.spent_total_usd)}</b>
+            {' '}· GPU {Number(st.spent_gpu_s || 0).toFixed(1)} {tu('s.f4468315fe')} {st.requests}
+            {st.active_job ? <> {tu('s.8bd8ee8006')} {formatRunpodUsd(st.active_job.usd)} {tu('s.beed168817')} {formatRunpodUsd(st.active_job.limit)}</> : null}
           </>
         )}
       </div>
       {st && (
         <div data-testid="runpod-billing" style={{ marginTop: 6 }}>
-          За сутки: по оценке <b>{formatRunpodUsd(st.app_usd_24h ?? 0)}</b>
-          {' · '}по данным RunPod <b data-testid="runpod-provider-24h">{st.provider_usd_24h != null ? formatRunpodUsd(st.provider_usd_24h) : '—'}</b>
+          {tu('s.cd04ea7cc8')}{' '}<b>{formatRunpodUsd(st.app_usd_24h ?? 0)}</b>
+          {' · '}{tu('s.51c62584a5')}{' '}<b data-testid="runpod-provider-24h">{st.provider_usd_24h != null ? formatRunpodUsd(st.provider_usd_24h) : '—'}</b>
           {' '}<button type="button" className="btn ghost sm" data-testid="runpod-reconcile"
             onClick={() => void (async () => {
-              try { const r = await reconcileRunpod(); setMsg(r.error ? `Сверка с RunPod: ${r.error}` : 'Сверено с биллингом RunPod'); } catch (e) { setMsg(e instanceof Error ? e.message : 'сверка не удалась'); }
+              try { const r = await reconcileRunpod(); setMsg(r.error ? tu('t.0dc85ddfd9', { p0: r.error }) : tu('s.e8df59aeab')); } catch (e) { setMsg(e instanceof Error ? e.message : tu('s.482763134e')); }
               await reload();
-            })()}>Сверить с RunPod</button>
-          {st.provider_error && <div className="muted" data-testid="runpod-provider-error">Биллинг RunPod: {st.provider_error}</div>}
+            })()}>{tu('s.b15f7fa645')}</button>
+          {st.provider_error && <div className="muted" data-testid="runpod-provider-error">{tu('s.81777c6205')} {st.provider_error}</div>}
           {st.billing_warning && <div data-testid="runpod-billing-warning" style={{ color: 'var(--amber)' }}>{st.billing_warning}</div>}
-          <div className="muted" data-testid="runpod-idle">Простой воркера после задания: {st.idle_timeout_s ?? '—'} с ({st.idle_source === 'runpod' ? 'по данным RunPod' : 'по настройке'})</div>
+          <div className="muted" data-testid="runpod-idle">{tu('s.6f17f39977')} {st.idle_timeout_s ?? '—'} {tu('s.fe16abf291')}{st.idle_source === 'runpod' ? tu('s.51c62584a5') : tu('s.82c60e2341')})</div>
         </div>
       )}
       {!!st?.possibly_spent_usd && (
         <div data-testid="runpod-possibly" style={{ marginTop: 6, color: 'var(--amber)' }}>
-          Могли списать (исход неизвестен, учитывается в лимите): <b>{formatRunpodUsd(st.possibly_spent_usd)}</b> — проверьте в консоли RunPod.
-          <ul style={{ margin: '4px 0 0 16px', padding: 0 }}>
+          {tu('s.c6f84b43bc')}{' '}<b>{formatRunpodUsd(st.possibly_spent_usd)}</b> {tu('s.96d37dee69')}<ul style={{ margin: '4px 0 0 16px', padding: 0 }}>
             {(st.tickets_unknown || []).slice(0, 10).map((t) => (
               <li key={t.id} data-testid={`runpod-unknown-${t.id}`}>
                 #{t.id.slice(0, 8)} ≈{formatRunpodUsd(t.est_usd ?? 0)}{' '}
-                <button type="button" className="btn ghost sm" onClick={() => void settleRunpodTicket(t.id, 0).then(reload)}>не списано</button>{' '}
-                <button type="button" className="btn ghost sm" onClick={() => void settleRunpodTicket(t.id, Number(t.est_usd || 0)).then(reload)}>списано ≈{formatRunpodUsd(t.est_usd ?? 0)}</button>
+                <button type="button" className="btn ghost sm" onClick={() => void settleRunpodTicket(t.id, 0).then(reload)}>{tu('s.a81ab12517')}</button>{' '}
+                <button type="button" className="btn ghost sm" onClick={() => void settleRunpodTicket(t.id, Number(t.est_usd || 0)).then(reload)}>{tu('s.2016a80fc4')} {formatRunpodUsd(t.est_usd ?? 0)}</button>
               </li>
             ))}
           </ul>

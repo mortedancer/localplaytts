@@ -12,9 +12,9 @@ const j = async (p, init) => { const r = await fetch(API + p, init); const t = a
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 await j('/api/v1/settings', { method: 'PATCH', headers: H, body: JSON.stringify({ xai_enabled: true, xai_confirm_threshold_usd: 10, xai_confirm_threshold_tokens: 10000000 }) });
-const p = await j('/api/v1/projects', { method: 'POST', headers: H, body: JSON.stringify({ name: 'Вишнёвый сад (финал)' }) });
+const p = await j('/api/v1/projects', { method: 'POST', headers: H, body: JSON.stringify({ name: 'The Cherry Orchard (финал)' }) });
 const pid = p.id;
-const SCRIPT = 'Сцена 1. Детская\nРаневская: Детская, милая моя, прекрасная комната… Я тут спала, когда была маленькой.\nГаев: Поезд опоздал на два часа. Каково? Каковы порядки?\nВаря: Солнышко ты моё, весна моя! Как я рада!\nЛопахин: Пришёл поезд, слава богу. Который час?\nСцена 2. Гостиная\nРаневская: Неужели это я сижу? Мне хочется прыгать, размахивать руками.\nГаев: А здесь без тебя няня умерла.\nВаря: Мамочка, я так рада, что вы приехали.\nЛопахин: Мне сейчас, в пятом часу утра, в Харьков ехать.\n';
+const SCRIPT = 'Scene 1. Детская\nРаневская: Детская, милая моя, прекрасная комната… Я тут спала, когда была маленькой.\nГаев: Поезд опоздал на два часа. Каково? Каковы порядки?\nВаря: Солнышко ты моё, весна моя! Как я рада!\nЛопахин: Пришёл поезд, слава богу. Который час?\nScene 2. Гостиная\nРаневская: Неужели это я сижу? Мне хочется прыгать, размахивать руками.\nГаев: А здесь без тебя няня умерла.\nВаря: Мамочка, я так рада, что вы приехали.\nЛопахин: Мне сейчас, в пятом часу утра, в Харьков ехать.\n';
 await j(`/api/v1/projects/${pid}/import`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ text: SCRIPT, fmt: 'txt' }) });
 const job = await j(`/api/v1/projects/${pid}/generate`, { method: 'POST', headers: H, body: JSON.stringify({ scope: 'project', target_ids: [], force: true }) });
 for (let i = 0; i < 300; i++) { const s = await j(`/api/v1/jobs/${job.id}`); if (['done', 'error', 'cancelled'].includes(s.status)) break; await wait(200); }
@@ -32,7 +32,7 @@ const routes = [
 const overflow = [];
 const browser = await chromium.launch({ channel: 'chrome' });
 for (const w of [1280, 1366, 1440, 1600, 1920]) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: w >= 1600 ? 1080 : 800 }, locale: 'ru-RU' });
+  const ctx = await browser.newContext({ viewport: { width: w, height: w >= 1600 ? 1080 : 800 }, locale: 'en-US' });
   const page = await ctx.newPage();
   const shoot = [1280, 1920].includes(w);
   for (const [name, path] of routes) {
@@ -66,7 +66,7 @@ for (const w of [1280, 1366, 1440, 1600, 1920]) {
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${OUT}/editor-xai-confirm_${w}.png` });
     await page.goto(WEB + '/import', { waitUntil: 'networkidle' });
-    await page.getByTestId('import-name').fill('Новая пьеса');
+    await page.getByTestId('import-name').fill('New play');
     await page.getByTestId('import-next').click();
     await page.getByTestId('import-text').fill(SCRIPT).catch(() => {});
     await page.waitForTimeout(900);

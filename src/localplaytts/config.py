@@ -8,6 +8,7 @@ from typing import Any, Dict, Optional
 
 from localplaytts.paths import DataLayout, default_data_dir
 from localplaytts.xai.pricing import default_price_table
+from localplaytts.i18n import t
 
 # Default pause inserted when the markup contains a bare ellipsis «...».
 DEFAULT_ELLIPSIS_BREAK_MS = 400
@@ -68,6 +69,8 @@ def _default_settings() -> Dict[str, Any]:
         "qwen_voicedesign_path": DEFAULT_QWEN_VOICEDESIGN_PATH,
         "sample_rate": DEFAULT_SAMPLE_RATE,
         "language": DEFAULT_LANGUAGE,
+        # UI locale is independent of TTS ``language``. Missing key => English.
+        "ui_locale": "en",
         "ellipsis_break_ms": DEFAULT_ELLIPSIS_BREAK_MS,
         "tts_concurrency": 1,
         "xai_enabled": False,
@@ -84,6 +87,7 @@ def _default_settings() -> Dict[str, Any]:
         "xai_poll_initial_s": 2.0,
         "xai_poll_max_s": 30.0,
         "xai_deferred_ttl_h": 24,
+        "xai_auto_retry_failed_parse": True,  # one automatic resend of an unusable answer (xai-degen-fix)
         "xai_est_tokens_per_s": 60,
         "xai_inline_wait_s": 0.8,
         "xai_mock_delay_s": None,
@@ -103,12 +107,12 @@ def _default_settings() -> Dict[str, Any]:
         # pc-run-fixes #4: tokenizer approximation for the price dialog (calibrated 27.11).
         "xai_cyr_chars_per_token": 2.4,
         "xai_other_chars_per_token": 3.2,
-        # pc-run-fixes #5: «Полная» coverage thresholds (share of dialogue lines) and the
-        # optional automatic second «дорасширение» pass (a second paid call; OFF by default).
+        # pc-run-fixes #5: “Full” coverage thresholds (share of dialogue lines) and the
+        # optional automatic second “expand” pass (a second paid call; OFF by default).
         "xai_full_min_stress_pct": 0.8,
         "xai_full_min_emotion_pct": 0.5,
         # pc-run-fixes-2 #5: share of lines with a pause point that got <break>, and of
-        # lines needing ё that have it.
+        # lines that need yo and have it.
         "xai_full_min_pause_pct": 0.6,
         "xai_full_min_yo_pct": 0.9,
         "xai_full_auto_expand": False,
@@ -121,7 +125,7 @@ def _default_settings() -> Dict[str, Any]:
         # pc-run-fixes #3b: result validator + retries (see tts/validate.py).
         "tts_validate_enabled": True,
         "tts_retry_attempts": 2,
-        # pc7 D9: short lines (≤2 words) — empty/cut check; optional «вместе с соседней фразой»
+        # pc7 D9: short lines (≤2 words) — empty/cut check; optional «together with the neighbouring phrase»
         "tts_short_line_check": True,
         "tts_short_line_context": False,
         "tts_min_ms_per_syllable": 90.0,
@@ -182,10 +186,10 @@ def _default_settings() -> Dict[str, Any]:
         # network error (free: no new /run).
         "runpod_fish_window": 0,
         "runpod_fish_poll_retries": 3,
-        # pc-run-fixes-10 (SPEC_fixes10): the /run answer timeout (no answer → «могло быть оплачено»,
+        # pc-run-fixes-10 (SPEC_fixes10): the /run answer timeout (no answer → «may have been billed»,
         # never re-sent), extra wait past ttl+executionTimeout before a ticket expires, the
         # background poller of tickets nobody waits for (backoff 2 → 15 s), and paid auto-retries
-        # of a take rejected by the check (0 = the rejected take is kept, «Повторить брак» by hand).
+        # of a take rejected by the check (0 = the rejected take is kept, “Retry rejected” by hand).
         "runpod_fish_run_timeout_s": 60,
         "runpod_fish_expire_extra_s": 1800,
         "runpod_fish_poll_max_s": 15.0,
@@ -335,11 +339,16 @@ class Settings:
         forbidden = {"xai_api_key", "api_key", "key", "runpod_api_key", "runpod_key",
                      "tts_backend_source", "tts_backend_saved"}
         clean = {k: v for k, v in patch.items() if k not in forbidden and k not in _RUNTIME_KEYS}
+        if "ui_locale" in clean:
+            loc = str(clean["ui_locale"] or "").strip().lower()
+            if loc not in {"en", "ru"}:
+                raise ValueError("ui_locale must be 'en' or 'ru'")
+            clean["ui_locale"] = loc
         backend = clean.pop("tts_backend", None)
         if backend is not None:
             backend = str(backend).strip().lower()
             if backend not in TTS_BACKENDS:
-                raise ValueError("tts_backend должен быть одним из: %s" % ", ".join(TTS_BACKENDS))
+                raise ValueError(t("error.tts_backend", backends=", ".join(TTS_BACKENDS)))
             # Saved for the next API start; the running backend is not swapped live.
             self._saved_backend = backend
             self._values["tts_backend_saved"] = backend

@@ -1,48 +1,50 @@
-# Установка LocalPlayTTS (ПьесаОзвучка) на Windows
+# Installing LocalPlayTTS on Windows
 
-Инструкция для Windows-ПК: RTX 3080 10 ГБ, драйвер NVIDIA **621.24**, веса уже скачаны. Репозиторий живёт в `D:\LocalPlayTTS`, отдельно от `.venv` репозитория Qwen3-TTS.
+Russian: [INSTALL_WINDOWS.ru.md](INSTALL_WINDOWS.ru.md).
 
-Краткий путь: открыть PowerShell 5.1 и выполнить:
+Guide for a Windows PC: RTX 3080 10 GB, NVIDIA driver **621.24**, weights already on disk. The repository lives at `D:\LocalPlayTTS`, separate from the Qwen3-TTS `.venv`.
+
+Short path: open PowerShell 5.1 and run:
 
 ```powershell
 powershell -File D:\LocalPlayTTS\scripts\setup_windows.ps1
 ```
 
-Ниже те же шаги вручную.
+The same steps, done by hand, are below.
 
-## 0. Что уже должно быть на диске
+## 0. What should already be on disk
 
-| Что | Путь по умолчанию |
+| What | Default path |
 | --- | --- |
 | CustomVoice 1.7B | `D:\models\Qwen3-TTS\Qwen3-TTS-12Hz-1.7B-CustomVoice` |
 | Base 1.7B | `D:\models\Qwen3-TTS\Qwen3-TTS-12Hz-1.7B-Base` |
 | VoiceDesign 1.7B | `D:\models\Qwen3-TTS\Qwen3-TTS-12Hz-1.7B-VoiceDesign` |
-| Токенизатор | внутри каждого каталога, `speech_tokenizer\` |
+| Tokenizer | inside each directory, `speech_tokenizer\` |
 | Stress LoRA | `D:\models\lora\qwen3-tts-12hz-1.7b-ru-stress-cf\lora` (`adapter.json` + `adapter.safetensors`, 34.9 MB) |
 | RUAccent turbo3.1 | `D:\models\ruaccent` |
-| Этот репозиторий | `D:\LocalPlayTTS` |
+| This repository | `D:\LocalPlayTTS` |
 
-Пути задаются в настройках приложения и в config/env и их можно править в UI. Если каталог не найден, приложение пишет понятную ошибку и не падает; веса из сети не скачиваются.
+Paths are set in the app settings and in config/env, and can be edited in the UI. If a directory is missing, the app writes a clear error and does not crash; weights are not downloaded from the network.
 
-## 1. Создать venv в `D:\LocalPlayTTS`
+## 1. Create a venv in `D:\LocalPlayTTS`
 
-Python **3.11**, если он установлен, иначе **3.10**. Код рассчитан на оба.
+Python **3.11**, if it is installed, otherwise **3.10**. The code is written for both.
 
 ```powershell
 cd D:\LocalPlayTTS
 py -3.11 -m venv .venv
-# если 3.11 нет:
+# if 3.11 is missing:
 # py -3.10 -m venv .venv
 .\.venv\Scripts\python.exe -c "import sys; print(sys.version)"
 ```
 
-Это отдельное окружение, не `.venv` из `D:\models\Qwen3-TTS`.
+This is a separate environment, not the `.venv` from `D:\models\Qwen3-TTS`.
 
-## 2. Поставить PyTorch под CUDA 12.x
+## 2. Install PyTorch for CUDA 12.x
 
-Драйвер **621.24** новее минимума для CUDA 12.8 (570). Берём официальный индекс **cu128** — это актуальная ветка CUDA 12.x, которую этот драйвер точно поддерживает (RTX 3080, Ampere 8.6).
+Driver **621.24** is newer than the minimum for CUDA 12.8 (570). Use the official **cu128** index — the current CUDA 12.x branch this driver supports (RTX 3080, Ampere 8.6).
 
-Точный индекс:
+Exact index:
 
 ```text
 https://download.pytorch.org/whl/cu128
@@ -54,48 +56,48 @@ https://download.pytorch.org/whl/cu128
 .\.venv\Scripts\python.exe -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
 ```
 
-Ожидается `True` и имя вида `NVIDIA GeForce RTX 3080`.
+Expect `True` and a name like `NVIDIA GeForce RTX 3080`.
 
-Если `nvidia-smi` в правом верхнем углу показывает CUDA Version 12.9, можно вместо этого взять `https://download.pytorch.org/whl/cu129`. Не ставьте сборку CUDA 13.x, если явно хотите линейку 12.x. Не ставьте `pip install torch` без индекса — попадёт CPU-или-другая сборка с PyPI.
+If `nvidia-smi` shows CUDA Version 12.9 in the top-right corner, you can use `https://download.pytorch.org/whl/cu129` instead. Do not install a CUDA 13.x build if you want the 12.x line. Do not run `pip install torch` without an index — you will get a CPU or other wheel from PyPI.
 
-## 3. Остальные зависимости
+## 3. The rest of the dependencies
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-gpu.txt
 ```
 
-Файл подтянет минимальный набор проекта (`requirements.txt`) плюс `qwen-tts`, `soundfile` и `ruaccent`. Torch в него не входит как раз затем, чтобы его не перетёрло колесом с PyPI.
+The file pulls in the project's minimum set (`requirements.txt`) plus `qwen-tts`, `soundfile`, and `ruaccent`. Torch is left out of it on purpose, so a PyPI wheel cannot overwrite it.
 
-## 4. Прописать пути
+## 4. Set the paths
 
-Значения по умолчанию уже те, что в таблице выше. Менять нужно только если раскладка на диске другая:
+The defaults are already those in the table above. Change them only if the layout on disk is different:
 
-- в UI: **Настройки** → блок «Модели и локальные пути»;
-- или переменные окружения `LOCALPLAYTTS_QWEN_CUSTOMVOICE`, `LOCALPLAYTTS_QWEN_BASE`, `LOCALPLAYTTS_QWEN_VOICEDESIGN`, `LOCALPLAYTTS_STRESS_LORA`, `LOCALPLAYTTS_RUACCENT_WORKDIR`;
-- или правкой `data/settings.json` после первого запуска.
+- in the UI: **Settings** → “Models and local paths”;
+- or the environment variables `LOCALPLAYTTS_QWEN_CUSTOMVOICE`, `LOCALPLAYTTS_QWEN_BASE`, `LOCALPLAYTTS_QWEN_VOICEDESIGN`, `LOCALPLAYTTS_STRESS_LORA`, `LOCALPLAYTTS_RUACCENT_WORKDIR`;
+- or by editing `data/settings.json` after the first start.
 
-Для озвучки включите бэкенд Qwen (иначе останется MockTTS):
+For real voicing, turn on the Qwen backend (otherwise MockTTS stays):
 
 ```powershell
 $env:LOCALPLAYTTS_TTS_BACKEND = "qwen"
 ```
 
-или то же поле `tts_backend` в настройках.
+or the same `tts_backend` field in Settings.
 
-LoRA: в каталоге лежит `adapter.json` (не `adapter_config.json`) и `adapter.safetensors`. Программа принимает оба имени конфига.
+LoRA: the directory contains `adapter.json` (not `adapter_config.json`) and `adapter.safetensors`. The program accepts either config file name.
 
-## 5. Дымовой тест: три режима, одна фраза, освобождение GPU
+## 5. Smoke test: three modes, one phrase, GPU unload
 
 ```powershell
 $env:LOCALPLAYTTS_TTS_BACKEND = "qwen"
 .\.venv\Scripts\python.exe scripts\smoke_tts.py
 ```
 
-Скрипт по очереди загружает CustomVoice, Base clone и VoiceDesign (в памяти всегда только одна модель), пишет по одной реплике в `data/smoke\`, вызывает выгрузку + `gc` + `torch.cuda.empty_cache` и печатает свободную VRAM до и после. Если путь или CUDA недоступны, будет понятная ошибка, а не падение без текста. При нехватке памяти появится подсказка нажать в UI «Освободить память GPU».
+The script loads CustomVoice, Base clone, and VoiceDesign in turn (only one model is in memory at a time), writes one line each under `data/smoke\`, unloads + `gc` + `torch.cuda.empty_cache`, and prints free VRAM before and after. If a path or CUDA is unavailable, you get a clear error rather than a silent crash. If memory is short, it will suggest clicking “Free GPU memory” in the UI.
 
-## 6. Собрать UI и запустить приложение
+## 6. Build the UI and start the app
 
-Нужны Node.js и npm (LTS). Порты: API **4120**, dev-UI **4100**, preview **4174**. Не занимайте 4173, 8787, 5090, 3181–3183.
+You need Node.js and npm (LTS). Ports: API **4120**, dev UI **4100**, preview **4174**. Do not use 4173, 8787, 5090, or 3181–3183.
 
 ```powershell
 cd D:\LocalPlayTTS\web
@@ -105,19 +107,19 @@ $env:VITE_USE_MOCK = "false"
 npm run build
 ```
 
-Терминал 1 — API:
+Terminal 1 — API:
 
 ```powershell
 cd D:\LocalPlayTTS
 $env:LOCALPLAYTTS_TTS_BACKEND = "qwen"
 .\scripts\run_api.ps1
-# запасной вариант:
+# fallback:
 # .\.venv\Scripts\python.exe -m uvicorn localplaytts.api.app:app --app-dir src --host 127.0.0.1 --port 4120
 ```
 
-`scripts\run_api.ps1` и `scripts\run_api.cmd` совместимы с PowerShell 5.1 и с cmd.
+`scripts\run_api.ps1` and `scripts\run_api.cmd` work with PowerShell 5.1 and with cmd.
 
-Терминал 2 — UI:
+Terminal 2 — UI:
 
 ```powershell
 cd D:\LocalPlayTTS\web
@@ -126,11 +128,10 @@ $env:VITE_USE_MOCK = "false"
 npm run dev
 ```
 
-После `npm run build` можно вместо dev поднять `npm run preview` (порт 4174). Откройте в браузере `http://127.0.0.1:4100` (dev) или `http://127.0.0.1:4174` (preview).
+After `npm run build` you can run `npm run preview` instead of dev (port 4174). Open `http://127.0.0.1:4100` (dev) or `http://127.0.0.1:4174` (preview) in the browser.
 
-Кнопка **«Освободить память GPU»** есть в статусной строке и в Настройках: выгружает модель, собирает мусор, чистит кэш CUDA и показывает свободную VRAM до и после (либо «нет данных», если CUDA недоступна).
+The **“Free GPU memory”** button is in the status bar and in Settings: it unloads the model, collects garbage, clears the CUDA cache, and shows free VRAM before and after (or “no data” if CUDA is unavailable).
 
-## Запуск после установки
+## Starting after the install
 
-Дальше удобнее `scripts\manage.ps1` (`start`, `stop`, `status`, `doctor`, `deploy`). Описание команд, смена портов и автозапуск — в [`OPERATIONS.md`](OPERATIONS.md). Старые `scripts\run_api.ps1` / `run_api.cmd` по-прежнему создают venv и ставят пакеты при каждом запуске.
-
+From here, `scripts\manage.ps1` is more convenient (`start`, `stop`, `status`, `doctor`, `deploy`). Commands, port changes, and autostart are described in [`OPERATIONS.md`](OPERATIONS.md) (Russian: [`OPERATIONS.ru.md`](OPERATIONS.ru.md)). The older `scripts\run_api.ps1` / `run_api.cmd` still create a venv and install packages on every launch.

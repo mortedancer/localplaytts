@@ -181,7 +181,7 @@ export function estimateRequest(input: EstimateInput): CostEstimate {
 }
 
 /**
- * Decide whether the «Подтвердить и отправить» dialog must be shown.
+ * Decide whether the «Confirm and send» dialog must be shown.
  *
  * Rules:
  *  - If total tokens >= confirm_threshold_tokens → always confirm (ignore skip pref).

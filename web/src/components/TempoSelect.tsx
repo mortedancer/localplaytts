@@ -1,5 +1,6 @@
-/** D3: export tempo for a level; «наследовать» = take it from the scene / project. */
+/** D3: export tempo for a level; «inherit» = take it from the scene / project. */
 import { TEMPO_CHOICES, tempoLabel } from '@/api/tempo';
+import { t as tu } from '@/i18n';
 
 export default function TempoSelect({ value, inherited, inheritLabel, onChange, testId, label, disabled }: {
   value: number | null | undefined; inherited?: number; inheritLabel?: string; label?: string;
@@ -7,7 +8,7 @@ export default function TempoSelect({ value, inherited, inheritLabel, onChange, 
 }) {
   const choices = value != null && !TEMPO_CHOICES.includes(value) ? [...TEMPO_CHOICES, value].sort((a, b) => a - b) : TEMPO_CHOICES;
   return (
-    <label className="tempo-select" title="Темп экспорта: микс, WAV/MP3/ZIP и таймкоды; высота голоса не меняется">
+    <label className="tempo-select" title={tu('s.160f5b8592')}>
       {label && <span className="muted">{label}</span>}
       <select className="field" value={value == null ? '' : String(value)} disabled={disabled}
         onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))} data-testid={testId}>

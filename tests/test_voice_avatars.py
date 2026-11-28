@@ -13,6 +13,7 @@ from PIL import Image
 
 from localplaytts.db import migrate_project_db
 from localplaytts.voices.avatar import MAX_BYTES, prepare_avatar, sniff_image
+from tests.conftest import RU_HEADERS, api_detail
 
 API = "/api/v1/voice-editor"
 
@@ -81,16 +82,16 @@ def test_rejects_type_size_and_corrupt(client):
     v = _make_voice(client, "Валидация")
     vid = v["id"]
     # wrong type
-    bad = client.post(API + "/voices/%s/avatar" % vid, files={"file": ("x.txt", b"hello world", "text/plain")})
-    assert bad.status_code == 422 and "PNG" in bad.json()["detail"]
+    bad = client.post(API + "/voices/%s/avatar" % vid, files={"file": ("x.txt", b"hello world", "text/plain")}, headers=RU_HEADERS)
+    assert bad.status_code == 422 and "PNG" in api_detail(bad)
     # size
     huge = b"\xff\xd8\xff" + b"\x00" * (MAX_BYTES)
-    big = client.post(API + "/voices/%s/avatar" % vid, files={"file": ("big.jpg", huge, "image/jpeg")})
-    assert big.status_code == 422 and "5 МБ" in big.json()["detail"]
+    big = client.post(API + "/voices/%s/avatar" % vid, files={"file": ("big.jpg", huge, "image/jpeg")}, headers=RU_HEADERS)
+    assert big.status_code == 422 and "5 МБ" in api_detail(big)
     # corrupt (header ok, body not)
     corrupt = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
-    cor = client.post(API + "/voices/%s/avatar" % vid, files={"file": ("c.png", corrupt, "image/png")})
-    assert cor.status_code == 422 and "повреждён" in cor.json()["detail"]
+    cor = client.post(API + "/voices/%s/avatar" % vid, files={"file": ("c.png", corrupt, "image/png")}, headers=RU_HEADERS)
+    assert cor.status_code == 422 and "повреждён" in api_detail(cor)
     # still no avatar stored
     assert client.get(API + "/voices/%s" % vid).json()["has_avatar"] is False
 

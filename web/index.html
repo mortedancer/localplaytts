@@ -1,9 +1,18 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ПьесаОзвучка — LocalPlayTTS</title>
+    <title>LocalPlayTTS</title>
+    <script>
+      try {
+        var l = localStorage.getItem('localplaytts.ui_locale');
+        if (l === 'ru') {
+          document.documentElement.lang = 'ru';
+          document.title = '\u041F\u044C\u0435\u0441\u0430\u041E\u0437\u0432\u0443\u0447\u043A\u0430 \u2014 LocalPlayTTS';
+        }
+      } catch (e) {}
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>

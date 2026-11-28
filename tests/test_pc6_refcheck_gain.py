@@ -22,7 +22,7 @@ def _take(speech_sec, total_sec, speech_amp, noise_amp, seed=1):
 
 
 def _speech_warn(st):
-    return any("почти нет речи" in w for w in st["warnings"])
+    return any("almost no speech" in w for w in st["warnings"])
 
 
 def test_little_speech_stays_flagged_after_normalization():

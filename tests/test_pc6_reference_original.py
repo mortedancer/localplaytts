@@ -129,5 +129,5 @@ def test_silence_hint_is_first_line_then_general_tips(data_dir, tmp_path):
         assert len(errs) == 3
         for e in errs:
             first, rest = e.split("\n", 1)
-            assert first.startswith("Проверьте референс голоса") and "тихий" in first
-            assert rest.startswith("Общие советы:") and "Попробуйте другой seed" in rest
+            assert first.startswith("Check the voice reference") and "quiet" in first
+            assert rest.startswith("General tips:") and "Try another seed" in rest

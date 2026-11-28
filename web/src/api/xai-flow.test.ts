@@ -80,4 +80,28 @@ describe('xai-flow', () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(402, { detail: 'limit' })));
     await expect(createRequest('p', { mode: 'full', confirm: true })).rejects.toBeInstanceOf(ApiError);
   });
+
+  it('xai-degen-fix: waitForResult follows the one automatic retry of a failed_parse ticket', async () => {
+    const seen: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      seen.push(url);
+      if (url.endsWith('/xai/requests/orig')) return jsonResponse(200, { id: 'orig', status: 'failed_parse', mode: 'full', auto_retry_id: 'retry' });
+      if (url.endsWith('/xai/requests/retry')) return jsonResponse(200, { id: 'retry', status: 'sent', mode: 'full', result: { diff: [] } });
+      return jsonResponse(404, { detail: url });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const done = await waitForResult('orig', { intervalMs: 1 });
+    expect(done.id).toBe('retry');
+    expect(done.status).toBe('sent');
+    expect(seen.filter((u) => u.endsWith('/xai/requests/orig'))).toHaveLength(1);
+  });
+
+  it('xai-degen-fix: failed_parse without a retry is terminal (no endless polling)', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(200, { id: 'x', status: 'failed_parse', mode: 'full', error_en: 'e' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const done = await waitForResult('x', { intervalMs: 1 });
+    expect(done.status).toBe('failed_parse');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

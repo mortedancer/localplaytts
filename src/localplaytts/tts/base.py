@@ -64,7 +64,7 @@ class TTSBackend(ABC):
         available = bool(before.get("available") or after.get("available"))
         return {
             "available": available,
-            "label": (after.get("label") or before.get("label") or NO_DATA) if available else NO_DATA,
+            "label": (after.get("label") or before.get("label") or NO_DATA()) if available else NO_DATA(),
             "before": before,
             "after": after,
             "unloaded": True,

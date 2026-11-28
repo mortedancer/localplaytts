@@ -1,8 +1,8 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "ПьесаОзвучка (LocalPlayTTS)",
-    "description": "Local backend for voicing Russian plays. Official ТЗ §5 field names are used on Project, Scene, Character, Line, Track, Mix and XAIRequestLog. Default port 4120. No model weights are downloaded by this API.",
+    "title": "LocalPlayTTS",
+    "description": "Local backend for voicing Russian plays. Official spec §5 field names are used on Project, Scene, Character, Line, Track, Mix and XAIRequestLog. Default port 4120. No model weights are downloaded by this API.",
     "version": "0.1.0"
   },
   "paths": {
@@ -504,7 +504,7 @@
           "system"
         ],
         "summary": "Runpod Reprocess",
-        "description": "A4: «Обработать заново» — decode/apply the SAVED raw answer again; no network, no money.",
+        "description": "A4: “Reprocess” — decode/apply the SAVED raw answer again; no network, no money.",
         "operationId": "runpod_reprocess_api_v1_runpod_tickets__ticket_id__reprocess_post",
         "parameters": [
           {
@@ -549,7 +549,7 @@
           "system"
         ],
         "summary": "Runpod Settle",
-        "description": "An unknown outcome checked by the user in the RunPod console: «не списано» / «списано $Z».",
+        "description": "An unknown outcome checked by the user in the RunPod console: “not billed” / “billed $Z”.",
         "operationId": "runpod_settle_api_v1_runpod_tickets__ticket_id__settle_post",
         "parameters": [
           {
@@ -622,13 +622,80 @@
         }
       }
     },
+    "/api/v1/admin/drain": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Admin Drain Status",
+        "operationId": "admin_drain_status_api_v1_admin_drain_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Admin Drain Status Api V1 Admin Drain Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Admin Drain Start",
+        "operationId": "admin_drain_start_api_v1_admin_drain_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Admin Drain Start Api V1 Admin Drain Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/drain/resume": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Admin Drain Resume",
+        "operationId": "admin_drain_resume_api_v1_admin_drain_resume_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Admin Drain Resume Api V1 Admin Drain Resume Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/runpod/results": {
       "delete": {
         "tags": [
           "system"
         ],
         "summary": "Runpod Clear Results",
-        "description": "A4: raw RunPod answers are kept ≥ 30 days and removed only by hand.",
+        "description": "A4: raw RunPod answers are kept ≥ 30 days and removed only by hand.\nolder_than_days < 1 requires confirm=all, otherwise every raw file would be deleted.",
         "operationId": "runpod_clear_results_api_v1_runpod_results_delete",
         "parameters": [
           {
@@ -640,6 +707,24 @@
               "default": 30.0,
               "title": "Older Than Days"
             }
+          },
+          {
+            "name": "confirm",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Pass confirm=all to delete everything when older_than_days < 1",
+              "title": "Confirm"
+            },
+            "description": "Pass confirm=all to delete everything when older_than_days < 1"
           }
         ],
         "responses": {
@@ -697,7 +782,7 @@
           "system"
         ],
         "summary": "Get Gpu Status",
-        "description": "GPU / VRAM snapshot. Never fails — returns «нет данных» when unknown.",
+        "description": "GPU / VRAM snapshot. Never fails — returns “no data” when unknown.",
         "operationId": "get_gpu_status_api_v1_system_gpu_get",
         "responses": {
           "200": {
@@ -721,7 +806,7 @@
           "system"
         ],
         "summary": "Unload Gpu",
-        "description": "Unload the TTS model, run gc, call torch.cuda.empty_cache, return free VRAM before and after.\n\nThe UI button «Освободить память GPU» calls this endpoint. Missing torch/CUDA\nyields «нет данных» and a 200 — the server never crashes.",
+        "description": "Unload the TTS model, run gc, call torch.cuda.empty_cache, return free VRAM before and after.\n\nThe UI button “Free GPU memory” calls this endpoint. Missing torch/CUDA\nyields “no data” and a 200 — the server never crashes.",
         "operationId": "unload_gpu_api_v1_system_gpu_unload_post",
         "responses": {
           "200": {
@@ -1965,7 +2050,7 @@
           "characters"
         ],
         "summary": "Delete Character",
-        "description": "pc-run-fixes-6: remove a character WITHOUT lines (voice setup «Убрать»); 409 otherwise.",
+        "description": "pc-run-fixes-6: remove a character WITHOUT lines (voice setup “Remove”); 409 otherwise.",
         "operationId": "delete_character_api_v1_projects__project_id__characters__character_id__delete",
         "parameters": [
           {
@@ -2228,7 +2313,7 @@
           "characters"
         ],
         "summary": "Denoise Character Reference",
-        "description": "pc-run-fixes-6 (do_utra #2): «Очистить от шума» — highpass 80 Hz + afftdn (ffmpeg,\nalready required for uploads; pure-Python noise gate if it fails) + normalization.\nThe upload is kept as .orig (restore-original puts it back).",
+        "description": "pc-run-fixes-6 (do_utra #2): “Denoise” — highpass 80 Hz + afftdn (ffmpeg,\nalready required for uploads; pure-Python noise gate if it fails) + normalization.\nThe upload is kept as .orig (restore-original puts it back).",
         "operationId": "denoise_character_reference_api_v1_projects__project_id__characters__character_id__reference_denoise_post",
         "parameters": [
           {
@@ -2336,7 +2421,7 @@
           "characters"
         ],
         "summary": "Copy Character Reference",
-        "description": "pc-run-fixes-6 (manual §11 #8): «Назначить» a cloned voice to another character copies\nthe reference file and its transcript into the target project. §13.6 #6: the target's\nprevious reference is backed up (restore-original).",
+        "description": "pc-run-fixes-6 (manual §11 #8): “Assign” a cloned voice to another character copies\nthe reference file and its transcript into the target project. §13.6 #6: the target's\nprevious reference is backed up (restore-original).",
         "operationId": "copy_character_reference_api_v1_projects__project_id__characters__character_id__reference_copy_from_post",
         "parameters": [
           {
@@ -4036,7 +4121,7 @@
           "tts"
         ],
         "summary": "Generate Estimate",
-        "description": "pc7: price before «Всю сцену» / re-voice: paid (runpod_fish) jobs + ledger cost; a paid\nbatch gets a single-use confirm_token for POST /generate. Nothing is sent.",
+        "description": "pc7: price before “The whole scene” / re-voice: paid (runpod_fish) jobs + ledger cost; a paid\nbatch gets a single-use confirm_token for POST /generate. Nothing is sent.",
         "operationId": "generate_estimate_api_v1_projects__project_id__generate_estimate_post",
         "parameters": [
           {
@@ -4257,7 +4342,7 @@
           "tts"
         ],
         "summary": "Label Take",
-        "description": "pc7 D6: give a kept take a label («Fish ×1.5, тише» …); empty label removes it.",
+        "description": "pc7 D6: give a kept take a label (“Fish ×1.5, quieter” …); empty label removes it.",
         "operationId": "label_take_api_v1_projects__project_id__lines__line_id__takes_patch",
         "parameters": [
           {
@@ -4866,7 +4951,7 @@
           "tts"
         ],
         "summary": "Clear Previews",
-        "description": "«Очистить кэш прослушиваний»: free previews (re-made on demand); paid Fish previews only\nwith ``include_paid=1`` («и платные (N файлов, ≈$X)») — pc-run-fixes-10 F.",
+        "description": "“Clear preview cache”: free previews (re-made on demand); paid Fish previews only\nwith ``include_paid=1`` (“and paid (N files, ≈$X)”) — pc-run-fixes-10 F.",
         "operationId": "clear_previews_api_v1_tts_previews_delete",
         "parameters": [
           {
@@ -5036,7 +5121,7 @@
           "voice-editor"
         ],
         "summary": "Ve Create",
-        "description": "New voice; with ``anchor`` {draft|preview} a picked variant becomes its anchor right away\n(«Сохранить как голос»); the variant's seed becomes the voice's seed.",
+        "description": "New voice; with ``anchor`` {draft|preview} a picked variant becomes its anchor right away\n(“Save as a voice”); the variant's seed becomes the voice's seed.",
         "operationId": "ve_create_api_v1_voice_editor_voices_post",
         "requestBody": {
           "required": true,
@@ -5124,7 +5209,7 @@
           "voice-editor"
         ],
         "summary": "Ve Save",
-        "description": "Save = a new version (v1, v2, …). ``anchor``: omitted → keep; null → «снять якорь»;\n{\"preview\": name, \"text\": …} → a compare-strip take becomes the anchor.",
+        "description": "Save = a new version (v1, v2, …). ``anchor``: omitted → keep; null → “clear the anchor”;\n{\"preview\": name, \"text\": …} → a compare-strip take becomes the anchor.",
         "operationId": "ve_save_api_v1_voice_editor_voices__voice_id__put",
         "parameters": [
           {
@@ -5775,7 +5860,7 @@
           "voice-editor"
         ],
         "summary": "Ve Assign",
-        "description": "«Назначить…»: the voice (current version) to several characters. Already voiced takes are\nNOT touched — they show «сделано старой версией голоса» (voice_ref differs).",
+        "description": "“Assign…”: the voice (current version) to several characters. Already voiced takes are\nNOT touched — they show “made with an older voice version” (voice_ref differs).",
         "operationId": "ve_assign_api_v1_voice_editor_voices__voice_id__assign_post",
         "parameters": [
           {
@@ -6283,7 +6368,7 @@
           "generation"
         ],
         "summary": "Recheck Quality",
-        "description": "«Перепроверить» a voiced scene: the same check as during generation, on the audio as it is.\nA failing line keeps its audio and status; it gets params.garble_suspect (shown as «брак?»).",
+        "description": "“Recheck” a voiced scene: the same check as during generation, on the audio as it is.\nA failing line keeps its audio and status; it gets params.garble_suspect (shown as “reject?”).",
         "operationId": "recheck_quality_api_v1_projects__project_id__recheck_post",
         "parameters": [
           {
@@ -6380,7 +6465,7 @@
           "characters"
         ],
         "summary": "Pin Take",
-        "description": "«Закрепить дубль как голос» (the maintainer's recipe: [description] + seed → take A → take A is\nthe reference of every other line). Pins a previewed (``preview``) or generated\n(``line_id`` [+ ``audio_path``]) take as reference_audio + reference_text, backs up the\nprevious reference (restore-original), and switches the character to a clone on runpod_fish.",
+        "description": "“Pin take as a voice” (the maintainer's recipe: [description] + seed → take A → take A is\nthe reference of every other line). Pins a previewed (``preview``) or generated\n(``line_id`` [+ ``audio_path``]) take as reference_audio + reference_text, backs up the\nprevious reference (restore-original), and switches the character to a clone on runpod_fish.",
         "operationId": "pin_take_api_v1_projects__project_id__characters__character_id__pin_take_post",
         "parameters": [
           {
@@ -6935,7 +7020,7 @@
           "xai"
         ],
         "summary": "Xai Check",
-        "description": "«Проверить ответ»: poll again (free) if xAI gave a request id; else console.x.ai.",
+        "description": "“Check the reply”: poll again (free) if xAI gave a request id; else console.x.ai.",
         "operationId": "xai_check_api_v1_xai_requests__request_id__check_post",
         "parameters": [
           {
@@ -6980,7 +7065,7 @@
           "xai"
         ],
         "summary": "Xai Retry",
-        "description": "«Повторить (≈$X)»: a NEW ticket (attempt+1). Without ``confirm`` → 409 + the estimate.",
+        "description": "“Retry (≈$X)”: a NEW ticket (attempt+1). Without ``confirm`` → 409 + the estimate.",
         "operationId": "xai_retry_api_v1_xai_requests__request_id__retry_post",
         "parameters": [
           {
@@ -7033,7 +7118,7 @@
           "xai"
         ],
         "summary": "Xai Settle",
-        "description": "fixes-10 J1: «проверено в console.x.ai: списано $Z» (0 = не списано).",
+        "description": "fixes-10 J1: “checked in console.x.ai: billed $Z” (0 = not billed).",
         "operationId": "xai_settle_api_v1_xai_requests__request_id__settle_post",
         "parameters": [
           {
@@ -9174,7 +9259,7 @@
         },
         "type": "object",
         "title": "PinTakeBody",
-        "description": "«Закрепить дубль как голос»: a preview (by name) or a line's take."
+        "description": "“Pin take as a voice”: a preview (by name) or a line's take."
       },
       "PreviewBody": {
         "properties": {
@@ -9478,7 +9563,7 @@
         },
         "type": "object",
         "title": "RunpodSettleBody",
-        "description": "«Проверил в консоли RunPod»: what an unknown-outcome request really cost (0 = not billed)."
+        "description": "“Checked in the RunPod console”: what an unknown-outcome request really cost (0 = not billed)."
       },
       "SceneCreate": {
         "properties": {
@@ -10502,7 +10587,7 @@
             "type": "number",
             "minimum": 0.0,
             "title": "Charged Usd",
-            "description": "0 = не списано; иначе списанная сумма из console.x.ai",
+            "description": "0 = not charged; otherwise the amount charged from console.x.ai",
             "default": 0.0
           }
         },

@@ -1,3 +1,4 @@
+import { getLocale } from '@/i18n';
 export function formatUsd(n: number, digits = 2): string {
   const sign = n < 0 ? '-' : '';
   return `${sign}$${Math.abs(n).toFixed(digits)}`;
@@ -10,7 +11,8 @@ export function formatUsdPrecise(n: number): string {
 }
 
 export function formatTokens(n: number): string {
-  return new Intl.NumberFormat('ru-RU').format(Math.round(n));
+  const tag = getLocale() === 'ru' ? 'ru-RU' : 'en-US';
+  return new Intl.NumberFormat(tag).format(Math.round(n));
 }
 
 export function formatClock(totalSec: number, decimals = 0): string {

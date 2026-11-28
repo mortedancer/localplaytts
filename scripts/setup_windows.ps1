@@ -3,7 +3,7 @@
 $ErrorActionPreference = 'Stop'
 $Root = 'D:\LocalPlayTTS'
 if (-not (Test-Path $Root)) {
-  Write-Error "Каталог $Root не найден. Клонируйте или скопируйте репозиторий сюда."
+  Write-Error "Directory $Root was not found. Clone or copy the repository here."
 }
 
 Set-Location $Root
@@ -18,7 +18,7 @@ function Invoke-Py {
     & python @PyArgs
     return $LASTEXITCODE
   }
-  Write-Error "Не найден ни 'py', ни 'python' в PATH."
+  Write-Error "Neither 'py' nor 'python' was found in PATH."
   return 1
 }
 
@@ -37,7 +37,7 @@ if (-not (Test-Path $venvPython)) {
   if (-not $created) {
     $code = Invoke-Py @('-m', 'venv', '.venv')
     if ($code -ne 0 -or -not (Test-Path $venvPython)) {
-      Write-Error "Не удалось создать .venv. Установите Python 3.11 (или 3.10) и повторите."
+      Write-Error "Failed to create .venv. Install Python 3.11 (or 3.10) and try again."
     }
   }
 }
@@ -59,7 +59,7 @@ Write-Host "=== 4. CUDA smoke (optional check) ==="
 & $venvPython -c "import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available(), 'device', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'none')"
 
 Write-Host "Default model paths are already in settings (CustomVoice / Base / VoiceDesign / LoRA / RUAccent)."
-Write-Host "Edit them in the UI (Настройки) if your layout differs."
+Write-Host "Edit them in the UI (Settings) if your layout differs."
 
 Write-Host "=== 5. TTS smoke: load each mode, one line, free VRAM ==="
 & $venvPython scripts\smoke_tts.py
@@ -78,14 +78,14 @@ if (Get-Command npm -ErrorAction SilentlyContinue) {
   if ($LASTEXITCODE -ne 0) { Write-Error "npm run build failed" }
   Set-Location $Root
 } else {
-  Write-Warning "npm не найден — соберите UI позже: cd web; npm install; npm run build"
+  Write-Warning "npm not found — build the UI later: cd web; npm install; npm run build"
 }
 
 Write-Host ""
-Write-Host "Запуск API (новый терминал):"
+Write-Host "Start the API (new terminal):"
 Write-Host "  $venvPython -m uvicorn localplaytts.api.app:app --app-dir src --host 127.0.0.1 --port 4120"
-Write-Host "или scripts\run_api.ps1 / scripts\run_api.cmd"
-Write-Host "Запуск UI (ещё один терминал):"
+Write-Host "or scripts\run_api.ps1 / scripts\run_api.cmd"
+Write-Host "Start the UI (another terminal):"
 Write-Host "  cd web; npm run dev"
-Write-Host "  либо npm run preview  (порт 4174) после npm run build"
-Write-Host "Готово."
+Write-Host "  or npm run preview  (port 4174) after npm run build"
+Write-Host "Done."

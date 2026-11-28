@@ -1,6 +1,8 @@
 """Tolerant parser for D:\\models\\LOCALPLAYTTS_PATHS.txt (KEY=path lines)."""
 from __future__ import annotations
 
+from localplaytts.i18n import t
+
 import re
 from pathlib import Path
 from typing import Dict, Iterable, List, Tuple
@@ -81,12 +83,12 @@ def parse_paths_text(text: str) -> Tuple[Dict[str, str], List[str]]:
             continue
         match = _LINE.match(raw)
         if not match:
-            warnings.append("строка %s пропущена (ожидалось KEY=path)" % lineno)
+            warnings.append(t("ops.c55a0e166a") % lineno)
             continue
         key = canonical_key(match.group("key"))
         value = unescape_path(match.group("val"))
         if not key:
-            warnings.append("строка %s пропущена (пустой ключ)" % lineno)
+            warnings.append(t("ops.cce6526615") % lineno)
             continue
         mapping[key] = value
     return mapping, warnings

@@ -2,9 +2,9 @@
 
 pc-run-fixes-6 §13.6 #4/#5: every preview is named by a hash of what was synthesized
 (backend, model, mode, voice, text, seed, sampling) and stored with a sidecar ``<name>.json``
-(signature + metadata such as the spoken text and seed, used by «Закрепить дубль как голос»).
+(signature + metadata such as the spoken text and seed, used by «Pin take as a voice»).
 The same request is served from disk (no synthesis, no Runpod money). The folder is capped by
-size and file count (least recently used go first); «Очистить кэш» empties it.
+size and file count (least recently used go first); «Clear cache» empties it.
 
 File names are never taken from the client unsanitized: only ``[A-Za-z0-9_-]`` (≤ 80 chars),
 the path must resolve inside the previews folder — ``..``, ``/``, ``\\``, drive letters and
@@ -41,7 +41,7 @@ class PreviewCache:
         self.max_files = max(10, int(max_files))
         self._lock = threading.Lock()
         #: pc-run-fixes-10 F: paid (Fish / RunPod) previews live in previews/paid/ — never evicted
-        #: by the LRU cap, cleared only on request («и платные»)
+        #: by the LRU cap, cleared only on request («and paid»)
         self.paid_root = self.root / "paid"
         self._migrate_paid()
 

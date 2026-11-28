@@ -13,6 +13,13 @@ const venvPython = '/workspace/drama/.venv/bin/python';
 const fixturePath = path.join(dramaRoot, 'tests', 'fixtures', 'xai_full_vishnevy_sad_fixture.json');
 const distDir = process.env.MARKUP_WEB_DIST || '/tmp/ui-markup-dist';
 
+
+// Keep e2e/ids.ts (E2E_API_URL / E2E_API_PORT, default 5180) on this config's ports.
+process.env.E2E_API_PORT ||= String(API_PORT);
+process.env.E2E_API_URL ||= API;
+process.env.E2E_WEB_PORT ||= String(WEB_PORT);
+process.env.PLAYWRIGHT_BASE_URL ||= BASE;
+
 export default defineConfig({
   testDir: './e2e',
   testMatch: /markup\.spec\.ts/,
@@ -24,7 +31,7 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: BASE,
-    locale: 'ru-RU',
+    locale: 'en-US',
     timezoneId: 'Europe/Moscow',
     channel: 'chrome',
     trace: 'off',

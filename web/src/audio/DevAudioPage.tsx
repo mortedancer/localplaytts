@@ -10,6 +10,7 @@ import type { ProjectDetail, Track, TrackClip } from '@/types/models';
 import { useAudioEngine } from './useEngine';
 import { useClipPlayer } from './useClipPlayer';
 import type { AudioEngine } from './types';
+import { t as tu } from '@/i18n';
 
 declare global {
   interface Window {
@@ -33,7 +34,7 @@ function toEngineProject(d: ProjectDetail) {
 
 function meterLabel(db: number): string {
   if (!Number.isFinite(db)) return '–∞';
-  return `${db.toFixed(1)} дБ`;
+  return tu('t.5bf6a89539', { p0: db.toFixed(1) });
 }
 
 function LineMiniPlayer({ src, label }: { src: string | null; label: string }) {
@@ -45,10 +46,10 @@ function LineMiniPlayer({ src, label }: { src: string | null; label: string }) {
       <button
         className="btn sm primary"
         disabled={disabled}
-        title={disabled ? 'Нет аудиофайла у этой реплики' : player.playing ? 'Пауза' : 'Слушать реплику'}
+        title={disabled ? tu('s.564d1ee51d') : player.playing ? tu('s.03498e395a') : tu('s.4b3e89fdfb')}
         onClick={() => player.toggle()}
       >
-        {player.playing ? 'Пауза' : 'Слушать'}
+        {player.playing ? tu('s.03498e395a') : tu('s.b09bf87fd9')}
       </button>
       <div className="audio-mini-body">
         <div className="audio-mini-label">{label}</div>
@@ -60,7 +61,7 @@ function LineMiniPlayer({ src, label }: { src: string | null; label: string }) {
           step={0.01}
           value={player.position}
           disabled={disabled}
-          title={disabled ? 'Нет аудиофайла у этой реплики' : 'Позиция реплики'}
+          title={disabled ? tu('s.564d1ee51d') : tu('s.82abb8c25e')}
           onChange={(e) => player.seek(Number(e.target.value))}
         />
         <div className="muted audio-mini-time">
@@ -150,18 +151,18 @@ export default function DevAudioPage() {
     });
   }
 
-  if (!id) return <div className="audio-dev">Нет проекта.</div>;
-  if (error) return <div className="audio-dev err">Не удалось загрузить проект: {error}</div>;
-  if (!detail) return <div className="audio-dev muted">Загружаю проект…</div>;
+  if (!id) return <div className="audio-dev">{tu('s.ea8b1cd044')}</div>;
+  if (error) return <div className="audio-dev err">{tu('s.22551d8aa6')} {error}</div>;
+  if (!detail) return <div className="audio-dev muted">{tu('s.227294ff66')}</div>;
 
   const playDisabled = snap.status === 'loading' || (snap.duration <= 0 && snap.missing.length > 0 && allClips.length > 0 && snap.missing.length === allClips.length);
 
   return (
     <div className="audio-dev" data-screen="dev-audio">
       <header className="audio-dev-head">
-        <Link to={`/project/${id}/timeline`} className="btn sm">К таймлайну</Link>
-        <h1>Прослушивание: {detail.project.name}</h1>
-        <button className="btn sm" onClick={() => setExportOpen(true)}>Экспорт</button>
+        <Link to={`/project/${id}/timeline`} className="btn sm">{tu('s.d5ede69d72')}</Link>
+        <h1>{tu('s.2762583384')} {detail.project.name}</h1>
+        <button className="btn sm" onClick={() => setExportOpen(true)}>{tu('s.dd5016c829')}</button>
       </header>
 
       <section className="audio-transport" data-testid="audio-transport">
@@ -169,29 +170,26 @@ export default function DevAudioPage() {
           className="btn primary"
           data-testid="audio-play"
           disabled={playDisabled}
-          title={playDisabled ? 'Нет доступного аудио для воспроизведения' : 'Воспроизвести микс'}
+          title={playDisabled ? tu('s.18d1871fb8') : tu('s.e4702e6639')}
           onClick={() => void engine.play()}
         >
-          Воспроизвести
-        </button>
+          {tu('s.edf6515d2e')}</button>
         <button
           className="btn"
           data-testid="audio-pause"
           disabled={snap.status !== 'playing'}
-          title={snap.status !== 'playing' ? 'Сейчас ничего не играет' : 'Пауза'}
+          title={snap.status !== 'playing' ? tu('s.291d16aa70') : tu('s.03498e395a')}
           onClick={() => engine.pause()}
         >
-          Пауза
-        </button>
+          {tu('s.03498e395a')}</button>
         <button
           className="btn"
           data-testid="audio-stop"
           disabled={snap.position === 0 && snap.status !== 'playing'}
-          title={snap.position === 0 && snap.status !== 'playing' ? 'Уже в начале' : 'Стоп и в начало'}
+          title={snap.position === 0 && snap.status !== 'playing' ? tu('s.6338f817d7') : tu('s.4e3ee434ab')}
           onClick={() => engine.stop()}
         >
-          Стоп
-        </button>
+          {tu('s.6d714e833d')}</button>
         <div className="audio-clock" data-testid="mix-playhead">{formatClock(snap.position, 3)}</div>
         <div className="muted">/ {formatClock(snap.duration, 3)}</div>
         <input
@@ -201,7 +199,7 @@ export default function DevAudioPage() {
           max={Math.max(0.01, snap.duration)}
           step={0.001}
           value={Math.min(snap.position, snap.duration || 0)}
-          title="Позиция микса"
+          title={tu('s.55d0f47419')}
           onChange={(e) => engine.seek(Number(e.target.value))}
         />
         <label className="audio-check">
@@ -210,22 +208,20 @@ export default function DevAudioPage() {
             checked={Boolean(snap.loop)}
             onChange={(e) => engine.setLoop(e.target.checked ? { start: 0, end: snap.duration || 0 } : null)}
           />
-          Цикл
-        </label>
+          {tu('s.c5392697cb')}</label>
       </section>
 
       <section className="audio-meters" data-testid="audio-meters">
         <div>L {meterLabel(meters.l)}</div>
         <div>R {meterLabel(meters.r)}</div>
         <label className="audio-slider">
-          Мастер
-          <input
+          {tu('s.dd16b9fb45')}<input
             type="range"
             min={0}
             max={2}
             step={0.01}
             value={master}
-            title="Громкость мастера"
+            title={tu('s.08e9e7981d')}
             onChange={(e) => {
               const v = Number(e.target.value);
               setMaster(v);
@@ -235,51 +231,48 @@ export default function DevAudioPage() {
           <span>{master.toFixed(2)}</span>
         </label>
         {snap.missing.length > 0 && (
-          <div className="warn">Нет аудио у клипов: {snap.missing.length}</div>
+          <div className="warn">{tu('s.8bc12217f9')} {snap.missing.length}</div>
         )}
-        <div className="muted">Статус: {snap.status}{snap.error ? ` · ${snap.error}` : ''}</div>
+        <div className="muted">{tu('s.b90462b6e5')} {snap.status}{snap.error ? ` · ${snap.error}` : ''}</div>
       </section>
 
       <div className="audio-dev-grid">
         <section className="audio-tracks">
-          <h2>Дорожки</h2>
+          <h2>{tu('s.bccafb149d')}</h2>
           {detail.tracks.map((tr) => (
             <div className="audio-track-row" key={tr.id}>
               <div className="audio-track-name">{tr.name || tr.type}</div>
-              <label>Громкость
-                <input
+              <label>{tu('s.621777004a')}<input
                   type="range" min={0} max={2} step={0.01} value={tr.volume}
-                  title={`Громкость дорожки «${tr.name || tr.type}»`}
+                  title={tu('t.4fa5ba8600', { p0: tr.name || tr.type })}
                   onChange={(e) => patchTrack(tr.id, { volume: Number(e.target.value) })}
                 />
               </label>
-              <label>Панорама
-                <input
+              <label>{tu('s.931a2484b6')}<input
                   type="range" min={-1} max={1} step={0.01} value={tr.pan}
-                  title={`Панорама дорожки «${tr.name || tr.type}»`}
+                  title={tu('t.4d8acc7f87', { p0: tr.name || tr.type })}
                   onChange={(e) => patchTrack(tr.id, { pan: Number(e.target.value) })}
                 />
               </label>
               <button
                 className={`btn sm ${tr.muted ? 'primary' : ''}`}
-                title={tr.muted ? 'Включить дорожку' : 'Выключить звук дорожки'}
+                title={tr.muted ? tu('s.6e1c788fef') : tu('s.dce62c6762')}
                 onClick={() => patchTrack(tr.id, { muted: !tr.muted })}
               >
-                {tr.muted ? 'Без звука' : 'Звук'}
+                {tr.muted ? tu('s.812af98b94') : tu('s.3bcc51963d')}
               </button>
               <button
                 className={`btn sm ${tr.solo ? 'primary' : ''}`}
-                title={tr.solo ? 'Снять соло' : 'Соло этой дорожки'}
+                title={tr.solo ? tu('s.5c0ce84864') : tu('s.e07b40e1f5')}
                 onClick={() => patchTrack(tr.id, { solo: !tr.solo })}
               >
-                Соло
-              </button>
+                {tu('s.83ef5a4169')}</button>
             </div>
           ))}
         </section>
 
         <section className="audio-clips">
-          <h2>Клипы</h2>
+          <h2>{tu('s.3ab640515f')}</h2>
           {allClips.map(({ track, clip }) => {
             const peaks = engine.getPeaks(clip.id, 128);
             void peaksTick;
@@ -289,30 +282,29 @@ export default function DevAudioPage() {
                 key={clip.id}
                 className={`audio-clip-card ${selected?.clip.id === clip.id ? 'is-on' : ''}`}
                 onClick={() => setSelectedClip(clip.id)}
-                title="Выбрать клип для правки эффектов"
+                title={tu('s.338f2eb5d8')}
               >
                 <div className="audio-clip-meta">
                   <strong>{clip.name || clip.id.slice(0, 8)}</strong>
-                  <span className="muted">{track.name || track.type} · {clip.start_time.toFixed(2)} с</span>
+                  <span className="muted">{track.name || track.type} · {clip.start_time.toFixed(2)} {tu('s.b40bbca36d')}</span>
                 </div>
                 <Waveform seed={hashSeed(clip.id)} peaks={peaks ?? undefined} height={36} progress={progressOnClip(snap.position, clip)} />
                 <span
                   className="btn sm"
                   role="button"
                   onClick={(e) => { e.stopPropagation(); void engine.previewClip(clip.id); }}
-                  title="Прослушать только этот клип"
+                  title={tu('s.a5eb3d0ffb')}
                 >
-                  Проба
-                </span>
+                  {tu('s.4f6db5aa1d')}</span>
               </button>
             );
           })}
         </section>
 
         <section className="audio-fx">
-          <h2>Эффекты клипа</h2>
+          <h2>{tu('s.257688898e')}</h2>
           {!selected ? (
-            <p className="muted">Нет клипов.</p>
+            <p className="muted">{tu('s.cbf9232574')}</p>
           ) : (
             <ClipFxPanel
               clip={selected.clip}
@@ -323,10 +315,10 @@ export default function DevAudioPage() {
             />
           )}
 
-          <h2 style={{ marginTop: 24 }}>Реплика</h2>
+          <h2 style={{ marginTop: 24 }}>{tu('s.56715c97d0')}</h2>
           <LineMiniPlayer
             src={lineSrc}
-            label={firstLine ? (firstLine.original_text || firstLine.marked_text || firstLine.id) : 'Нет реплик'}
+            label={firstLine ? (firstLine.original_text || firstLine.marked_text || firstLine.id) : tu('s.62e1e51470')}
           />
         </section>
       </div>
@@ -363,39 +355,32 @@ function ClipFxPanel({
 }) {
   return (
     <div className="audio-fx-grid">
-      <label>Громкость
-        <input type="range" min={0} max={2} step={0.01} value={clip.volume}
-          title="Громкость клипа" onChange={(e) => onLive({ volume: Number(e.target.value) })} />
+      <label>{tu('s.621777004a')}<input type="range" min={0} max={2} step={0.01} value={clip.volume}
+          title={tu('s.4a5830ea17')} onChange={(e) => onLive({ volume: Number(e.target.value) })} />
         <span>{clip.volume.toFixed(2)}</span>
       </label>
-      <label>Панорама
-        <input type="range" min={-1} max={1} step={0.01} value={clip.pan}
-          title="Панорама клипа" onChange={(e) => onLive({ pan: Number(e.target.value) })} />
+      <label>{tu('s.931a2484b6')}<input type="range" min={-1} max={1} step={0.01} value={clip.pan}
+          title={tu('s.430cb646cf')} onChange={(e) => onLive({ pan: Number(e.target.value) })} />
         <span>{clip.pan.toFixed(2)}</span>
       </label>
-      <label>Фейд входа, мс
-        <input type="range" min={0} max={1000} step={10} value={clip.fade_in_ms}
-          title="Фейд входа клипа" onChange={(e) => onLive({ fade_in_ms: Number(e.target.value) })} />
+      <label>{tu('s.43a5b66fe4')}<input type="range" min={0} max={1000} step={10} value={clip.fade_in_ms}
+          title={tu('s.f52b7942d6')} onChange={(e) => onLive({ fade_in_ms: Number(e.target.value) })} />
         <span>{clip.fade_in_ms}</span>
       </label>
-      <label>Фейд выхода, мс
-        <input type="range" min={0} max={1000} step={10} value={clip.fade_out_ms}
-          title="Фейд выхода клипа" onChange={(e) => onLive({ fade_out_ms: Number(e.target.value) })} />
+      <label>{tu('s.d063c8433f')}<input type="range" min={0} max={1000} step={10} value={clip.fade_out_ms}
+          title={tu('s.6d47aebe1c')} onChange={(e) => onLive({ fade_out_ms: Number(e.target.value) })} />
         <span>{clip.fade_out_ms}</span>
       </label>
-      <label>EQ низ, дБ
-        <input type="range" min={-12} max={12} step={0.5} value={clip.eq_low}
-          title="Низкие частоты" onChange={(e) => onLive({ eq_low: Number(e.target.value) })} />
+      <label>{tu('s.a4b6336910')}<input type="range" min={-12} max={12} step={0.5} value={clip.eq_low}
+          title={tu('s.ecc76c72bc')} onChange={(e) => onLive({ eq_low: Number(e.target.value) })} />
         <span>{clip.eq_low}</span>
       </label>
-      <label>EQ середина, дБ
-        <input type="range" min={-12} max={12} step={0.5} value={clip.eq_mid}
-          title="Средние частоты" onChange={(e) => onLive({ eq_mid: Number(e.target.value) })} />
+      <label>{tu('s.8f16476a2b')}<input type="range" min={-12} max={12} step={0.5} value={clip.eq_mid}
+          title={tu('s.daddc4c92c')} onChange={(e) => onLive({ eq_mid: Number(e.target.value) })} />
         <span>{clip.eq_mid}</span>
       </label>
-      <label>EQ верх, дБ
-        <input type="range" min={-12} max={12} step={0.5} value={clip.eq_high}
-          title="Высокие частоты" onChange={(e) => onLive({ eq_high: Number(e.target.value) })} />
+      <label>{tu('s.26fcdba140')}<input type="range" min={-12} max={12} step={0.5} value={clip.eq_high}
+          title={tu('s.02cb3cb5bd')} onChange={(e) => onLive({ eq_high: Number(e.target.value) })} />
         <span>{clip.eq_high}</span>
       </label>
     </div>

@@ -3,11 +3,12 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { API } from './ids';
 
 // pc-run-fixes-6: Yuzi's review §4 — «Персонаж → Голос → Прослушать → Озвучить сцену» on the mock
 // backend, in ≤10 user actions after the text is parsed, plus blockers 1 (preview before any line)
 // and 2 (garble is visible). Servers are started by the runner (mock TTS, mock xAI).
-const API = process.env.E2E_API_URL || 'http://127.0.0.1:4950';
+
 const H = { 'Content-Type': 'application/json' };
 
 async function j<T = any>(p: string, init?: RequestInit): Promise<T> {
@@ -89,8 +90,8 @@ test('§4: персонаж → голос → прослушать → озву
 
   // Screen 3 «Прослушать»: one button plays the same phrase in all three voices.
   await expect(page.getByTestId('vs-screen-listen')).toBeVisible();
-  await expect(page.getByTestId('vs-summary-1')).toContainText('Голос по образцу');
-  await expect(page.getByTestId('vs-summary-2')).toContainText('Голос по описанию');
+  await expect(page.getByTestId('vs-summary-1')).toContainText('Voice from a sample');
+  await expect(page.getByTestId('vs-summary-2')).toContainText('Voice from a description');
   await act(() => page.getByTestId('vs-listen-all').click());
   for (const i of [0, 1, 2]) await expect(page.getByTestId(`vs-listen-audio-${i}`)).toHaveAttribute('src', /\/tts\/preview\//);
   await expect(page.getByTestId('vs-not-listened')).toHaveCount(0);
@@ -99,7 +100,7 @@ test('§4: персонаж → голос → прослушать → озву
 
   // Screen 4 «Озвучить сцену»: one main button and a plain progress line.
   await act(() => page.getByTestId('vs-run').click());
-  await expect(page.getByTestId('vs-progress-text')).toHaveText('Готово 6 из 6', { timeout: 60_000 });
+  await expect(page.getByTestId('vs-progress-text')).toHaveText('Done 6 of 6', { timeout: 60_000 });
   expect(actions).toBeLessThanOrEqual(10);
   test.info().annotations.push({ type: 'actions', description: String(actions) });
 
@@ -127,10 +128,10 @@ test('a character without a voice is blocked, not voiced silently by the first s
   await page.getByTestId('vs-next').click();
   await page.getByTestId('vs-2-mode-voice_design').click(); // no description
   await page.getByTestId('vs-next').click();
-  await expect(page.getByTestId('vs-no-voice')).toContainText('Вера (нет описания голоса)');
+  await expect(page.getByTestId('vs-no-voice')).toContainText('Вера (no voice description)');
   await page.getByTestId('vs-next').click();
   await page.getByTestId('vs-run').click();
-  await expect(page.getByTestId('vs-missing')).toContainText('Вера — нет описания голоса');
+  await expect(page.getByTestId('vs-missing')).toContainText('Вера — There is no voice description');
   const lines = await j<any[]>(`/api/v1/projects/${pid}/lines`);
   expect(lines.every((l) => l.status === 'draft')).toBe(true);
 });
@@ -183,11 +184,11 @@ test('blocker 2: a garbled line has a badge and a filter; the detector-off notic
     const bad = lines[1];
     await j(`/api/v1/projects/${demo.id}/lines/${bad.id}`, {
       method: 'PATCH', headers: H,
-      body: JSON.stringify({ status: 'error', params: { tts_error: 'не распознано (сходство 0.21)', tts_check: [{ ok: false, reason: 'каша' }] } }),
+      body: JSON.stringify({ status: 'error', params: { tts_error: 'not recognized (similarity 0.21)', tts_check: [{ ok: false, reason: 'каша' }] } }),
     });
     await page.goto(`/project/${demo.id}`);
     await expect(page.getByTestId('garble-off-notice')).toBeVisible();
-    await expect(page.getByTestId(`line-garble-${bad.id}`)).toHaveText(/брак\?/);
+    await expect(page.getByTestId(`line-garble-${bad.id}`)).toHaveText(/reject\?/);
     await page.getByTestId('filter-garble').click();
     await expect(page.locator('[data-testid^="editor-line-"][data-character]')).toHaveCount(1);
     await expect(page.getByTestId(`editor-line-${bad.id}`)).toBeVisible();
@@ -214,7 +215,7 @@ test('voices library: «Назначить» starts empty and copies the clone r
   await page.getByTestId('assign-project').selectOption(demo.id);
   await expect(page.getByTestId('assign-character')).toHaveValue('');
   await expect(page.getByTestId('assign-confirm')).toBeDisabled();
-  await expect(page.getByTestId('assign-will-write')).toContainText('Голос по образцу');
+  await expect(page.getByTestId('assign-will-write')).toContainText('Voice from a sample');
   await page.getByTestId('assign-character').selectOption(first.id);
   await page.getByTestId('assign-confirm').click();
   await expect(page.getByTestId('assign-dialog')).toHaveCount(0);
@@ -229,7 +230,7 @@ test('voices library: «Назначить» starts empty and copies the clone r
   await page.getByTestId('clone-target').selectOption(second.id);
   await expect(page.getByTestId('clone-name')).toHaveCount(0);
   await page.getByTestId('clone-save').click();
-  await expect(page.getByTestId('clone-msg')).toContainText(`прикреплена к персонажу «${second.name}»`);
+  await expect(page.getByTestId('clone-msg')).toContainText(`The recording was attached to character “${second.name}”`);
   const vp2 = (await j<any[]>(`/api/v1/projects/${demo.id}/characters`)).find((c) => c.id === second.id).voice_profile;
   expect(vp2.mode).toBe('clone');
   expect(vp2.reference_audio_path).toBeTruthy();

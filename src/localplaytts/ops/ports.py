@@ -1,6 +1,8 @@
 """Port availability, occupancy, and PID lookup (Windows + Linux)."""
 from __future__ import annotations
 
+from localplaytts.i18n import t
+
 import os
 import re
 import socket
@@ -18,7 +20,7 @@ def is_forbidden_port(port: int) -> bool:
 
 def refuse_forbidden(port: int) -> Optional[str]:
     if is_forbidden_port(port):
-        return "порт %s зарезервирован и не используется (%s). Укажите свободный 41xx." % (
+        return t("ops.98522adfff") % (
             port,
             FORBIDDEN_PORT_HINT,
         )
@@ -243,7 +245,7 @@ def process_exists(pid: int) -> bool:
             )
         except (OSError, subprocess.CalledProcessError):
             return False
-        return str(pid) in out and "No tasks" not in out and "Нет задач" not in out
+        return str(pid) in out and "No tasks" not in out and t("ops.b821538696") not in out
     try:
         os.kill(pid, 0)
     except OSError:
@@ -291,7 +293,7 @@ def _cmdline_windows(pid: int) -> str:
 
 
 def describe_foreign(pid: int) -> str:
-    cmd = process_cmdline(pid) or "(командная строка недоступна)"
+    cmd = process_cmdline(pid) or t("ops.2d2d982d6c")
     if len(cmd) > 180:
         cmd = cmd[:177] + "..."
     return "pid=%s (%s)" % (pid, cmd)

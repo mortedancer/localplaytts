@@ -13,9 +13,10 @@ import {
   type XaiDiffItem,
   type XaiRequestLog,
 } from '@/api/xai-flow';
-import { XAI_MODE_LABEL, type XaiMode } from '@/types/models';
+import { xaiModeLabels, type XaiMode } from '@/types/models';
 import { logTokenTotals } from '@/lib/xai-tokens';
 import XaiMarkupLauncher from '@/components/xai/XaiMarkupLauncher';
+import { t as tu } from '@/i18n';
 
 interface Row extends XaiDiffItem {
   accepted: boolean | null;
@@ -37,8 +38,8 @@ export default function MarkupDiff() {
 
   useEffect(() => {
     if (id) rememberProject(id);
-    // pc-run-fixes-3 #1: a new ?request= (e.g. after «Дорасширить») is a new Diff — drop the
-    // previous one's «Принято строк» panel, error, rows and log before loading.
+    // pc-run-fixes-3 #1: a new ?request= (e.g. after «Expand the rest») is a new Diff — drop the
+    // previous one's «Lines accepted» panel, error, rows and log before loading.
     setDone(null);
     setError(null);
     setBusy(false);
@@ -58,7 +59,7 @@ export default function MarkupDiff() {
         const diff = current?.result?.diff || [];
         setRows(diff.map((d) => ({ ...d, accepted: (d.rejected || d.text_changed) ? false : d.changed ? null : true })));
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Не удалось загрузить diff');
+        if (!cancelled) setError(e instanceof Error ? e.message : tu('s.bd07eac00d'));
       }
     }
     if (id) void load();
@@ -101,7 +102,7 @@ export default function MarkupDiff() {
   const cost = log?.actual_cost ?? log?.estimated_cost ?? 0;
   const tok = logTokenTotals(log);
   const tokens = tok.total;
-  const modeLabel = log?.mode ? (XAI_MODE_LABEL[log.mode as XaiMode] || log.mode) : 'Авторазметка';
+  const modeLabel = log?.mode ? (xaiModeLabels()[log.mode as XaiMode] || log.mode) : tu('s.1a8cf50452');
 
   async function accept(mode: 'all' | 'selected') {
     if (!log) return;
@@ -112,7 +113,7 @@ export default function MarkupDiff() {
         ? rows.filter((r) => r.changed).map((r) => r.line_id)
         : rows.filter((r) => r.accepted === true).map((r) => r.line_id);
       if (mode === 'selected' && ids.length === 0) {
-        setError('Выберите хотя бы одну строку');
+        setError(tu('s.2a0568a988'));
         return;
       }
       const kind = mode === 'all' ? 'all' : 'partial';
@@ -120,7 +121,7 @@ export default function MarkupDiff() {
       const skipped = rows.filter((r) => r.changed && !ids.includes(r.line_id)).length;
       setDone({ accepted: ids.length, skipped });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не удалось принять изменения');
+      setError(e instanceof Error ? e.message : tu('s.78efa29df9'));
     } finally {
       setBusy(false);
     }
@@ -133,7 +134,7 @@ export default function MarkupDiff() {
       await rejectRequest(log.id);
       nav(`/project/${id}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не удалось отклонить запрос');
+      setError(e instanceof Error ? e.message : tu('s.57c4df321d'));
     } finally {
       setBusy(false);
     }
@@ -143,23 +144,20 @@ export default function MarkupDiff() {
     <div style={{ height: '100%', display: 'grid', gridTemplateRows: '56px 1fr 36px' }} data-screen="diff" className="markup-diff">
       <header className="app-header">
         <Link to={`/project/${id}`} className="brand"><LogoMark /><div className="title">LocalPlayTTS</div></Link>
-        <Link to={`/project/${id}`} className="btn sm ghost" data-testid="diff-back-project">← К репликам</Link>
+        <Link to={`/project/${id}`} className="btn sm ghost" data-testid="diff-back-project">{tu('s.11d68117e0')}</Link>
         <span className="chip">{modeLabel}</span>
-        <div className="diff-title">Изменения авторазметки</div>
+        <div className="diff-title">{tu('s.d7415b2cb9')}</div>
         <div className="muted diff-cost">
-          Факт: <b className="accent">{formatUsd(Number(cost) || 0, 3)}</b>
-          {' · '}<span data-testid="diff-tokens" title={`вход ${formatTokens(tok.prompt)} · ответ ${formatTokens(tok.completion)} · рассуждения ${formatTokens(tok.reasoning)}`}>{formatTokens(Number(tokens) || 0)} ток.{tok.reasoning > 0 ? ' (вкл. рассуждения)' : ''}</span>
+          {tu('s.c35f517b31')}{' '}<b className="accent">{formatUsd(Number(cost) || 0, 3)}</b>
+          {' · '}<span data-testid="diff-tokens" title={tu('t.38a5279602', { p0: formatTokens(tok.prompt), p1: formatTokens(tok.completion), p2: formatTokens(tok.reasoning) })}>{formatTokens(Number(tokens) || 0)} {tu('s.6b58696d82')} {tok.reasoning > 0 ? tu('s.a4a411b3fe') : ''}</span>
         </div>
-        <button className="btn sm" style={{ color: 'var(--green)' }} disabled={busy || !log} title={!log ? 'Нет запроса авторазметки — откройте Diff из редактора после «Авторазметки»' : 'Принять все изменения'} onClick={() => void accept('all')}>
-          <ICheck size={13} /> Принять всё
-        </button>
-        <button className="btn sm" disabled={busy || !log} title={!log ? 'Нет запроса авторазметки — откройте Diff из редактора после «Авторазметки»' : 'Принять отмеченные строки'} onClick={() => void accept('selected')}>
-          <ICheck size={13} /> Принять выбранное
-        </button>
-        <button className="btn sm danger" data-action="reject-xai" disabled={busy || !log} title={!log ? 'Нет запроса авторазметки — отклонять нечего' : 'Отклонить все изменения'} onClick={() => void rejectAll()}>
-          <IXmark size={13} /> Отклонить
-        </button>
-        <button className="icon-btn" type="button" disabled title="Справка по авторазметке будет в разделе «О программе»">
+        <button className="btn sm" style={{ color: 'var(--green)' }} disabled={busy || !log} title={!log ? tu('s.a402abf8dc') : tu('s.39b06a0fa4')} onClick={() => void accept('all')}>
+          <ICheck size={13} /> {tu('s.b37a64bca5')}</button>
+        <button className="btn sm" disabled={busy || !log} title={!log ? tu('s.a402abf8dc') : tu('s.8689d925aa')} onClick={() => void accept('selected')}>
+          <ICheck size={13} /> {tu('s.e709f66fd1')}</button>
+        <button className="btn sm danger" data-action="reject-xai" disabled={busy || !log} title={!log ? tu('s.4f653ab34a') : tu('s.6289a3f443')} onClick={() => void rejectAll()}>
+          <IXmark size={13} /> {tu('s.5047a06986')}</button>
+        <button className="icon-btn" type="button" disabled title={tu('s.19cb23aaa3')}>
           <IHelp />
         </button>
       </header>
@@ -167,45 +165,44 @@ export default function MarkupDiff() {
         <div style={{ overflow: 'auto', padding: 12 }}>
           <div className="toolbar">
             <IGrid size={14} />
-            <b>Diff: оригинал → размеченный</b>
-            <select value={view} onChange={(e) => setView(e.target.value as 'split' | 'inline')} aria-label="Вид сравнения">
+            <b>{tu('s.a93a145070')}</b>
+            <select value={view} onChange={(e) => setView(e.target.value as 'split' | 'inline')} aria-label={tu('s.64ca911194')}>
               <option value="split">Split</option>
               <option value="inline">Inline</option>
             </select>
             <label className="check" style={{ margin: 0 }}>
               <input type="checkbox" checked={onlyChanged} onChange={(e) => setOnlyChanged(e.target.checked)} />
-              Только изменённые
-            </label>
+              {tu('s.ad30271d00')}</label>
             <span className="muted" data-testid="diff-scope-stats">
-              {rows.length} реплик · изменены {changedCount} · отклонены {rows.filter((r) => r.rejected || r.text_changed).length}
-              {protectedCount ? ` · SFX/ремарки сохранены ${protectedCount}` : ''}
-              {commentDropped ? ` · комментариев снято ${commentDropped}` : ''}
+              {rows.length} {tu('s.ec3515c22d')} {changedCount} {tu('s.e16c09adc6')} {rows.filter((r) => r.rejected || r.text_changed).length}
+              {protectedCount ? tu('t.073fb26060', { p0: protectedCount }) : ''}
+              {commentDropped ? tu('t.cdcec8f671', { p0: commentDropped }) : ''}
             </span>
           </div>
           {error && <div className="err" role="alert" style={{ margin: '8px 0' }}>{error}</div>}
           {done && (
             <div className="panel" data-testid="diff-done" style={{ margin: '8px 0' }}>
-              Принято строк: <b>{done.accepted}</b>
-              {done.skipped ? <> · пропущено: <b>{done.skipped}</b></> : null}
+              {tu('s.b89c091dc7')}{' '}<b>{done.accepted}</b>
+              {done.skipped ? <> {tu('s.4666c3d770')}{' '}<b>{done.skipped}</b></> : null}
               <div style={{ marginTop: 8 }}>
-                <button className="btn primary sm" type="button" onClick={() => nav(`/project/${id}`)}>В редактор</button>
+                <button className="btn primary sm" type="button" onClick={() => nav(`/project/${id}`)}>{tu('s.f4c68ff320')}</button>
               </div>
             </div>
           )}
-          {!log && !error && <div className="muted">Нет результата авторазметки. Запустите её из редактора.</div>}
+          {!log && !error && <div className="muted">{tu('s.a806b587f3')}</div>}
           {log?.result?.coverage && (
             <div
               className={'panel' + (log.result.coverage_warning ? ' warn' : '')}
               data-testid="diff-coverage"
               style={{ margin: '8px 0', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}
             >
-              <span>Покрытие разметки ({log.result.coverage.lines} реплик):</span>
+              <span>{tu('s.7d1a8df1ec')}{log.result.coverage.lines} {tu('s.180848d012')}</span>
               {(['stress', 'yo', 'emotion', 'pause'] as const).map((f) => (
                 <span key={f} className="chip" data-testid={`coverage-${f}`}>
-                  {{ stress: 'ударения', yo: 'ё', emotion: 'эмоции', pause: 'паузы' }[f]} {Math.round(100 * (log.result?.coverage?.pct[f] ?? 0))}%
+                  {{ stress: tu('s.34d3aa78c4'), yo: tu('s.6baaabf049'), emotion: tu('s.f7bfd684d6'), pause: tu('s.c3f8aec721') }[f]} {Math.round(100 * (log.result?.coverage?.pct[f] ?? 0))}%
                 </span>
               ))}
-              {log.result.expand_log_id && <span className="muted">дорасширено строк: {log.result.expand_merged ?? 0}</span>}
+              {log.result.expand_log_id && <span className="muted">{tu('s.b3125ded50')} {log.result.expand_merged ?? 0}</span>}
               {log.result.coverage_warning && (
                 <>
                   <div className="warn" role="status" data-testid="diff-coverage-warning" style={{ flexBasis: '100%' }}>{log.result.coverage_warning}</div>
@@ -215,7 +212,7 @@ export default function MarkupDiff() {
                       lineIds={log.result.coverage.sparse_line_ids}
                       scope="selection"
                       mode="expand"
-                      label={`Дорасширить слабые строки (${log.result.coverage.sparse_line_ids.length})`}
+                      label={tu('t.3cdb138994', { p0: log.result.coverage.sparse_line_ids.length })}
                       className="btn sm"
                     />
                   )}
@@ -235,10 +232,10 @@ export default function MarkupDiff() {
                   )}
                   <td>
                     <DiffSide text={r.protected ? (r.original || r.proposed || '') : (r.proposed || '')} side="right" other={r.protected ? (r.original || '') : (r.original || '')} markup={!r.protected} />
-                    {r.protected && <div className="tag" data-testid={`diff-protected-${r.line_id}`} style={{ marginTop: 4 }}>сохранено (SFX / ремарка)</div>}
-                    {r.character_changed && <div className="tag" style={{ marginTop: 4 }}>смена персонажа</div>}
+                    {r.protected && <div className="tag" data-testid={`diff-protected-${r.line_id}`} style={{ marginTop: 4 }}>{tu('s.779a36200c')}</div>}
+                    {r.character_changed && <div className="tag" style={{ marginTop: 4 }}>{tu('s.99fd92da39')}</div>}
                     {r.proposed_character && !r.character_changed ? <div className="muted" style={{ marginTop: 4 }}>{r.proposed_character}</div> : null}
-                    {(r.rejected || r.text_changed) && <div className="err" style={{ marginTop: 4 }}>строка отклонена: изменены слова</div>}
+                    {(r.rejected || r.text_changed) && <div className="err" style={{ marginTop: 4 }}>{tu('s.12323af833')}</div>}
                     {(r.warnings || []).map((w) => <div key={w} className="muted" style={{ marginTop: 2 }}>{w}</div>)}
                   </td>
                 </tr>
@@ -247,8 +244,8 @@ export default function MarkupDiff() {
           </table>
         </div>
         <aside className="side-changes">
-          <div className="page-head"><b>Изменения в строках</b> <span className="badge">{changedCount}</span></div>
-          <label className="search"><ISearch size={13} /><input placeholder="Фильтр по строкам..." value={filter} onChange={(e) => setFilter(e.target.value)} /></label>
+          <div className="page-head"><b>{tu('s.7996a77902')}</b> <span className="badge">{changedCount}</span></div>
+          <label className="search"><ISearch size={13} /><input placeholder={tu('s.71a1373d60')} value={filter} onChange={(e) => setFilter(e.target.value)} /></label>
           {filtered.map((r, i) => (
             <div key={r.line_id} className="change-item">
               <input
@@ -257,32 +254,32 @@ export default function MarkupDiff() {
                 onChange={() => { /* onClick (needs shiftKey) */ }}
                 onClick={(e) => clickAccepted(r.line_id, (e.currentTarget as HTMLInputElement).checked, e.shiftKey, filtered.map((x) => x.line_id))}
                 data-testid={`diff-accept-${r.line_id}`}
-                title="Shift+щелчок — диапазон"
-                aria-label={`Выбрать строку ${i + 1}`}
+                title={tu('s.67271a3c8b')}
+                aria-label={tu('t.29fb40c51f', { p0: i + 1 })}
               />
               <span className="muted">{i + 1}</span>
               <span className={r.character_changed ? 'add' : r.changed ? 'add' : 'muted'}>
-                {r.character_changed ? '~ персонаж' : r.changed ? '~ правка' : '= без изменений'}
+                {r.character_changed ? tu('s.4b7e38c274') : r.changed ? tu('s.a51bffd981') : tu('s.0eb9e2f5eb')}
               </span>
               <span style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
-                <button className="btn sm" style={{ color: 'var(--green)' }} type="button" onClick={() => setAccepted(r.line_id, true)}>Принять</button>
-                <button className="btn sm danger" type="button" onClick={() => setAccepted(r.line_id, false)}>Отклонить</button>
+                <button className="btn sm" style={{ color: 'var(--green)' }} type="button" onClick={() => setAccepted(r.line_id, true)}>{tu('s.8b9ab48183')}</button>
+                <button className="btn sm danger" type="button" onClick={() => setAccepted(r.line_id, false)}>{' '}{tu('s.5047a06986')}</button>
               </span>
             </div>
           ))}
-          <div className="muted" style={{ marginTop: 10 }}>Выбрано: {acceptedCount} из {rows.length}</div>
-          <div>Принять: <b className="ok">{acceptedCount}</b> · Отклонить: <b className="err">{rejectedCount}</b></div>
+          <div className="muted" style={{ marginTop: 10 }}>{tu('s.e3c7726b13')} {acceptedCount} {tu('s.beed168817')} {rows.length}</div>
+          <div>{tu('s.1b2faf4742')}{' '}<b className="ok">{acceptedCount}</b> {tu('s.5d719c4111')}{' '}<b className="err">{rejectedCount}</b></div>
         </aside>
       </div>
       <footer className="status-bar">
-        <span>Всего строк: {rows.length}</span>
-        <span>Строк с изменениями: {changedCount}</span>
-        <span>Добавлено символов: {added}</span>
-        <span>Удалено символов: {removed}</span>
-        <span className="sp">Запрос: {log?.id ? log.id.slice(0, 8) : 'нет'}</span>
-        <span className="icon-disabled" title="Только просмотр"><IEye size={12} /></span>
-        <span className="icon-disabled" title="Список строк слева"><IList size={12} /></span>
-        <Link to="/settings?tab=xai" className="icon-btn" aria-label="Настройки xAI" title="Настройки xAI"><ISettings size={12} /></Link>
+        <span>{tu('s.1d2a444ba6')} {rows.length}</span>
+        <span>{tu('s.2e8e3b6f4b')} {changedCount}</span>
+        <span>{tu('s.2ae0c5631d')} {added}</span>
+        <span>{tu('s.934548d640')} {removed}</span>
+        <span className="sp">{tu('s.1901bd3c29')} {log?.id ? log.id.slice(0, 8) : tu('s.ced07fd144')}</span>
+        <span className="icon-disabled" title={tu('s.f42958d311')}><IEye size={12} /></span>
+        <span className="icon-disabled" title={tu('s.f7d3a3803a')}><IList size={12} /></span>
+        <Link to="/settings?tab=xai" className="icon-btn" aria-label={tu('s.4c380bd4ba')} title={tu('s.4c380bd4ba')}><ISettings size={12} /></Link>
       </footer>
     </div>
   );
@@ -303,7 +300,7 @@ function DiffSide({ text, side, other, markup }: { text: string; side: 'left' | 
             <span key={i} className={tokenClassName(t.kind)} data-kind={t.kind}>{t.raw}</span>
           ),
         )}
-        {tokens.some((t) => t.kind === 'add') && <span className="sr-only">есть вставки</span>}
+        {tokens.some((t) => t.kind === 'add') && <span className="sr-only">{tu('s.ecd5f26ee8')}</span>}
       </span>
     );
   }

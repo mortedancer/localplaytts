@@ -1,5 +1,5 @@
 /**
- * pc-run-fixes-6: «Персонаж → Голос → Прослушать → Озвучить сцену» (Yuzi's review §4).
+ * pc-run-fixes-6: «Character → Voice → Listen → Voice the scene» (Yuzi's review §4).
  * Four short screens over an existing project; profiles stay for fine-tuning later.
  */
 import ReferenceTrim from '@/components/ReferenceTrim';
@@ -28,8 +28,9 @@ import VoicePicker, { ReferenceChecks, VoicePreviewButton, draftFromProfile, typ
 import VoiceLibrary from '@/components/VoiceLibrary';
 import { IArrowLeft, IPlay, IPlus, ITrash } from '@/components/Icons';
 import { isGarbleSuspect, linesWord, suggestSpeaker, voiceProblem, voiceSummary } from '@/lib/voice-modes';
+import { t as tu } from '@/i18n';
 
-const STEPS = ['Персонажи', 'Голос', 'Прослушать', 'Озвучить сцену'] as const;
+const steps = () => [tu('s.51a871d714'), tu('s.c6167f6c09'), tu('s.6aa61e4f0a'), tu('s.2682acb257')] as const;
 
 export default function VoiceSetup() {
   const paidGen = usePaidGenerate();
@@ -113,7 +114,7 @@ export default function VoiceSetup() {
       if (step === 1 && to > 1) await saveVoices();
       setStep(to);
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'не удалось сохранить');
+      setMsg(e instanceof Error ? e.message : tu('s.f99bb71585'));
     }
   }
 
@@ -132,7 +133,7 @@ export default function VoiceSetup() {
       await deleteCharacter(id, c.id);
       await load();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'не удалось убрать');
+      setMsg(e instanceof Error ? e.message : tu('s.acbac48c0e'));
     }
   }
 
@@ -147,7 +148,7 @@ export default function VoiceSetup() {
       await load();
     } catch (e) {
       if (e instanceof ReferenceTooLongError) setTrimFor({ cid: c.id, file, info: e.info });
-      else setMsg(e instanceof Error ? e.message : 'ошибка загрузки');
+      else setMsg(e instanceof Error ? e.message : tu('s.228afc8a98'));
     } finally {
       setUploading(null);
     }
@@ -159,7 +160,7 @@ export default function VoiceSetup() {
       setRefChecks((m) => ({ ...m, [c.id]: res }));
       await load();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'не удалось очистить от шума');
+      setMsg(e instanceof Error ? e.message : tu('s.54470771ba'));
     }
   }
 
@@ -186,7 +187,7 @@ export default function VoiceSetup() {
         urls[c.id] = r.url;
         ordered.push(c.id);
       } catch (e) {
-        setMsg(`${c.name}: ${e instanceof Error ? e.message : 'не удалось'}`);
+        setMsg(tu('t.378718c822', { p0: c.name, p1: e instanceof Error ? e.message : tu('s.187b6927c2') }));
       }
     }
     setAllUrls(urls);
@@ -223,18 +224,18 @@ export default function VoiceSetup() {
     setMissing(null);
     setMsg(null);
     try {
-      const job = await paidGen.run(id, 'scene', sceneId ? [sceneId] : [], false, true, 'Озвучить всю сцену');
-      if (!job) { setMsg('Отменено — ничего не отправлено'); return; }
+      const job = await paidGen.run(id, 'scene', sceneId ? [sceneId] : [], false, true, tu('s.5d1a81cf92'));
+      if (!job) { setMsg(tu('s.47bc2e8054')); return; }
       setRunning(true);
       await load();
     } catch (e) {
       const m = missingVoicesOf(e);
       if (m) setMissing(m.characters);
-      else setMsg(e instanceof Error ? e.message : 'не удалось запустить');
+      else setMsg(e instanceof Error ? e.message : tu('s.05c7a5f409'));
     }
   }
 
-  if (!detail) return <div className="page">Загрузка…</div>;
+  if (!detail) return <div className="page">{tu('common.loading')}</div>;
   const notListened = chars.filter((c) => !listened[c.id] && !voiceProblem(c.voice_profile as never)).map((c) => c.name);
   const noVoice = chars.filter((c) => voiceProblem(c.voice_profile as never));
 
@@ -242,10 +243,10 @@ export default function VoiceSetup() {
     <AppShell dataScreen="voice-setup" nav={projectNav(id, detail.project.name)} actions={<DefaultActions />}>
       <div className="page" data-testid="vs-page" style={{ maxWidth: 900 }}>
         {paidGen.dialog}
-        <Link to={`/project/${id}`} className="muted" data-testid="vs-back-project"><IArrowLeft size={12} /> К проекту «{detail.project.name}»</Link>
-        <h2 style={{ margin: '8px 0 0' }}>Голоса для сцены</h2>
+        <Link to={`/project/${id}`} className="muted" data-testid="vs-back-project"><IArrowLeft size={12} /> {tu('s.0298e275cf')}{detail.project.name}»</Link>
+        <h2 style={{ margin: '8px 0 0' }}>{tu('s.a4d5419750')}</h2>
         <div className="vs-steps">
-          {STEPS.map((s, i) => (
+          {steps().map((s, i) => (
             <button key={s} type="button" className={'chip' + (i === step ? ' active' : '')} onClick={() => void go(i)} data-testid={`vs-step-${i}`}>
               {i + 1}. {s}
             </button>
@@ -256,27 +257,27 @@ export default function VoiceSetup() {
 
         {step === 0 && (
           <div data-testid="vs-screen-characters">
-            <p className="muted">Персонажи, которых нашёл разбор. Можно переименовать, убрать лишнего (без реплик) или добавить своего.</p>
+            <p className="muted">{tu('s.613a1ae764')}</p>
             {chars.map((c, i) => (
               <div key={c.id} className="vs-card vs-card-head" data-testid={`vs-char-${i}`}>
                 <span className="dotc" style={{ ['--c' as string]: c.color }} />
-                <input className="field" value={names[c.id] ?? c.name} onChange={(e) => setNames((m) => ({ ...m, [c.id]: e.target.value }))} data-testid={`vs-name-${i}`} aria-label="Имя персонажа" />
+                <input className="field" value={names[c.id] ?? c.name} onChange={(e) => setNames((m) => ({ ...m, [c.id]: e.target.value }))} data-testid={`vs-name-${i}`} aria-label={tu('s.aaf4722c22')} />
                 <span className="muted">{linesWord(countOf(c.id))}</span>
                 {countOf(c.id) === 0 && (
-                  <button className="btn ghost sm" type="button" onClick={() => void removeCharacter(c)} data-testid={`vs-remove-${i}`}><ITrash size={12} /> Убрать</button>
+                  <button className="btn ghost sm" type="button" onClick={() => void removeCharacter(c)} data-testid={`vs-remove-${i}`}><ITrash size={12} /> {tu('s.9c7449bfd1')}</button>
                 )}
               </div>
             ))}
             <div className="vs-card-head">
-              <input className="field" placeholder="Имя нового персонажа" value={newName} onChange={(e) => setNewName(e.target.value)} data-testid="vs-new-name" style={{ maxWidth: 260 }} />
-              <button className="btn sm" type="button" disabled={!newName.trim()} onClick={() => void addCharacter()} data-testid="vs-add"><IPlus size={12} /> Добавить персонажа</button>
+              <input className="field" placeholder={tu('s.2f1c8506ea')} value={newName} onChange={(e) => setNewName(e.target.value)} data-testid="vs-new-name" style={{ maxWidth: 260 }} />
+              <button className="btn sm" type="button" disabled={!newName.trim()} onClick={() => void addCharacter()} data-testid="vs-add"><IPlus size={12} /> {tu('s.f7bf031f27')}</button>
             </div>
           </div>
         )}
 
         {step === 1 && (
           <div data-testid="vs-screen-voice">
-            <p className="muted">У каждого персонажа — один из трёх вариантов. Готовый голос уже подсказан, но его можно сменить и сразу послушать.</p>
+            <p className="muted">{tu('s.c62a97e4aa')}</p>
             {chars.map((c, i) => (
               <div key={c.id} className="vs-card" data-testid={`vs-voice-${i}`}>
                 <div className="vs-card-head"><b>{c.name}</b><span className="muted">{linesWord(countOf(c.id))}</span></div>
@@ -287,7 +288,7 @@ export default function VoiceSetup() {
                   onClick={() => setLibOpen((m) => ({ ...m, [c.id]: !m[c.id] }))}
                   data-testid={`vs-${i}-library-toggle`}
                 >
-                  <IPlay size={12} /> {libOpen[c.id] ? 'Скрыть библиотеку голосов' : 'Библиотека голосов: прослушать и сравнить'}
+                  <IPlay size={12} /> {libOpen[c.id] ? tu('s.be8a351bb4') : tu('s.ff39316d6d')}
                 </button>
                 {libOpen[c.id] && (
                   <VoiceLibrary
@@ -299,7 +300,7 @@ export default function VoiceSetup() {
                       setDrafts((m) => ({ ...m, [c.id]: draftFromProfile(ch.voice_profile as unknown as Record<string, unknown>) }));
                       setListened((m) => ({ ...m, [c.id]: true }));
                       setMsg(null);
-                      setNote(`${c.name}: назначен голос «${label}»`);
+                      setNote(tu('t.90fe9c03c8', { p0: c.name, p1: label }));
                       void load();
                     }}
                   />
@@ -315,7 +316,7 @@ export default function VoiceSetup() {
                   projectId={id}
                   characterId={c.id}
                   hasReference={hasRef(c)}
-                  referenceName={c.voice_profile?.reference_filename || (hasRef(c) ? 'образец загружен' : null)}
+                  referenceName={c.voice_profile?.reference_filename || (hasRef(c) ? tu('s.9a247ec2fb') : null)}
                   onUpload={(f) => void onUpload(c, f)}
                   uploadBusy={uploading === c.id}
                   referenceSlot={hasRef(c) ? (
@@ -324,8 +325,8 @@ export default function VoiceSetup() {
                       {refChecks[c.id]?.warnings?.length ? (
                         <div className="warn" data-testid={`vs-${i}-ref-warning`} style={{ fontSize: 12 }}>
                           {refChecks[c.id]!.warnings.map((w) => <div key={w}>⚠ {w}</div>)}
-                          {refChecks[c.id]!.noisy && <button className="btn sm" type="button" onClick={() => void onDenoise(c)} data-testid={`vs-${i}-denoise`} style={{ marginRight: 6 }}>Очистить от шума</button>}
-                          {refChecks[c.id]!.quiet && <button className="btn sm" type="button" onClick={() => void onNormalize(c)} data-testid={`vs-${i}-normalize`}>Нормализовать громкость</button>}
+                          {refChecks[c.id]!.noisy && <button className="btn sm" type="button" onClick={() => void onDenoise(c)} data-testid={`vs-${i}-denoise`} style={{ marginRight: 6 }}>{tu('s.bb57492159')}</button>}
+                          {refChecks[c.id]!.quiet && <button className="btn sm" type="button" onClick={() => void onNormalize(c)} data-testid={`vs-${i}-normalize`}>{tu('s.d7fc3c0c29')}</button>}
                         </div>
                       ) : null}
                     </div>
@@ -338,9 +339,9 @@ export default function VoiceSetup() {
 
         {step === 2 && (
           <div data-testid="vs-screen-listen">
-            <p className="muted">Одна и та же пробная фраза для всех — так голоса легко сравнить. Не понравилось — «Изменить голос».</p>
+            <p className="muted">{tu('s.27b7bbeaf3')}</p>
             <button className="btn primary" type="button" disabled={listenBusy} onClick={() => void listenAll()} data-testid="vs-listen-all">
-              <IPlay size={12} /> {listenBusy ? 'Готовлю пробные фразы…' : 'Прослушать всех по очереди'}
+              <IPlay size={12} /> {listenBusy ? tu('s.1ca11dbfc5') : tu('s.7991b1bbd4')}
             </button>
             {chars.map((c, i) => {
               const problem = voiceProblem(c.voice_profile as never);
@@ -357,20 +358,20 @@ export default function VoiceSetup() {
                       characterId={c.id}
                       hasReference={hasRef(c)}
                       testId={`vs-listen-${i}`}
-                      label="Прослушать"
+                      label={tu('s.6aa61e4f0a')}
                       compact
                       onListened={() => setListened((m) => ({ ...m, [c.id]: true }))}
                     />
                   )}
-                  <button className="btn ghost sm" type="button" onClick={() => void go(1)} data-testid={`vs-change-${i}`}>Изменить голос</button>
+                  <button className="btn ghost sm" type="button" onClick={() => void go(1)} data-testid={`vs-change-${i}`}>{tu('s.09069114d8')}</button>
                 </div>
               );
             })}
             {noVoice.length > 0 && (
-              <div className="warn" data-testid="vs-no-voice">Без голоса: {noVoice.map((c) => `${c.name} (${voiceProblem(c.voice_profile as never)})`).join(', ')} — их реплики озвучены не будут.</div>
+              <div className="warn" data-testid="vs-no-voice">{tu('s.c49ddade6e')} {noVoice.map((c) => `${c.name} (${voiceProblem(c.voice_profile as never)})`).join(', ')} {tu('s.932de4eb1d')}</div>
             )}
             {notListened.length > 0 && noVoice.length === 0 && (
-              <div className="muted" data-testid="vs-not-listened">Ещё не прослушаны: {notListened.join(', ')}. Можно продолжить и так.</div>
+              <div className="muted" data-testid="vs-not-listened">{tu('s.0455a70600')} {notListened.join(', ')}{tu('s.03bb0b2ac4')}</div>
             )}
           </div>
         )}
@@ -378,38 +379,36 @@ export default function VoiceSetup() {
         {step === 3 && (
           <div data-testid="vs-screen-run">
             {detail.scenes.length > 1 && (
-              <label>Сцена{' '}
+              <label>{tu('s.83c09a9be6')} {' '}
                 <select className="field" value={sceneId} onChange={(e) => setSceneId(e.target.value)} data-testid="vs-scene" style={{ maxWidth: 320 }}>
                   {detail.scenes.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
                 </select>
               </label>
             )}
-            <p className="muted">{detail.scenes.find((s) => s.id === sceneId)?.title ?? 'Сцена'} · {linesWord(sceneLines.length)}. Голоса сохранены в профилях — их можно поправить позже.</p>
+            <p className="muted">{detail.scenes.find((s) => s.id === sceneId)?.title ?? tu('s.83c09a9be6')} · {linesWord(sceneLines.length)}{tu('s.b9b72486d0')}</p>
             {!running && (
               <button className="btn primary" type="button" onClick={() => void runScene()} data-testid="vs-run">
-                <IPlay size={12} /> Применить и озвучить сцену
-              </button>
+                <IPlay size={12} /> {tu('s.a3c03540f5')}</button>
             )}
             {missing && (
               <div className="warn" data-testid="vs-missing" style={{ marginTop: 8 }}>
-                Не задан голос: {missing.map((m) => `${m.name} — ${m.problem}`).join('; ')}.{' '}
-                <button className="btn sm" type="button" onClick={() => void go(1)}>Изменить голос</button>
+                {tu('s.9daa27a3fd')} {missing.map((m) => `${m.name} — ${m.problem}`).join('; ')}.{' '}
+                <button className="btn sm" type="button" onClick={() => void go(1)}>{tu('s.09069114d8')}</button>
               </div>
             )}
             {running && (
               <div data-testid="vs-progress">
                 <div className="vs-progress"><div style={{ width: `${sceneLines.length ? (100 * doneCount) / sceneLines.length : 0}%` }} /></div>
-                <div data-testid="vs-progress-text">{finished ? 'Готово' : 'Озвучиваю сцену…'} {doneCount} из {sceneLines.length}</div>
+                <div data-testid="vs-progress-text">{finished ? tu('s.398c7d4f7b') : tu('s.3de4bf7815')} {doneCount} {tu('s.beed168817')} {sceneLines.length}</div>
                 {finished && (
                   <>
                     {errors > 0 && (
                       <div className="warn" data-testid="vs-errors">
-                        {garble > 0 ? `Подозрение на брак: ${linesWord(garble)}. ` : ''}{errors > garble ? `Ошибки: ${errors - garble}. ` : ''}Посмотрите в редакторе — фильтр «Брак».
-                      </div>
+                        {garble > 0 ? tu('t.e5a836016a', { p0: linesWord(garble) }) : ''}{errors > garble ? tu('t.98b2f07583', { p0: errors - garble }) : ''}{tu('s.9ec04a3d0f')}</div>
                     )}
                     <div className="vs-actions" style={{ justifyContent: 'flex-start' }}>
-                      <button className="btn primary" type="button" onClick={() => nav(`/project/${id}/timeline`)} data-testid="vs-open-timeline">Открыть таймлайн</button>
-                      <button className="btn" type="button" onClick={() => nav(`/project/${id}${errors ? '?filter=garble' : ''}`)} data-testid="vs-open-editor">Открыть редактор</button>
+                      <button className="btn primary" type="button" onClick={() => nav(`/project/${id}/timeline`)} data-testid="vs-open-timeline">{tu('s.622bd524f6')}</button>
+                      <button className="btn" type="button" onClick={() => nav(`/project/${id}${errors ? '?filter=garble' : ''}`)} data-testid="vs-open-editor">{tu('s.f5f69b734d')}</button>
                     </div>
                   </>
                 )}
@@ -419,8 +418,8 @@ export default function VoiceSetup() {
         )}
 
         <div className="vs-actions">
-          <button className="btn ghost" type="button" onClick={() => (step === 0 ? nav(`/project/${id}`) : void go(step - 1))} data-testid="vs-prev">← Назад</button>
-          {step < 3 && <button className="btn primary" type="button" onClick={() => void go(step + 1)} data-testid="vs-next">Далее →</button>}
+          <button className="btn ghost" type="button" onClick={() => (step === 0 ? nav(`/project/${id}`) : void go(step - 1))} data-testid="vs-prev">{tu('s.9c760a40b5')}</button>
+          {step < 3 && <button className="btn primary" type="button" onClick={() => void go(step + 1)} data-testid="vs-next">{tu('s.5b731413e3')}</button>}
         </div>
       </div>
     </AppShell>

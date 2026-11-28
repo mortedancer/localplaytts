@@ -12,9 +12,9 @@ describe('displayWinPath', () => {
     expect(displayWinPath(doubled)).toBe(String.raw`D:\models\Qwen3-TTS`);
   });
 
-  it('builds the «По умолчанию» hint with single backslashes', () => {
+  it('builds the «Default» hint with single backslashes', () => {
     const hint = defaultPathHint(String.raw`D:\models\Qwen3-TTS\Qwen3-TTS-12Hz-1.7B-CustomVoice`);
-    expect(hint).toBe(String.raw`По умолчанию D:\models\Qwen3-TTS\Qwen3-TTS-12Hz-1.7B-CustomVoice`);
+    expect(hint).toBe(String.raw`Default D:\models\Qwen3-TTS\Qwen3-TTS-12Hz-1.7B-CustomVoice`);
     expect(hint.includes('\\\\')).toBe(false);
   });
 });

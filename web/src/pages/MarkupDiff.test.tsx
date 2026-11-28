@@ -39,7 +39,7 @@ describe('MarkupDiff', () => {
     expect(await screen.findByText('[устало]')).toBeInTheDocument();
     const tag = screen.getByText('[устало]');
     expect(tag.className).toMatch(/mk-emotion/);
-    expect(screen.getByText(/Факт:/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Принять всё/ })).toBeInTheDocument();
+    expect(screen.getByText(/Actual:/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Accept all/ })).toBeInTheDocument();
   });
 });

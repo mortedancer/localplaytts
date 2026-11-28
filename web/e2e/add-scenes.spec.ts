@@ -33,12 +33,12 @@ test('append scenes after scene 1, existing takes survive; replace is guarded', 
   await page.getByTestId('add-scenes-after').selectOption(scenes[0].id);
   // replace shows what would be lost and stays disabled until confirmed
   await page.getByTestId('add-scenes-mode-replace').check();
-  await expect(page.getByTestId('add-scenes-replace-warn')).toContainText('озвучено 3');
+  await expect(page.getByTestId('add-scenes-replace-warn')).toContainText('voiced 3');
   await expect(page.getByTestId('add-scenes-apply')).toBeDisabled();
   await page.getByTestId('add-scenes-mode-append').check();
   await page.getByTestId('add-scenes-apply').click();
   await expect(page.getByTestId('add-scenes')).toHaveCount(0);
-  await expect(page.getByTestId('editor-toast')).toContainText('Прежние сцены и дубли не тронуты');
+  await expect(page.getByTestId('editor-toast')).toContainText('Existing scenes and takes were left unchanged');
 
   const titles = (await j<Array<{ title: string }>>(`/api/v1/projects/${pid}/scenes`)).map((s) => s.title);
   expect(titles).toEqual(['Сцена 1', 'Сцена 3', 'Сцена 2']);

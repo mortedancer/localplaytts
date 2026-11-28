@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/api/client';
 import type { XAIRequestLog } from '@/types/models';
-import { XAI_MODE_LABEL } from '@/types/models';
+import { xaiModeLabels } from '@/types/models';
 import { IKey, ICheck, IDownload, IWarn } from '@/components/Icons';
 import { formatUsd, formatTokens, maskKey } from '@/lib/format';
 import { entryCost, monthSpend, modeShare, spendByDay } from '@/lib/xai-spend';
@@ -10,6 +10,7 @@ import { isKeyFullyMasked } from '@/lib/xai-cost';
 import { useAppState } from '@/store/AppState';
 import { getPublicSettings, patchRawSettings } from '@/api/xai-flow';
 import { logTokenTotals } from '@/lib/xai-tokens';
+import { t as tu } from '@/i18n';
 
 export default function XaiTab() {
   const { settings, patchSettings, refreshSettings } = useAppState();
@@ -45,7 +46,7 @@ export default function XaiTab() {
   const maxBar = Math.max(0, ...daily.map((d) => d.usd));
   const hasSpend = logs.length > 0 && daily.some((d) => d.usd > 0);
 
-  if (!settings) return <div>Загрузка…</div>;
+  if (!settings) return <div>{tu('common.loading')}</div>;
   const preview = settings.key_preview || maskKey();
 
   async function saveKey() {
@@ -70,20 +71,20 @@ export default function XaiTab() {
   return (
     <div>
       <div className="panel" style={{ marginBottom: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><IKey /> <b>API ключ</b></div>
-        <div className="muted" style={{ margin: '4px 0 8px' }}>Ключ берётся из data/secrets/xai_key (если задан) или из переменной XAI_API_KEY. Значение ключа никогда не показывается.</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><IKey /> <b>{tu('s.6c2c9d61a9')}</b></div>
+        <div className="muted" style={{ margin: '4px 0 8px' }}>{tu('s.c6bc5dc84a')}</div>
         <div className="key-row">
           <input
             type="password"
             autoComplete="off"
-            placeholder={settings.key_configured ? preview : 'Вставьте ключ'}
+            placeholder={settings.key_configured ? preview : tu('s.dbf8bbe621')}
             value={draftKey}
             onChange={(e) => setDraftKey(e.target.value)}
-            aria-label="API ключ"
+            aria-label={tu('s.6c2c9d61a9')}
             data-testid="xai-key-input"
           />
           <button className="btn primary" type="button" onClick={() => void (draftKey ? saveKey() : api.verifyXaiKey().then((r) => setVerify(r.label)))}>
-            {draftKey ? 'Сохранить ключ' : 'Проверить ключ'}
+            {draftKey ? tu('s.d3719f25bc') : tu('s.9ffdf31e11')}
           </button>
         </div>
         {verify ? <div className="key-ok" data-testid="xai-key-status"><ICheck size={14} /> {verify}</div> : null}
@@ -93,8 +94,8 @@ export default function XaiTab() {
       <div className="settings-grid">
         <div className="panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <b>Включить модуль авторазметки</b>
-            <div className="muted">Автоматическая разметка текста через xAI Grok</div>
+            <b>{tu('s.9c87ba7dd6')}</b>
+            <div className="muted">{tu('s.64c6af42d2')}</div>
           </div>
           <label className="switch">
             <input type="checkbox" checked={settings.module_enabled} onChange={(e) => void patchSettings({ module_enabled: e.target.checked })} />
@@ -102,27 +103,22 @@ export default function XaiTab() {
           </label>
         </div>
         <div className="panel">
-          <b>Лимиты и пороги</b>
+          <b>{tu('s.572fae0079')}</b>
           <div className="limits" style={{ marginTop: 10 }}>
-            <label>Дневной бюджет
-              <input type="number" step="0.01" value={settings.daily_budget_usd} onChange={(e) => void patchSettings({ daily_budget_usd: +e.target.value })} />
-              <span className="muted">USD · сутки по локальному времени (Europe/Moscow, настройка xai_timezone)</span>
+            <label>{tu('s.117655a529')}<input type="number" step="0.01" value={settings.daily_budget_usd} onChange={(e) => void patchSettings({ daily_budget_usd: +e.target.value })} />
+              <span className="muted">{tu('s.ef21225f73')}</span>
             </label>
-            <label>Бюджет проекта
-              <input type="number" step="0.01" value={settings.project_budget_usd} onChange={(e) => void patchSettings({ project_budget_usd: +e.target.value })} />
+            <label>{tu('s.842fe7c875')}<input type="number" step="0.01" value={settings.project_budget_usd} onChange={(e) => void patchSettings({ project_budget_usd: +e.target.value })} />
               <span className="muted">USD</span>
             </label>
-            <label>Порог подтверждения (токены)
-              <input type="number" value={settings.confirm_threshold_tokens} onChange={(e) => void patchSettings({ confirm_threshold_tokens: +e.target.value })} />
-              <span className="muted">Запросить подтверждение при превышении токенов в одном запросе.</span>
+            <label>{tu('s.f36d9672c4')}<input type="number" value={settings.confirm_threshold_tokens} onChange={(e) => void patchSettings({ confirm_threshold_tokens: +e.target.value })} />
+              <span className="muted">{tu('s.7f5ab653c6')}</span>
             </label>
-            <label>Порог подтверждения (USD)
-              <input type="number" step="0.01" value={settings.confirm_threshold_usd} onChange={(e) => void patchSettings({ confirm_threshold_usd: +e.target.value })} />
-              <span className="muted">Подтверждение, если оценка стоимости достигнет этого порога (или токенов — что раньше).</span>
+            <label>{tu('s.ea7f23de01')}<input type="number" step="0.01" value={settings.confirm_threshold_usd} onChange={(e) => void patchSettings({ confirm_threshold_usd: +e.target.value })} />
+              <span className="muted">{tu('s.a2b51393c5')}</span>
             </label>
-            <label>Не спрашивать короче (токены)
-              <input type="number" value={settings.skip_confirm_below_tokens} onChange={(e) => void patchSettings({ skip_confirm_below_tokens: +e.target.value })} />
-              <span className="muted">0 — спрашивать всегда. Диалог не показывается, если оценка ниже этого числа.</span>
+            <label>{tu('s.16958013b3')}<input type="number" value={settings.skip_confirm_below_tokens} onChange={(e) => void patchSettings({ skip_confirm_below_tokens: +e.target.value })} />
+              <span className="muted">{tu('s.f1a429a772')}</span>
             </label>
             <label className="check">
               <input
@@ -133,8 +129,7 @@ export default function XaiTab() {
                   void patchRawSettings({ xai_expand_split_long_lines: e.target.checked });
                 }}
               />
-              Разбивать длинные реплики в режиме «дорасширение» (выключено по умолчанию)
-            </label>
+              {tu('s.6d5d377dc3')}</label>
             <label className="check">
               <input
                 type="checkbox"
@@ -145,11 +140,9 @@ export default function XaiTab() {
                   void patchRawSettings({ xai_full_auto_expand: e.target.checked });
                 }}
               />
-              Автодорасширение после «Полной» разметки, если мало ударений/эмоций (второй платный запрос; только если его цена ниже порога подтверждения)
-            </label>
+              {tu('s.e807436325')}</label>
             {splitOn && (
-              <label>Порог длины реплики (символы)
-                <input
+              <label>{tu('s.e2822b58ba')}<input
                   type="number"
                   value={splitMax}
                   onChange={(e) => {
@@ -167,10 +160,10 @@ export default function XaiTab() {
       <div className="settings-grid" style={{ marginTop: 12, gridTemplateColumns: '1.1fr 0.8fr 0.8fr' }}>
         <div className="panel">
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <b>Статистика расходов (деньги)</b>
+            <b>{tu('s.ae18423232')}</b>
             <select value={range} onChange={(e) => setRange(e.target.value)}>
-              <option value="7d">7 дней</option>
-              <option value="30d">30 дней</option>
+              <option value="7d">{tu('s.e65da6ce30')}</option>
+              <option value="30d">{tu('s.fb925c5d79')}</option>
             </select>
           </div>
           {hasSpend ? (
@@ -184,11 +177,11 @@ export default function XaiTab() {
               ))}
             </div>
           ) : (
-            <div className="muted empty-chart" data-testid="spend-empty">нет запросов</div>
+            <div className="muted empty-chart" data-testid="spend-empty">{tu('s.5144d7871c')}</div>
           )}
         </div>
         <div className="panel">
-          <b>Распределение по режимам</b>
+          <b>{tu('s.4f68e4bb26')}</b>
           {modes.length && hasSpend ? (
             <div className="donut-wrap" style={{ marginTop: 12 }}>
               <Donut slices={modes} />
@@ -202,11 +195,11 @@ export default function XaiTab() {
               </ul>
             </div>
           ) : (
-            <div className="muted empty-chart" style={{ marginTop: 12 }}>нет запросов</div>
+            <div className="muted empty-chart" style={{ marginTop: 12 }}>{tu('s.5144d7871c')}</div>
           )}
         </div>
         <div className="panel">
-          <div className="muted">Всего потрачено за месяц</div>
+          <div className="muted">{tu('s.68f9e7703e')}</div>
           {logs.length ? (
             <>
               <div className="cost-num" style={{ fontSize: 28 }}>{formatUsd(month.total)} USD</div>
@@ -214,30 +207,30 @@ export default function XaiTab() {
               {month.points.some((n) => n > 0) ? <Sparkline points={month.points} /> : null}
             </>
           ) : (
-            <div className="muted empty-chart" style={{ marginTop: 12 }}>нет запросов</div>
+            <div className="muted empty-chart" style={{ marginTop: 12 }}>{tu('s.5144d7871c')}</div>
           )}
         </div>
       </div>
 
       <div className="panel" style={{ marginTop: 12 }} id="journal">
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-          <b>История запросов</b>
-          <button className="btn sm" type="button" onClick={() => void exportCsv()}><IDownload size={13} /> Экспорт CSV</button>
+          <b>{tu('s.8901e4a299')}</b>
+          <button className="btn sm" type="button" onClick={() => void exportCsv()}><IDownload size={13} /> {tu('s.8ef2fb6d35')}</button>
         </div>
         {logs.length === 0 ? (
-          <div className="muted" data-testid="journal-empty">нет запросов</div>
+          <div className="muted" data-testid="journal-empty">{tu('s.5144d7871c')}</div>
         ) : (
           <table className="job-table">
             <thead>
               <tr>
-                <th>Дата и время</th><th>Режим</th><th>prompt_tokens</th><th>completion_tokens</th><th title="prompt + completion + reasoning">Всего (с рассуждениями)</th><th>Стоимость (USD)</th><th>Статус</th>
+                <th>{tu('s.0011621b7a')}</th><th>{tu('s.ff0fbd56f4')}</th><th>prompt_tokens</th><th>completion_tokens</th><th title="prompt + completion + reasoning">{tu('s.fdd4b4731d')}</th><th>{tu('s.0f57f86432')}</th><th>{tu('s.f7f293b5c5')}</th>
               </tr>
             </thead>
             <tbody>
               {logs.map((r) => (
                 <tr key={r.id}>
                   <td>{formatRuDateTime(r.timestamp)}</td>
-                  <td><span className="tag">{XAI_MODE_LABEL[r.mode] || r.mode}</span></td>
+                  <td><span className="tag">{xaiModeLabels()[r.mode] || r.mode}</span></td>
                   <td>{formatTokens(r.prompt_tokens)}</td>
                   <td>{formatTokens(r.completion_tokens)}</td>
                   <td data-testid="journal-total-tokens">{formatTokens(logTokenTotals(r).total)}</td>
@@ -257,20 +250,19 @@ export default function XaiTab() {
       <div className="warn-banner" data-testid="xai-privacy-banner">
         <IWarn />
         <div>
-          <b>Важно: данные покидают ваш компьютер.</b> При использовании модуля авторазметки текст запроса отправляется в xAI (США) для обработки. Не отправляйте конфиденциальные или чувствительные данные.
-        </div>
-        <a href="https://x.ai" target="_blank" rel="noreferrer" className="btn sm ghost">Подробнее о приватности</a>
+          <b>{tu('s.9c10412adf')}</b> {tu('s.de7ab694c6')}</div>
+        <a href="https://x.ai" target="_blank" rel="noreferrer" className="btn sm ghost">{tu('s.cb8337807b')}</a>
       </div>
     </div>
   );
 }
 
 function statusLabel(status: string): string {
-  if (status === 'error') return 'Ошибка';
-  if (status === 'partial') return 'Частично';
-  if (status === 'pending' || status === 'pending_confirm') return 'Ожидает';
-  if (status === 'rejected') return 'Отклонён';
-  return 'Успешно';
+  if (status === 'error') return tu('s.72aecd9ad8');
+  if (status === 'partial') return tu('s.804e2540c3');
+  if (status === 'pending' || status === 'pending_confirm') return tu('s.db99ff5ca9');
+  if (status === 'rejected') return tu('s.4909c5ca0e');
+  return tu('s.503d1c9809');
 }
 
 function Donut({ slices }: { slices: { pct: number; color: string; label: string }[] }) {

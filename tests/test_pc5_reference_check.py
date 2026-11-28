@@ -3,7 +3,7 @@ error when a character's lines keep coming out as silence.
 
 pc_run_2711c §11.4: КИРА's reference was replaced by a 13.3 s clip at RMS −36.5 dBFS (peak
 −20 dBFS); the Base clone returned 0.16 s of silence (−93 dBFS) for every line, 3 attempts
-each, and the error said only «слишком короткий / почти тишина».
+each, and the error said only «too short / almost silence».
 """
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ def test_kira_reference_is_flagged_quiet(tmp_path):
     chk = refcheck.check_file(_kira_wav(tmp_path / "kira.wav"))
     assert chk["quiet"] and not chk["ok"]
     assert abs(chk["rms_dbfs"] + 36.5) < 0.2 and chk["duration_sec"] == 13.3
-    assert any("тихий" in w and "-36.5" in w for w in chk["warnings"])
+    assert any("quiet" in w and "-36.5" in w for w in chk["warnings"])
 
 
 def test_normal_reference_passes(tmp_path):
@@ -68,7 +68,7 @@ def test_normalize_reaches_target_without_clipping():
 
 def test_short_and_silent_references_warn():
     chk = refcheck.check([0] * (SR * 2), SR)
-    assert any("длина" in w for w in chk["warnings"]) and any("почти нет речи" in w for w in chk["warnings"])
+    assert any("reference length" in w for w in chk["warnings"]) and any("almost no speech" in w for w in chk["warnings"])
 
 
 # --- API: upload / check / normalize ---------------------------------------------------------
@@ -173,11 +173,11 @@ def test_quiet_reference_every_line_silent_error_points_to_reference(data_dir, t
         errs = _errors(c, pid, kira)
         assert len(errs) == 3
         for e in errs:
-            assert "почти тишина" in e or "слишком короткий" in e
-            assert "Проверьте референс голоса" in e and "тихий" in e and "КИРА" in e.upper()
-        assert "Уже 3 реплик" in errs[-1] or "Уже 3 реплик" in "".join(errs)
+            assert "almost silence" in e or "too short" in e
+            assert "Check the voice reference" in e and "quiet" in e and "КИРА" in e.upper()
+        assert "Already 3 lines" in errs[-1] or "Already 3 lines" in "".join(errs)
         logs = c.get("/api/v1/queue/state").json()["logs"]
-        assert any(x["level"] == "WARN" and "референс" in x["message"] for x in logs)
+        assert any(x["level"] == "WARN" and "reference" in x["message"] for x in logs)
 
 
 def test_loud_reference_silent_lines_streak_hint(data_dir, tmp_path):
@@ -192,10 +192,10 @@ def test_loud_reference_silent_lines_streak_hint(data_dir, tmp_path):
         assert len(errs) == 3
         # pc-run-fixes-6 (do_utra #3): the reference passed the check → not «Проверьте референс»
         # first; the first advice is to voice again (a new seed), the streak is still told.
-        assert not any(e.startswith("Проверьте референс") for e in errs)
-        assert all(e.startswith(("Короткая реплика", "Озвучьте реплику ещё раз")) for e in errs)
-        assert all("новый seed" in e for e in errs)
-        assert any("Уже 2 реплик" in e for e in errs) and any("Уже 3 реплик" in e for e in errs)
+        assert not any(e.startswith("Check the voice reference") for e in errs)
+        assert all(e.startswith(("Short line", "Voice the line again")) for e in errs)
+        assert all("new seed" in e for e in errs)
+        assert any("Already 2 lines" in e for e in errs) and any("Already 3 lines" in e for e in errs)
 
 
 def test_no_reference_hint_for_ordinary_quality_errors(data_dir):
@@ -210,4 +210,4 @@ def test_no_reference_hint_for_ordinary_quality_errors(data_dir):
         pid, chars = _project(c, "КИРА: Сколько?\n")
         _run(c, pid, "character", [chars["КИРА"]["id"]])
         errs = _errors(c, pid, chars["КИРА"]["id"])
-        assert errs and all("референс" not in e for e in errs)
+        assert errs and all("reference" not in e.lower() for e in errs)

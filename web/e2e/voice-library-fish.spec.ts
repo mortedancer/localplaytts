@@ -74,7 +74,7 @@ test('profile: preview 3 Fish voices, assign one in 1 click, the line is voiced 
     await expect(page.getByTestId(`char-lib-compare-audio-${i}`)).toHaveAttribute('src', /\/api\/v1\/tts\/preview\/f-/);
   }
   await expect(page.getByTestId('char-lib-compare').locator('audio')).toHaveCount(3);
-  await expect(page.getByTestId('char-lib-note')).toContainText('Runpod');
+  await expect(page.getByTestId('char-lib-note')).toContainText('RunPod');
   // every preview is playable audio
   for (let i = 0; i < 3; i++) {
     const src = await page.getByTestId(`char-lib-compare-audio-${i}`).getAttribute('src');
@@ -85,7 +85,7 @@ test('profile: preview 3 Fish voices, assign one in 1 click, the line is voiced 
 
   await page.getByTestId('char-lib-compare-assign-1').click();                      // action 4: 1 click
   await expect(page.getByTestId('char-msg')).toContainText('Анна — звонкая');
-  await expect(page.getByTestId('char-voice-summary')).toHaveText('Голос Fish · Анна — звонкая');
+  await expect(page.getByTestId('char-voice-summary')).toHaveText('Fish voice · Анна — звонкая');
   await expect(page.getByTestId('char-lib-current-fish-fish-anna-bright')).toBeVisible();
   const ch = await j<{ voice_profile: Record<string, unknown> }>(`/api/v1/projects/${proj.id}/characters/${anna.id}`);
   expect(ch.voice_profile).toMatchObject({ mode: 'fish_design', backend: 'runpod_fish', fish_voice_id: 'fish-anna-bright', seed: 1202 });
@@ -95,7 +95,7 @@ test('profile: preview 3 Fish voices, assign one in 1 click, the line is voiced 
   await expect(page.getByTestId('gen-confirm')).toBeVisible();
   await expect(page.getByTestId('gen-confirm-jobs')).toContainText('1');
   await page.getByTestId('gen-confirm-ok').click();                                 // action 6: confirm the price
-  await expect(page.getByTestId('char-msg')).toContainText('поставлена в очередь');
+  await expect(page.getByTestId('char-msg')).toContainText('has been queued');
   await expect.poll(async () => {
     const ls = await j<Array<{ character_id: string; status: string }>>(`/api/v1/projects/${proj.id}/lines`);
     return ls.find((l) => l.character_id === anna.id)?.status;

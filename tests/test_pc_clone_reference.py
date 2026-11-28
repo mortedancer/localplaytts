@@ -155,7 +155,7 @@ def test_missing_reference_is_a_readable_error(tmp_path, monkeypatch, qwen_with_
         job = client.post("/api/v1/projects/%s/generate" % pid, json={"scope": "line", "target_ids": [lid]}).json()
         done = _wait(client, job["id"])
     assert done["status"] == "error"
-    assert "референса не найден" in (done.get("error") or "")
+    assert "Reference file not found" in (done.get("error") or "")
     assert "FileNotFoundError" not in (done.get("error") or "")
     assert fake.calls == []
 

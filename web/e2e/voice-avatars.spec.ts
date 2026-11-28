@@ -62,7 +62,7 @@ test('upload in the library, assign, the role and the line card show the photo',
 
   await page.goto(`/project/${pid}/character/${cid}`);
   await expect(page.getByTestId('char-avatar-img')).toHaveAttribute('src', /\/avatar/);
-  await expect(page.getByTestId('character-page')).toContainText('фото голоса');
+  await expect(page.getByTestId('character-page')).toContainText('voice photo');
   await shot(page, '04_voice_avatar_role');
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -84,7 +84,7 @@ test('upload in the library, assign, the role and the line card show the photo',
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/project/${pid}/character/${cid}`);
   await page.getByTestId('char-avatar-file').setInputFiles(path.join(FIX, 'blue.jpg'));
-  await expect(page.getByText('своё фото персонажа')).toBeVisible();
+  await expect(page.getByText('the character’s own photo')).toBeVisible();
   const srcAfter = await page.getByTestId('char-avatar-img').getAttribute('src');
   expect(srcAfter).toMatch(/\/characters\/.*\/avatar/);
 });

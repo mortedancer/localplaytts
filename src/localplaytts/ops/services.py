@@ -1,6 +1,8 @@
 """Start / stop / status / logs / gpu-unload for api, web (preview) and dev."""
 from __future__ import annotations
 
+from localplaytts.i18n import t
+
 import json
 import os
 import signal
@@ -119,10 +121,10 @@ def service_status(ctx: ManageContext, name: str, host: str, port: int) -> Dict[
         if belongs_to_project(listener, ctx.root, expected_hint=name):
             state = "running"
             pid = listener
-            note = "процесс наш, но pid-файл отсутствует"
+            note = t("ops.b563190b56")
         else:
             state = "foreign"
-            note = "порт занят чужим процессом %s" % describe_foreign(listener)
+            note = t("ops.da8450e384") % describe_foreign(listener)
     return {
         "name": name,
         "host": host,
@@ -137,9 +139,9 @@ def service_status(ctx: ManageContext, name: str, host: str, port: int) -> Dict[
 
 def format_status_line(info: Dict[str, Any]) -> str:
     state_ru = {
-        "running": "запущен",
-        "stopped": "остановлен",
-        "foreign": "порт занят (чужой процесс)",
+        "running": t("ops.db1a92afe4"),
+        "stopped": t("ops.037aac4ca4"),
+        "foreign": t("ops.35f08edb3b"),
     }.get(info["state"], info["state"])
     bits = [
         "%-4s" % info["name"],
@@ -249,11 +251,11 @@ def maybe_build_web(ctx: ManageContext, api_url: str, lines: List[str]) -> int:
         try:
             prev = json.loads(stamp_path.read_text(encoding="utf-8"))
             if prev == stamp:
-                lines.append("web: сборка актуальна (commit %s, API %s)" % (commit[:12] if commit else "—", api_url))
+                lines.append(t("ops.5f416998fe") % (commit[:12] if commit else "—", api_url))
                 return 0
         except (OSError, ValueError):
             pass
-    lines.append("web: собираю интерфейс (VITE_API_URL=%s)" % api_url)
+    lines.append(t("ops.d25f99ee3b") % api_url)
     env = _base_env(ctx)
     env["VITE_API_URL"] = api_url
     npm = "npm.cmd" if os.name == "nt" else "npm"
@@ -306,10 +308,10 @@ def start_service(
         meta = read_meta(ctx, name)
         running_port = int(meta.get("port") or port)
         if running_port == port:
-            out.append("%s уже запущен (pid=%s, %s:%s)" % (name, existing, host, running_port))
+            out.append(t("ops.36a3daac2c") % (name, existing, host, running_port))
             return 0
         out.append(
-            "%s уже запущен на порту %s (pid=%s). Сначала stop, затем start --port %s."
+            t("ops.d89334182c")
             % (name, running_port, existing, port)
         )
         return 1
@@ -318,13 +320,11 @@ def start_service(
     if listener is not None or not port_is_free(host, port):
         pid = listener or port_listener_pid(port, host=host)
         if pid and belongs_to_project(pid, ctx.root, expected_hint=name):
-            out.append("%s уже слушает %s:%s (pid=%s)" % (name, host, port, pid))
+            out.append(t("ops.b936c402a6") % (name, host, port, pid))
             return 0
-        who = describe_foreign(pid) if pid else "неизвестный процесс"
+        who = describe_foreign(pid) if pid else t("ops.b66e64220f")
         out.append(
-            "Не могу занять порт %s: его держит чужой процесс %s. "
-            "Укажите свободный порт, например: python scripts/manage.py start %s --port <порт>. "
-            "Запрещённые порты: %s."
+            (t("ops.afee47af21") + t("ops.ca4290f752") + t("ops.ed2a1ac221"))
             % (port, who, name, FORBIDDEN_PORT_HINT)
         )
         return 3
@@ -351,7 +351,7 @@ def start_service(
             env["LOCALPLAYTTS_WEB_PORT"] = str(port)
             code = maybe_build_web(ctx, api_url, out)
             if code != 0:
-                out.append("сборка web завершилась с кодом %s" % code)
+                out.append(t("ops.ee474b74a4") % code)
                 return code
             cmd = _web_cmd(ctx, port, dev=False)
         else:
@@ -360,10 +360,10 @@ def start_service(
         cwd = ctx.root / "web"
         hint = "vite"
         if not (cwd / "node_modules").is_dir():
-            out.append("в web/ нет node_modules; сначала выполните manage deploy --cpu (npm ci)")
+            out.append(t("ops.dd7427db35"))
             return 1
 
-    out.append("запускаю %s: %s" % (name, " ".join(cmd)))
+    out.append(t("ops.e67a750472") % (name, " ".join(cmd)))
     pid = _popen(cmd, cwd=cwd, log_path=ctx.log_path(name), env=env)
     write_pid(ctx.pid_path(name), pid)
     write_meta(
@@ -391,10 +391,10 @@ def start_service(
         # Process may have exited immediately.
         if not process_exists(pid):
             _forget(ctx, name)
-            out.append("%s не запустился (процесс pid=%s сразу завершился). Последние строки лога:" % (name, pid))
+            out.append(t("ops.ace1762b3c") % (name, pid))
             out.extend(_tail(ctx.log_path(name), 30))
             return 1
-        out.append("%s pid=%s слушает, но health-проверка не прошла за отведённое время. См. %s" % (name, pid, ctx.log_path(name)))
+        out.append(t("ops.1856f11175") % (name, pid, ctx.log_path(name)))
         return 1
     if name != "api":
         # D2: npm (Windows: cmd.exe /c npm.cmd) is only a wrapper; store the real node/vite pid
@@ -405,9 +405,9 @@ def start_service(
             meta = read_meta(ctx, name)
             meta.update({"pid": listener, "wrapper_pid": pid, "tree": process_tree(pid)})
             write_meta(ctx, name, meta)
-            out.append("%s запущен pid=%s (обёртка npm pid=%s) на %s" % (name, listener, pid, url))
+            out.append(t("ops.07ed68710b") % (name, listener, pid, url))
             return 0
-    out.append("%s запущен pid=%s на %s" % (name, pid, url))
+    out.append(t("ops.e69570035f") % (name, pid, url))
     return 0
 
 
@@ -436,7 +436,7 @@ def find_own_listener(
         hint = "localplaytts" if name == "api" else "vite"
         if belongs_to_project(pid, ctx.root, expected_hint=hint):
             return pid, p, notes
-        notes.append("порт %s держит чужой процесс %s — не трогаю" % (p, describe_foreign(pid)))
+        notes.append(t("ops.3b5df2445a") % (p, describe_foreign(pid)))
     return None, None, notes
 
 
@@ -445,7 +445,7 @@ def _backend_note(ctx: ManageContext, env: Dict[str, str]) -> str:
     from localplaytts.config import TTS_BACKEND_ENV
 
     if env.get(TTS_BACKEND_ENV):
-        return "api: TTS-бэкенд %s (из переменной окружения %s — она важнее настроек)" % (
+        return t("ops.cc0c0bdd33") % (
             env[TTS_BACKEND_ENV], TTS_BACKEND_ENV)
     saved = ""
     path = Path(ctx.data_dir) / "settings.json"
@@ -454,8 +454,8 @@ def _backend_note(ctx: ManageContext, env: Dict[str, str]) -> str:
     except (OSError, ValueError):
         saved = ""
     if saved:
-        return "api: TTS-бэкенд %s (из настроек %s)" % (saved, path)
-    return "api: TTS-бэкенд mock (не выбран; выбрать: manage start api --backend qwen или Настройки)"
+        return t("ops.24cc461547") % (saved, path)
+    return t("ops.f6cd90bd04")
 
 
 def stop_service(
@@ -471,17 +471,17 @@ def stop_service(
     stale = pid is not None and not process_exists(pid)
     if stale:
         _forget(ctx, name)
-        out.append("%s: устаревший pid-файл %s удалён" % (name, pid))
+        out.append(t("ops.bd68452dc0") % (name, pid))
     if pid is None or stale:
         # pc-run-fixes #6: no pid file (started by hand / pid file lost) — find our own
         # process by its port; never touch a foreign one.
         own, own_port, notes = find_own_listener(ctx, name, host=host, port=port)
         out.extend(notes)
         if own is None:
-            out.append("%s уже остановлен (нет pid-файла, на портах %s нашего процесса нет)"
+            out.append(t("ops.1e3f7d2185")
                        % (name, ", ".join(str(p) for p in candidate_ports(ctx, name, port)) or "—"))
             return 0
-        out.append("%s: pid-файла нет, найден наш процесс pid=%s на порту %s — останавливаю"
+        out.append(t("ops.e08093d5ca")
                    % (name, own, own_port))
         if found is not None:
             found["port"] = own_port
@@ -489,8 +489,7 @@ def stop_service(
     hint = str(read_meta(ctx, name).get("hint") or name)
     if not owned_tree(ctx, pid, hint):
         out.append(
-            "Отказ: pid %s из файла %s не принадлежит этому проекту (командная строка: %s). "
-            "Чужие процессы не останавливаю."
+            (t("ops.afb7a16d7b") + t("ops.2c785163ce"))
             % (pid, ctx.pid_path(name), process_cmdline(pid) or "—")
         )
         # Leave the pid file; operator must inspect. Do not kill.
@@ -528,7 +527,7 @@ def _stop_pid(ctx: ManageContext, name: str, pid: int, out: List[str],
         time.sleep(0.3)
     alive = [p for p in pids if process_exists(p)]
     if alive:
-        out.append("не удалось остановить %s pid=%s" % (name, ", ".join(str(p) for p in alive)))
+        out.append(t("ops.2796376ef7") % (name, ", ".join(str(p) for p in alive)))
         return 1
     _forget(ctx, name)
     if port:
@@ -537,7 +536,7 @@ def _stop_pid(ctx: ManageContext, name: str, pid: int, out: List[str],
         while time.time() < deadline and port_listener_pid(port, host=host) is not None:
             time.sleep(0.15)
     extra = [p for p in pids if p != pid]
-    out.append("%s остановлен (был pid=%s%s)" % (name, pid, ("; дерево: %s" % ", ".join(str(p) for p in extra)) if extra else ""))
+    out.append(t("ops.4dfebe118f") % (name, pid, (t("ops.8267b5b671") % ", ".join(str(p) for p in extra)) if extra else ""))
     return 0
 
 
@@ -575,6 +574,57 @@ def _kill_hard(pid: int) -> None:
             pass
 
 
+def _admin_json(api_url: str, path: str, method: str = "GET", timeout: float = 5.0) -> Tuple[int, Dict[str, Any], str]:
+    url = api_url.rstrip("/") + path
+    req = urllib.request.Request(url, method=method, data=b"" if method != "GET" else None)
+    req.add_header("Accept", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", "replace")
+            code = getattr(resp, "status", 200)
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", "replace")
+        code = exc.code
+    except Exception as exc:
+        return 0, {}, str(exc)
+    try:
+        data = json.loads(raw) if raw else {}
+    except ValueError:
+        data = {}
+    return code, data if isinstance(data, dict) else {}, raw
+
+
+def drain_and_wait(api_url: str, timeout: float = 60.0, force: bool = False, lines: Optional[List[str]] = None) -> int:
+    """POST /admin/drain, then wait until safe_to_restart or timeout.
+
+    If the API is already down, returns 0. On timeout, returns 0 when ``force``
+    is set (restart anyway) and 1 otherwise.
+    """
+    out = lines if lines is not None else []
+    if check_health(api_url, timeout=2.0) == "down":
+        out.append("drain: API is not running — nothing to drain")
+        return 0
+    code, data, raw = _admin_json(api_url, "/api/v1/admin/drain", method="POST", timeout=5.0)
+    if code != 200:
+        out.append("drain: POST /admin/drain failed (HTTP %s) %s" % (code, (raw or "")[:200]))
+        return 0 if force else 1
+    out.append("drain: started, active=%s safe=%s" % (data.get("active"), data.get("safe_to_restart")))
+    deadline = time.time() + max(0.0, float(timeout))
+    while True:
+        code, data, raw = _admin_json(api_url, "/api/v1/admin/drain", method="GET", timeout=5.0)
+        if code == 200 and data.get("safe_to_restart"):
+            out.append("drain: safe to restart (active=0)")
+            return 0
+        if time.time() >= deadline:
+            active = data.get("active") if code == 200 else "?"
+            if force:
+                out.append("drain: timed out with active=%s — --force, restarting anyway" % active)
+                return 0
+            out.append("drain: timed out with active=%s — pass --force to restart anyway" % active)
+            return 1
+        time.sleep(0.5)
+
+
 def restart_service(
     ctx: ManageContext,
     name: str,
@@ -582,15 +632,22 @@ def restart_service(
     port: int,
     lines: Optional[List[str]] = None,
     port_explicit: bool = False,
+    force: bool = False,
+    drain_timeout: float = 60.0,
 ) -> int:
     out = lines if lines is not None else []
+    if name == "api":
+        api_url = ctx.api_url(host, port)
+        dcode = drain_and_wait(api_url, timeout=drain_timeout, force=force, lines=out)
+        if dcode != 0:
+            return dcode
     found: Dict[str, Any] = {}
     code = stop_service(ctx, name, lines=out, host=host, port=port, found=found)
     if code != 0:
         return code
     if found.get("port") and not port_explicit and int(found["port"]) != int(port):
         # Restart where it was running (e.g. web on 4174 while the default is 4173).
-        out.append("%s: перезапускаю на том же порту %s" % (name, found["port"]))
+        out.append(t("ops.a4d83158f9") % (name, found["port"]))
         port = int(found["port"])
     return start_service(ctx, name, host, port, lines=out)
 
@@ -601,11 +658,11 @@ def tail_log(path: Path, n: int = 80) -> str:
 
 def _tail(path: Path, n: int) -> List[str]:
     if not path.is_file():
-        return ["(нет файла %s)" % path]
+        return [t("ops.f584ffab7a") % path]
     try:
         data = path.read_bytes()
     except OSError as exc:
-        return ["(не удалось прочитать %s: %s)" % (path, exc)]
+        return [t("ops.6a20ba6f2f") % (path, exc)]
     # Avoid loading huge logs fully: last ~256 KiB
     chunk = data[-256 * 1024 :]
     text = chunk.decode("utf-8", "replace")
@@ -626,50 +683,50 @@ def gpu_unload(api_url: str) -> Tuple[int, List[str]]:
         lines.append("HTTP %s: %s" % (exc.code, raw[:400]))
         return 1, lines
     except Exception as exc:
-        lines.append("не удалось вызвать unload (%s). API запущен?" % exc)
+        lines.append(t("ops.028fdc3411") % exc)
         return 1, lines
     try:
         data = json.loads(raw)
     except ValueError:
-        lines.append(raw or "нет данных")
+        lines.append(raw or t("ops.fdc64e6ca7"))
         return 0, lines
     vram = data.get("vram") or {}
     before = _vram_label(data.get("before") or vram.get("before") or data.get("vram_before"))
     after = _vram_label(data.get("after") or vram.get("after") or data.get("vram_after"))
     # The endpoint may return a single snapshot after unload.
-    if before == "нет данных" and after == "нет данных":
-        label = _vram_label(vram) if isinstance(vram, dict) else "нет данных"
+    if before == t("ops.fdc64e6ca7") and after == t("ops.fdc64e6ca7"):
+        label = _vram_label(vram) if isinstance(vram, dict) else t("ops.fdc64e6ca7")
         if data.get("label"):
             label = str(data.get("label"))
         lines.append("VRAM: %s" % label)
         if data.get("ok"):
             return 0, lines
         return 0, lines
-    lines.append("VRAM до: %s" % before)
-    lines.append("VRAM после: %s" % after)
+    lines.append(t("ops.19e57050c3") % before)
+    lines.append(t("ops.d0f0081980") % after)
     return 0, lines
 
 
 def _vram_label(value: Any) -> str:
     if value is None:
-        return "нет данных"
+        return t("ops.fdc64e6ca7")
     if isinstance(value, str):
-        return value or "нет данных"
+        return value or t("ops.fdc64e6ca7")
     if isinstance(value, dict):
         if value.get("label"):
             return str(value["label"])
         if value.get("available") is False:
-            return "нет данных"
+            return t("ops.fdc64e6ca7")
         free = value.get("free_gb") or value.get("free")
         total = value.get("total_gb") or value.get("total")
         if free is not None or total is not None:
-            return "свободно %s / всего %s ГБ" % (_fmt_num(free), _fmt_num(total))
-    return "нет данных"
+            return t("ops.f79e95590e") % (_fmt_num(free), _fmt_num(total))
+    return t("ops.fdc64e6ca7")
 
 
 def _fmt_num(v: Any) -> str:
     if v is None:
-        return "нет данных"
+        return t("ops.fdc64e6ca7")
     try:
         return "%.2f" % float(v)
     except (TypeError, ValueError):
@@ -680,5 +737,5 @@ def expand_targets(target: str) -> List[str]:
     if target in {"", "all", None}:  # type: ignore[comparison-overlap]
         return list(SERVICES)
     if target not in SERVICES:
-        raise ValueError("неизвестная цель %r (ожидалось api|web|dev|all)" % target)
+        raise ValueError(t("ops.278fbb791a") % target)
     return [target]

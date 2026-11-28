@@ -176,7 +176,7 @@
 .take-what input.field.sm { font-size: 12px; padding: 2px 6px; max-width: 100%; }
 .filter-banner { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 12px; background: var(--accent-soft); }
 
-/* pc-run-fixes-6: character row in two lines — name · count · filter / voice · «Голос» */
+/* pc-run-fixes-6: character row in two lines — name · count · filter / voice · «Voice» */
 .char-row.char-row-2 { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
 .char-row-2 .char-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .char-row-2 .char-name-link { text-decoration: none; font-weight: 550; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -186,7 +186,7 @@
 .char-row-2 .char-sub .char-voice { flex: 1; min-width: 0; white-space: normal; overflow: visible; }
 
 /* pc-run-fixes-6 (review #10): phones (390 px) — one column, nothing runs off the edge,
-   «Озвучить сцену», the character's «Голос» and the generation panel stay reachable. */
+   «Voice the scene», the character's «Voice» and the generation panel stay reachable. */
 @media (max-width: 900px) {
   .editor-shell { display: block; height: auto; min-height: 100%; }
   .editor-shell > .app-header { height: auto; min-height: var(--header-h); flex-wrap: wrap; row-gap: 6px; padding-top: 6px; padding-bottom: 6px; }
@@ -340,7 +340,7 @@
 .tempo-select .field { height: 28px; padding: 0 6px; min-width: 0; }
 .tempo-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 
-/* pc7 D4: Fish block on «Голоса» */
+/* pc7 D4: Fish block on «Voices» */
 .fish-block { margin: 16px 0; padding: 12px; border: 1px solid var(--border, rgba(127,127,127,.25)); border-radius: 10px; min-width: 0; }
 .fish-block-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
 .fish-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-top: 8px; }
@@ -389,7 +389,7 @@
 
 .cue-block, .cue-block * { overflow-wrap: anywhere; word-break: break-word; min-width: 0; }
 .cue-block { max-width: 100%; box-sizing: border-box; }
-/* 390: the tools row scrolls sideways instead of drawing «Сетка» over «Темп» */
+/* 390: the tools row scrolls sideways instead of drawing «Grid» over «Tempo» */
 @media (max-width: 480px) {
   .timeline-tools { overflow-x: auto; overflow-y: hidden; gap: 8px; scrollbar-width: none; }
   .timeline-tools > * { flex-shrink: 0; }

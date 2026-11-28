@@ -57,7 +57,7 @@ test.describe('desktop 1440x900 screenshots', () => {
     await page.goto(`/project/${ids.projectId}?confirm=1`, { waitUntil: 'networkidle' });
     await expect(page.getByTestId('xai-confirm-dialog')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('xai-confirm-dialog')).toContainText(/grok-4\.3/);
-    await expect(page.getByTestId('xai-confirm-dialog')).toContainText(/1\.25|короткий контекст|cached|за 1M/i);
+    await expect(page.getByTestId('xai-confirm-dialog')).toContainText(/1\.25|short context|cached|за 1M/i);
     await snap(page, 'confirm.png');
   });
 
@@ -72,6 +72,9 @@ test.describe('desktop 1440x900 screenshots', () => {
     const ids = readIds();
     await page.goto(`/project/${ids.projectId}/timeline`, { waitUntil: 'networkidle' });
     await expect(page.locator('[data-screen="timeline"]')).toBeVisible({ timeout: 15_000 });
+    // LUFS lives in the mix-settings popover (closed by default — same on 180ed9d)
+    await page.getByTestId('header-settings').click();
+    await expect(page.getByTestId('mix-settings')).toBeVisible();
     await expect(page.getByText('LUFS')).toBeVisible();
     await snap(page, 'timeline.png');
   });
@@ -80,10 +83,10 @@ test.describe('desktop 1440x900 screenshots', () => {
     const ids = readIds();
     await page.goto(`/project/${ids.projectId}/timeline`, { waitUntil: 'networkidle' });
     await expect(page.locator('[data-screen="timeline"]')).toBeVisible({ timeout: 15_000 });
-    await page.getByRole('button', { name: /Экспорт/ }).click();
+    await page.getByRole('button', { name: /Export/ }).click();
     await expect(page.getByTestId('export-dialog')).toBeVisible();
-    await expect(page.getByText('Включить аудио в ZIP')).toBeVisible();
-    await expect(page.getByText('Положить служебный журнал разметки')).toBeVisible();
+    await expect(page.getByText('Include audio in the ZIP')).toBeVisible();
+    await expect(page.getByText('Include the markup service log')).toBeVisible();
     await snap(page, 'export.png');
   });
 
@@ -98,11 +101,12 @@ test.describe('desktop 1440x900 screenshots', () => {
     const ids = readIds();
     await page.goto(`/project/${ids.projectId}/character/${ids.characterId}`, { waitUntil: 'networkidle' });
     await expect(page.locator('[data-screen="character"]')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('button', { name: 'CustomVoice' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Base clone' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'VoiceDesign' })).toBeVisible();
-    await page.getByRole('button', { name: 'VoiceDesign' }).click();
-    await expect(page.getByText('Описание голоса')).toBeVisible();
+    // The mode chips are role=radio (same markup on 180ed9d); accessible name includes the tech label.
+    await expect(page.getByRole('radio', { name: /CustomVoice/ })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Base clone/ })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /VoiceDesign/ })).toBeVisible();
+    await page.getByRole('radio', { name: /VoiceDesign/ }).click();
+    await expect(page.getByTestId('char-desc')).toBeVisible();
     await snap(page, 'voice-modes.png');
   });
 
@@ -121,15 +125,15 @@ test.describe('desktop 1440x900 screenshots', () => {
   test('settings', async ({ page }) => {
     await page.goto('/settings', { waitUntil: 'networkidle' });
     await expect(page.locator('[data-screen]').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Освободить память GPU' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Free GPU memory' }).first()).toBeVisible();
     await snap(page, 'settings.png');
   });
 
   test('gpu-free', async ({ page }) => {
     await page.goto('/settings', { waitUntil: 'networkidle' });
-    await expect(page.getByRole('button', { name: 'Освободить память GPU' }).first()).toBeVisible();
-    await page.getByRole('button', { name: 'Освободить память GPU' }).first().click();
-    await expect(page.getByText('нет данных').first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('button', { name: 'Free GPU memory' }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Free GPU memory' }).first().click();
+    await expect(page.getByText('no data').first()).toBeVisible({ timeout: 10_000 });
     await snap(page, 'gpu-free.png');
   });
 
@@ -164,7 +168,7 @@ test.describe('phone portrait', () => {
 
   test('settings', async ({ page }) => {
     await page.goto('/settings', { waitUntil: 'networkidle' });
-    await expect(page.getByRole('button', { name: 'Освободить память GPU' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Free GPU memory' }).first()).toBeVisible();
     await snap(page, 'settings-phone.png');
   });
 });

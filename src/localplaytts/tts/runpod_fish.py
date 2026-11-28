@@ -44,9 +44,9 @@ from localplaytts.paid.journal import atomic_write_chunks, atomic_write_json
 from localplaytts.paid.runpod_tickets import ACTIVE as ACTIVE_TICKETS, UNKNOWN as UNKNOWN_TICKETS, RunpodTickets
 
 #: pc-run-fixes-10 (A2/A3): readable texts for unknown outcomes
-MSG_SUBMIT_UNKNOWN = ("связь с RunPod оборвалась при отправке — задание могло быть принято и оплачено; "
-                      "повторно не отправляю (повтор — только по кнопке, с ценой)")
-MSG_EXPIRED = "RunPod уже не отдаёт результат — задание могло быть оплачено"
+MSG_SUBMIT_UNKNOWN = ("the connection to RunPod dropped during submit — the job may have been accepted and billed; "
+                      "not sending again (retry only from the button, with a price)")
+MSG_EXPIRED = "RunPod no longer returns the result — the job may have been billed"
 GRAPHQL_URL = "https://api.runpod.io/graphql"
 BILLING_URL = "https://rest.runpod.io/v1/billing/endpoints"
 
@@ -96,16 +96,16 @@ class RunpodSpendLimitError(RunpodFatalError):
 
 # Worker error codes (worker/src/errors.py) -> readable Russian text, fatal?
 WORKER_ERRORS: Dict[str, Tuple[str, bool]] = {
-    "TEXT_TOO_LONG": ("реплика длиннее MAX_TEXT_LENGTH эндпоинта — разбейте её", False),
-    "BAD_REFERENCE": ("референс голоса не принят воркером", False),
-    "INVALID_INPUT": ("воркер отклонил запрос", False),
-    "UNSUPPORTED_FORMAT": ("формат не поддерживается воркером", False),
-    "CUDA_OOM": ("на GPU эндпоинта не хватило памяти (нужно 48 ГБ; попробуйте реплику короче)", False),
-    "GENERATION_FAILED": ("воркер не смог синтезировать реплику", False),
-    "WEIGHTS_MISSING": ("на эндпоинте нет весов Drama 3 — один раз выполните download_weights (см. docs/runpod_fish.md)", True),
-    "SERVER_FAILED": ("на эндпоинте упал сервер fish-speech", False),
-    "SERVER_START_TIMEOUT": ("модель на эндпоинте не загрузилась за отведённое время", True),
-    "DOWNLOAD_FAILED": ("загрузка весов не удалась", True),
+    "TEXT_TOO_LONG": ("the line is longer than the endpoint MAX_TEXT_LENGTH — split it", False),
+    "BAD_REFERENCE": ("the voice reference was rejected by the worker", False),
+    "INVALID_INPUT": ("the worker rejected the request", False),
+    "UNSUPPORTED_FORMAT": ("the format is not supported by the worker", False),
+    "CUDA_OOM": ("the endpoint GPU ran out of memory (needs 48 GB; try a shorter line)", False),
+    "GENERATION_FAILED": ("the worker could not synthesize the line", False),
+    "WEIGHTS_MISSING": ("the endpoint has no Drama 3 weights — run download_weights once (see docs/runpod_fish.md)", True),
+    "SERVER_FAILED": ("the fish-speech server crashed on the endpoint", False),
+    "SERVER_START_TIMEOUT": ("the model on the endpoint did not load in the allotted time", True),
+    "DOWNLOAD_FAILED": ("weight download failed", True),
 }
 
 
@@ -462,7 +462,7 @@ class SpendLedger:
                     pass
                 import logging
                 logging.getLogger("localplaytts").error(
-                    "runpod_spend.json не читается (%s) — сохранён как %s, начат новый", exc, target.name)
+                    "runpod_spend.json cannot be read (%s) — saved as %s, started a new one", exc, target.name)
 
     def job(self, job_id: str) -> Dict[str, Any]:
         return dict(self._data["jobs"].get(job_id) or {})
@@ -572,11 +572,11 @@ class RunpodFishTTS(TTSBackend):
     def config_problem(self) -> Optional[str]:
         ep = self.endpoint_id()
         if not ep:
-            return "Runpod: не задан endpoint_id (Настройки → Общие → Runpod · Fish Audio Drama 3)"
+            return "RunPod: endpoint_id is not set (Settings → General → RunPod · Fish Audio Drama 3)"
         if not ENDPOINT_ID_RE.match(ep):
-            return "Runpod: endpoint_id «%s» выглядит неверно (буквы, цифры, - и _)" % ep[:70]
+            return "RunPod: endpoint_id “%s” looks invalid (letters, digits, - and _)" % ep[:70]
         if not self.key_provider():
-            return "Runpod: нет ключа API (Настройки → Общие → Runpod, или переменная RUNPOD_API_KEY)"
+            return "RunPod: no API key (Settings → General → RunPod, or the RUNPOD_API_KEY environment variable)"
         return None
 
     # ----- job accounting (called by GenerationQueue)
@@ -602,9 +602,9 @@ class RunpodFishTTS(TTSBackend):
                                    idle_source=self.idle_source(),
                                    possibly_spent_usd=self.tickets.possibly_spent(gen_job_id=job_id))
         if job and job["requests"]:
-            self.log("INFO", "Runpod: задание %s — %d запр., GPU %.1f с, ≈ $%.4f (лимит $%g, цена $%.6f/с; простой %g с %s)"
+            self.log("INFO", "RunPod: job %s — %d req., GPU %.1f s, ≈ $%.4f (limit $%g, $%.6f/s; idle %g s %s)"
                      % (job_id, job["requests"], job["gpu_s"], job["usd"], job["limit"], self.price, idle,
-                        "по данным RunPod" if self.idle_source() == "runpod" else "по настройке"))
+                        "according to RunPod" if self.idle_source() == "runpod" else "from settings"))
         self._job = None
         return entry
 
@@ -658,18 +658,18 @@ class RunpodFishTTS(TTSBackend):
         """POST https://api.runpod.io/graphql (read-only, free): the endpoint's idleTimeout etc."""
         ep = self.endpoint_id()
         if not ep or not self.key_provider():
-            return {"error": "нет endpoint_id или ключа"}
+            return {"error": "no endpoint_id or key"}
         query = {"query": "query { myself { endpoints { id idleTimeout workersMax flashBootType } } }"}
         try:
             code, data = self.transport.request("POST", self._aux_url(GRAPHQL_URL), self._headers(), query, 30.0)
         except Exception as exc:  # noqa: BLE001
-            return {"error": "RunPod GraphQL недоступен: %s" % type(exc).__name__}
+            return {"error": "RunPod GraphQL is unavailable: %s" % type(exc).__name__}
         if code >= 400:
             return {"error": "RunPod GraphQL: HTTP %d" % code}
         eps = (((data or {}).get("data") or {}).get("myself") or {}).get("endpoints") or []
         mine = next((e for e in eps if isinstance(e, dict) and e.get("id") == ep), None)
         if not mine:
-            return {"error": "эндпоинт %s не найден в аккаунте" % ep}
+            return {"error": "endpoint %s was not found in the account" % ep}
         info = {"endpoint_id": ep, "idleTimeout": mine.get("idleTimeout"), "workersMax": mine.get("workersMax"),
                 "flashBootType": mine.get("flashBootType"), "fetched_at": utcnow_iso()}
         prev = self.endpoint_info()
@@ -693,9 +693,9 @@ class RunpodFishTTS(TTSBackend):
         d_retried = int(jobs.get("retried") or 0) - int(prev.get("retried") or 0)
         d_failed = int(jobs.get("failed") or 0) - int(prev.get("failed") or 0)
         if prev and d_retried > 0:
-            self.log("WARN", "RunPod сам перезапустил задание (retried +%d) — возможно двойное списание" % d_retried)
+            self.log("WARN", "RunPod restarted the job itself (retried +%d) — a double charge is possible" % d_retried)
         if prev and d_failed > 0:
-            self.log("WARN", "RunPod: на эндпоинте +%d неудачных заданий (failed)" % d_failed)
+            self.log("WARN", "RunPod: +%d failed jobs on the endpoint (failed)" % d_failed)
         info["health"] = {"retried": int(jobs.get("retried") or 0), "failed": int(jobs.get("failed") or 0),
                           "completed": int(jobs.get("completed") or 0), "at": utcnow_iso()}
         if self.endpoint_info_path:
@@ -709,11 +709,11 @@ class RunpodFishTTS(TTSBackend):
         try:
             code, data = self.transport.request("GET", self._aux_url(url), self._headers(), None, 30.0)
         except Exception as exc:  # noqa: BLE001
-            return {"error": "rest.runpod.io недоступен: %s" % type(exc).__name__, "hours": []}
+            return {"error": "rest.runpod.io is unavailable: %s" % type(exc).__name__, "hours": []}
         if code in (401, 403):
-            return {"error": "у ключа нет права на биллинг RunPod (HTTP %d)" % code, "hours": []}
+            return {"error": "the key has no RunPod billing permission (HTTP %d)" % code, "hours": []}
         if code >= 400:
-            return {"error": "биллинг RunPod: HTTP %d" % code, "hours": []}
+            return {"error": "RunPod billing: HTTP %d" % code, "hours": []}
         return {"error": None, "hours": parse_billing(data)}
 
     def job_spend(self) -> Dict[str, Any]:
@@ -773,7 +773,7 @@ class RunpodFishTTS(TTSBackend):
                 self._job = job
             job.setdefault("reserved", 0.0)
             if job.get("stopped"):
-                raise RunpodSpendLimitError("Лимит расхода Runpod на задание исчерпан — реплика не отправлена",
+                raise RunpodSpendLimitError("The RunPod job spend limit is exhausted — the line was not sent",
                                             code="SPEND_LIMIT")
             # pc-run-fixes-8: the estimate is RESERVED before /run (requests of a job go out
             # together, so money already promised to queued requests counts against the limit)
@@ -785,11 +785,11 @@ class RunpodFishTTS(TTSBackend):
             if remaining <= 0 or estimate > remaining + 1e-9:
                 job["stopped"] = True
                 raise RunpodSpendLimitError(
-                    "Лимит расхода Runpod на задание: потрачено ≈ $%.4f из $%g (ещё ≈ $%.4f в очереди%s), следующая "
-                    "реплика оценена в ≈ $%.4f — дальше не отправляю. Поднимите лимит в Настройки → Общие → Runpod "
-                    "или дошлите остаток отдельным заданием." % (
+                    "RunPod job spend limit: about $%.4f of $%g spent (another ≈ $%.4f still queued%s); the next "
+                    "the line is estimated at ≈ $%.4f — not sending any more. Raise the limit in Settings → General → RunPod "
+                    "or send the remainder as a separate job." % (
                         job["usd"], job["limit"], job["reserved"],
-                        (", ещё ≈ $%.4f могли списать" % possibly) if possibly > 0 else "", estimate),
+                        (", another ≈ $%.4f may have been charged" % possibly) if possibly > 0 else "", estimate),
                     code="SPEND_LIMIT")
             job["reserved"] += estimate
             job["submitted"] = job.get("submitted", 0) + 1
@@ -852,8 +852,8 @@ class RunpodFishTTS(TTSBackend):
                 job["reserved"] = max(0.0, job["reserved"] - self._inflight.pop(token, estimate))
         ticket = self.tickets.get(tid)
         if status.get("status") == "CANCELLED" and job.get("stopped"):
-            raise RunpodSpendLimitError("Лимит расхода Runpod на задание — запрос снят из очереди Runpod (/cancel), "
-                                        "не оплачен", code="SPEND_LIMIT")
+            raise RunpodSpendLimitError("RunPod job spend limit — the request was cancelled from the RunPod queue (/cancel), "
+                                        "not billed", code="SPEND_LIMIT")
         gpu_s = float(ticket.get("gpu_s") or 0.0)
         usd = float(ticket.get("usd") or 0.0)
         cold = bool(ticket.get("cold_start"))
@@ -870,15 +870,15 @@ class RunpodFishTTS(TTSBackend):
             # more was spent than reserved (e.g. an unexpected cold start): nothing new goes out
             # and requests still waiting in Runpod's queue are taken back
             self.stop_and_cancel()
-        self.log("INFO", "Runpod: %s, GPU %.1f с × $%.6f = $%.4f; задание ≈ $%.4f из $%g%s [тикет %s, цена: %s]"
+        self.log("INFO", "RunPod: %s, GPU %.1f s × $%.6f = $%.4f; job ≈ $%.4f of $%g%s [ticket %s, price: %s]"
                  % (status.get("id", "?"), gpu_s, self.price, usd, job["usd"], job["limit"],
-                    " (холодный старт %s с)" % out.get("server_load_s") if cold else "", tid[:8],
-                    "данные воркера" if ticket.get("usd_source") == "worker" else "оценка"))
+                    " (cold start %s s)" % out.get("server_load_s") if cold else "", tid[:8],
+                    "worker data" if ticket.get("usd_source") == "worker" else "estimate"))
         st = status.get("status")
         if st == "TIMED_OUT" and exec_s < _num(self.settings, "runpod_fish_request_timeout_s", 600):
             raise RunpodSpendLimitError(
-                "Runpod: задание прервано через %d с — столько GPU-времени оплачивает остаток лимита "
-                "($%.4f из $%g потрачено). Поднимите лимит или сократите реплику." % (exec_s, job["usd"], job["limit"]),
+                "RunPod: the job was stopped after %d s — that is the GPU time the remaining limit will pay for "
+                "($%.4f of $%g spent). Raise the limit or shorten the line." % (exec_s, job["usd"], job["limit"]),
                 code="SPEND_LIMIT")
         if st != "COMPLETED":
             raise self._failure(status)
@@ -890,15 +890,15 @@ class RunpodFishTTS(TTSBackend):
         ticket = self.tickets.get(tid)
         wav_path = Path(ticket["raw_path"]) if ticket.get("raw_path") else None
         if wav_path is None or not wav_path.is_file():
-            err = ticket.get("error") or "Runpod: в ответе нет аудио"
-            raise RunpodFishError(err if err.startswith("Runpod") else "Runpod: " + err,
-                                  code="NO_AUDIO" if "нет аудио" in err else "BAD_AUDIO")
+            err = ticket.get("error") or "RunPod: the response has no audio"
+            raise RunpodFishError(err if err.startswith(("Runpod", "RunPod")) else "RunPod: " + err,
+                                  code="NO_AUDIO" if "no audio" in err else "BAD_AUDIO")
         try:
             rate = self._write_resampled(wav_path.read_bytes(), Path(dest), int(request.sample_rate or 24000))
         except RunpodFishError as exc:
-            # A3/A4: the raw answer stays on disk; «Обработать заново» decodes it without paying
-            self.tickets.update(tid, error="ошибка обработки: %s" % exc)
-            raise RunpodFishError("%s — ответ RunPod сохранён (тикет %s), «Обработать заново» без оплаты"
+            # A3/A4: the raw answer stays on disk; “Reprocess” decodes it without paying
+            self.tickets.update(tid, error="processing error: %s" % exc)
+            raise RunpodFishError("%s — the RunPod reply was saved (ticket %s); “Reprocess” is free"
                                   % (exc, tid[:8]), code=exc.code)
         if not reused:
             self.tickets.claim(tid, ("raw_saved",), "applied", take_path=str(dest), error=None)
@@ -926,13 +926,13 @@ class RunpodFishTTS(TTSBackend):
         for row in rows if getattr(request, "reuse_done", True) else []:
             if row["status"] in ("raw_saved", "applied", "orphaned_applied") and row.get("raw_path") \
                     and Path(row["raw_path"]).is_file() and not row.get("error"):
-                self.log("INFO", "Runpod: ответ тикета %s уже на диске — использую без оплаты" % row["id"][:8])
+                self.log("INFO", "RunPod: the reply for ticket %s is already on disk — using it without billing" % row["id"][:8])
                 return self._result_from_ticket(row["id"], request, dest, reused=True)
         for row in rows:
             if row["status"] in ACTIVE_TICKETS or row["status"] == "submitting":
                 # the same request is already on Runpod (e.g. a preview whose HTTP call dropped):
                 # wait for its answer instead of paying again
-                self.log("INFO", "Runpod: такой же запрос уже в очереди RunPod (тикет %s) — жду его" % row["id"][:8])
+                self.log("INFO", "RunPod: the same request is already in the RunPod queue (ticket %s) — waiting for it" % row["id"][:8])
                 end = self.clock() + max(30.0, _num(self.settings, "runpod_fish_max_wait_s", 1500))
                 while self.clock() < end:
                     cur = self.tickets.get(row["id"])
@@ -965,7 +965,7 @@ class RunpodFishTTS(TTSBackend):
             if _never_sent(exc):
                 # DNS failure / connection refused: the request never left — nothing to pay for
                 self.tickets.update(tid, status="rejected", error="%s: %s" % (type(exc).__name__, str(exc)[:200]))
-                raise RunpodFishError("Runpod недоступен: %s (запрос не ушёл)" % type(exc).__name__, code="NETWORK")
+                raise RunpodFishError("RunPod is unavailable: %s (the request was not sent)" % type(exc).__name__, code="NETWORK")
             self.tickets.update(tid, status="submit_unknown", spend_state="possible",
                                 error="%s: %s" % (type(exc).__name__, str(exc)[:200]))
             self._note_possible(tid)
@@ -977,9 +977,9 @@ class RunpodFishTTS(TTSBackend):
             raise
         job_id = data.get("id")
         if not job_id:
-            self.tickets.update(tid, status="submit_unknown", spend_state="possible", error="/run без id")
+            self.tickets.update(tid, status="submit_unknown", spend_state="possible", error="/run with no id")
             self._note_possible(tid)
-            raise RunpodFishError("Runpod: /run не вернул id задания — " + MSG_SUBMIT_UNKNOWN, code="NO_ID")
+            raise RunpodFishError("RunPod: /run did not return a job id — " + MSG_SUBMIT_UNKNOWN, code="NO_ID")
         # A2: the remote id and «submitted» in ONE update, before the first poll
         self.tickets.claim(tid, ("submitting",), "submitted", remote_id=str(job_id), submitted_at=utcnow_iso())
         if token is not None:
@@ -1026,7 +1026,7 @@ class RunpodFishTTS(TTSBackend):
                     self.tickets.claim(tid, ACTIVE_TICKETS, "cancelling")
                 except RunpodFishError as exc:
                     self.tickets.claim(tid, ACTIVE_TICKETS, "cancel_failed", error=str(exc)[:300])
-                raise RunpodFishError("Runpod: задание %s не завершилось за %.0f с (отменено)" % (job_id, max_wait),
+                raise RunpodFishError("RunPod: job %s did not finish in %.0f s (cancelled)" % (job_id, max_wait),
                                       code="WAIT_TIMEOUT")
             cur = self.tickets.get(tid)
             if cur.get("deadline_ts") and time.time() > float(cur["deadline_ts"]):
@@ -1044,7 +1044,7 @@ class RunpodFishTTS(TTSBackend):
                     if net_since is None:
                         net_since = self.clock()
                     _state("runpod_wait_net")
-                    self.log("WARN", "Runpod: опрос %s не удался (%s) — повтор %d (ждём ответ RunPod, нет связи %.0f с)"
+                    self.log("WARN", "RunPod: polling %s failed (%s) — retry %d (waiting for a RunPod reply, no connection for %.0f s)"
                              % (job_id, exc, int(cur.get("poll_errors") or 0) + 1, self.clock() - net_since))
                     seen = None
                     status = {"status": "IN_QUEUE" if cur["status"] in ("submitted", "in_queue") else "IN_PROGRESS",
@@ -1110,19 +1110,19 @@ class RunpodFishTTS(TTSBackend):
             error = None
             b64 = out.get("audio_base64")
             if not b64:
-                error = "Runpod: в ответе нет аудио"
+                error = "RunPod: the response has no audio"
             else:
                 try:
                     atomic_write_chunks(wav_path, [base64.b64decode(b64, validate=False)])
                 except (ValueError, TypeError):
-                    error = "Runpod: аудио в ответе повреждено"
+                    error = "RunPod: audio in the response is damaged"
             self.tickets.claim(tid, ("completed",), "raw_saved", raw_path=str(wav_path) if not error else None,
                                error=error)
         return status
 
     def _expire(self, tid: str) -> None:
         if self.tickets.claim(tid, ACTIVE_TICKETS + ("submitting",), "expired", spend_state="possible",
-                              error="RunPod уже не отдаёт результат", completed_at=utcnow_iso()):
+                              error="RunPod no longer returns the result", completed_at=utcnow_iso()):
             self._note_possible(tid)
 
     def _note_possible(self, tid: str) -> None:
@@ -1133,23 +1133,23 @@ class RunpodFishTTS(TTSBackend):
             self.ledger.update(job_id, project_id=t.get("project_id"),
                                possibly_spent_usd=self.tickets.possibly_spent(gen_job_id=job_id))
             if t["status"] in UNKNOWN_TICKETS:
-                self.log("WARN", "Runpod: тикет %s — %s; ≈ $%.4f считаю «могли списать»"
+                self.log("WARN", "RunPod: ticket %s — %s; ≈ $%.4f counted as “may have been charged”"
                          % (tid[:8], MSG_EXPIRED if t["status"] == "expired" else MSG_SUBMIT_UNKNOWN,
                             float(t.get("est_usd") or 0)))
         except Exception:  # noqa: BLE001
             pass
 
     def reprocess(self, tid: str, dest: Path, sample_rate: int = 24000) -> TTSResult:
-        """«Обработать заново»: decode the saved raw answer again — no network, no money."""
+        """“Reprocess”: decode the saved raw answer again — no network, no money."""
         t = self.tickets.get(tid)
         if t["status"] not in ("raw_saved", "applied", "orphaned_applied"):
-            raise RunpodFishError("тикет %s: сырого ответа нет (статус %s)" % (tid[:8], t["status"]), code="NO_RAW")
+            raise RunpodFishError("ticket %s: no raw reply (status %s)" % (tid[:8], t["status"]), code="NO_RAW")
         self.tickets.update(tid, error=None)
         req = TTSRequest(text="", seed=t.get("seed"), sample_rate=sample_rate)
         return self._result_from_ticket(tid, req, dest, reused=t["status"] != "raw_saved")
 
     def cancel_tickets(self, gen_job_id: str) -> Dict[str, int]:
-        """C: user «Отмена» → /cancel every request of the job still WAITING in Runpod's queue
+        """C: user “Cancel” → /cancel every request of the job still WAITING in Runpod's queue
         (in_progress ones are left alone: the GPU already works, their result is kept)."""
         n_ok = n_fail = 0
         for t in self.tickets.list(("submitted", "in_queue"), gen_job_id=gen_job_id):
@@ -1161,8 +1161,8 @@ class RunpodFishTTS(TTSBackend):
                 self.tickets.claim(t["id"], ("submitted", "in_queue"), "cancel_failed", error=str(exc)[:300])
                 n_fail += 1
         if n_ok or n_fail:
-            self.log("WARN", "Runpod: отмена — снято из очереди RunPod: %d%s" % (
-                n_ok, (", /cancel не прошёл: %d (результат сохранится, если придёт)" % n_fail) if n_fail else ""))
+            self.log("WARN", "RunPod: cancel — cancelled from the RunPod queue: %d%s" % (
+                n_ok, (", /cancel failed: %d (the result will be kept if it arrives)" % n_fail) if n_fail else ""))
         return {"cancelled": n_ok, "cancel_failed": n_fail}
 
     def _payload(self, request: TTSRequest) -> Dict[str, Any]:
@@ -1183,10 +1183,10 @@ class RunpodFishTTS(TTSBackend):
             ref = Path(ref)
             transcript = (request.reference_transcript or "").strip()
             if not ref.is_file():
-                raise RunpodFishError("Runpod: файл референса голоса не найден: %s" % ref.name, code="NO_REFERENCE")
+                raise RunpodFishError("RunPod: voice reference file not found: %s" % ref.name, code="NO_REFERENCE")
             if not transcript:
-                raise RunpodFishError("Runpod/Drama 3: для клона голоса нужна расшифровка референса "
-                                      "(карточка персонажа → «Текст референса»)", code="NO_TRANSCRIPT")
+                raise RunpodFishError("RunPod/Drama 3: a voice clone needs a transcript of the reference "
+                                      "(character card → “Reference text”)", code="NO_TRANSCRIPT")
             payload["reference_audio"] = [base64.b64encode(ref.read_bytes()).decode("ascii")]
             payload["reference_text"] = [transcript]
         return payload
@@ -1206,16 +1206,16 @@ class RunpodFishTTS(TTSBackend):
         except runpod_guard.RunpodBlockedError as exc:
             raise RunpodFatalError(str(exc), code="OFFLINE")
         except Exception as exc:  # noqa: BLE001 - network errors of any kind
-            raise RunpodFishError("Runpod недоступен: %s" % type(exc).__name__, code="NETWORK")
+            raise RunpodFishError("RunPod is unavailable: %s" % type(exc).__name__, code="NETWORK")
         return self._check_http(code, data, path)
 
     def _check_http(self, code: int, data: Any, path: str) -> Dict[str, Any]:
         if code in (401, 403):
-            raise RunpodFatalError("Runpod отклонил ключ API (HTTP %d) — проверьте ключ" % code, code="AUTH")
+            raise RunpodFatalError("RunPod rejected the API key (HTTP %d) — check the key" % code, code="AUTH")
         if code == 404 and path == "run":
-            raise RunpodFatalError("Runpod: эндпоинт «%s» не найден (HTTP 404)" % self.endpoint_id(), code="ENDPOINT")
+            raise RunpodFatalError("RunPod: endpoint “%s” was not found (HTTP 404)" % self.endpoint_id(), code="ENDPOINT")
         if code == 429:
-            raise RunpodFishError("Runpod: слишком много запросов (HTTP 429), повторите позже", code="RATE_LIMIT")
+            raise RunpodFishError("RunPod: too many requests (HTTP 429), try again later", code="RATE_LIMIT")
         if code >= 400:
             raise RunpodFishError("Runpod HTTP %d: %s" % (code, str((data or {}).get("error") or "")[:200]),
                                   code="HTTP_%d" % code)
@@ -1232,7 +1232,7 @@ class RunpodFishTTS(TTSBackend):
     def _halt_point(self) -> None:
         if self._halted.is_set():
             self._unhalt.wait()
-            raise RunpodFishError("Runpod: процесс остановлен", code="HALTED")
+            raise RunpodFishError("RunPod: the process was stopped", code="HALTED")
 
     def _remote_still_queued(self, rid: str) -> bool:
         """True only when the request has not started on the GPU (IN_QUEUE / submitted).
@@ -1268,20 +1268,20 @@ class RunpodFishTTS(TTSBackend):
                     if t.get("remote_id") == rid:
                         self.tickets.claim(t["id"], ACTIVE_TICKETS, "cancel_failed", error=str(exc)[:300])
         if n:
-            self.log("WARN", "Runpod: лимит — снято из очереди Runpod запросов: %d" % n)
+            self.log("WARN", "RunPod: limit — requests cancelled from the RunPod queue: %d" % n)
         return n
 
     def _failure(self, status: Dict[str, Any]) -> RunpodFishError:
         st = status.get("status")
         if st == "TIMED_OUT":
-            return RunpodFishError("Runpod: реплика не уложилась в runpod_fish_request_timeout_s", code="TIMED_OUT")
+            return RunpodFishError("RunPod: the line did not finish within runpod_fish_request_timeout_s", code="TIMED_OUT")
         if st == "CANCELLED":
-            return RunpodFishError("Runpod: задание отменено", code="CANCELLED")
+            return RunpodFishError("RunPod: the job was cancelled", code="CANCELLED")
         err = str(status.get("error") or "")
         out = status.get("output") if isinstance(status.get("output"), dict) else {}
         code = str(out.get("error_code") or err.split(":", 1)[0].strip() or "FAILED")
         detail = err.split(":", 1)[1].strip() if ":" in err else err
-        text, fatal = WORKER_ERRORS.get(code, ("воркер вернул ошибку", False))
+        text, fatal = WORKER_ERRORS.get(code, ("the worker returned an error", False))
         msg = "Runpod/Drama 3: %s [%s]%s" % (text, code, (": " + detail[:240]) if detail else "")
         return (RunpodFatalError if fatal else RunpodFishError)(msg, code=code)
 
@@ -1299,7 +1299,7 @@ class RunpodFishTTS(TTSBackend):
             try:
                 samples, src_rate = read_pcm16_mono(src)
             except Exception as exc:  # noqa: BLE001
-                raise RunpodFishError("Runpod: ответ не WAV (%s)" % type(exc).__name__, code="BAD_AUDIO")
+                raise RunpodFishError("RunPod: the response is not WAV (%s)" % type(exc).__name__, code="BAD_AUDIO")
         if src_rate != rate and samples:
             samples = _resample(samples, src_rate, rate)
             src_rate = rate
@@ -1394,7 +1394,7 @@ class RunpodPoller:
                     try:
                         self.apply_hook(t)
                     except Exception as exc:  # noqa: BLE001
-                        self.tickets.update(tid, error="ошибка обработки: %s" % exc)
+                        self.tickets.update(tid, error="processing error: %s" % exc)
                 continue
             due, delay = self._due.get(tid, (0.0, 0.0))
             if now < due:
@@ -1434,7 +1434,7 @@ class RunpodPoller:
                 try:
                     self.apply_hook(cur)
                 except Exception as exc:  # noqa: BLE001
-                    self.tickets.update(tid, error="ошибка обработки: %s" % exc)
+                    self.tickets.update(tid, error="processing error: %s" % exc)
             self._due.pop(tid, None)
             return cur["status"]
         if st in ("IN_QUEUE", "IN_PROGRESS"):

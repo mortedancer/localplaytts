@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import os
 
+from localplaytts.i18n import parse_locale, set_current_locale
+
 from localplaytts import DEFAULT_HOST, DEFAULT_PORT, __version__
 
 
@@ -33,12 +35,15 @@ def load_dotenv(path: str = ".env") -> None:
 
 def main(argv: list | None = None) -> None:
     load_dotenv()
-    parser = argparse.ArgumentParser(prog="localplaytts", description="ПьесаОзвучка API")
+    parser = argparse.ArgumentParser(prog="localplaytts", description="LocalPlayTTS API")
     parser.add_argument("--host", default=os.environ.get("LOCALPLAYTTS_HOST", DEFAULT_HOST))
     parser.add_argument("--port", type=int, default=int(os.environ.get("LOCALPLAYTTS_PORT", DEFAULT_PORT)))
     parser.add_argument("--data-dir", default=os.environ.get("LOCALPLAYTTS_DATA_DIR"))
     parser.add_argument("--reload", action="store_true")
+    parser.add_argument("--locale", choices=["en", "ru"], default=None,
+                        help="UI locale (default: LOCALPLAYTTS_LOCALE or en)")
     args = parser.parse_args(argv)
+    set_current_locale(parse_locale(args.locale or os.environ.get("LOCALPLAYTTS_LOCALE") or "en"))
     if args.data_dir:
         os.environ["LOCALPLAYTTS_DATA_DIR"] = args.data_dir
     if args.port in {8787, 5090, 3181, 3182, 3183}:

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { JOB_TERMINAL, LINE_STATE_LABEL, jobIsOver, jobPollDelay, mapJobStatus } from '@/api/production';
+import { JOB_TERMINAL, lineStateLabels, jobIsOver, jobPollDelay, mapJobStatus } from '@/api/production';
 import { takeFacts } from '@/lib/take-label';
 
 const getJobMock = vi.fn();
@@ -16,8 +16,8 @@ describe('pc-run-fixes-10 G: paid jobs are followed to the end', () => {
     expect(jobIsOver('interrupted')).toBe(true);
     expect(jobIsOver('running')).toBe(false);
     expect(mapJobStatus('interrupted')).toBe('error');
-    expect(LINE_STATE_LABEL.runpod_wait_net).toBe('ждём ответ RunPod (нет связи)');
-    expect(LINE_STATE_LABEL.bad).toBe('брак — дубль сохранён');
+    expect(lineStateLabels().runpod_wait_net).toBe('waiting for a RunPod reply (no connection)');
+    expect(lineStateLabels().bad).toBe('reject — take kept');
   });
 
   it('poll slows to 10 s after 30 min instead of giving up', () => {
@@ -54,9 +54,9 @@ describe('pc-run-fixes-10 B1: rejected paid takes are shown, not hidden', () => 
     const f = takeFacts({ audio_path: 'audio/clips/x_rej_1.wav', status: 'rejected', reason: 'ASR не совпал', asr_similarity: 0.42,
       engine: 'runpod_fish', seed: 5, paid: true, usd: 0.0021, piece: '2/3' });
     expect(f).toContain('Fish');
-    expect(f.join(' · ')).toContain('брак по проверке: ASR не совпал (ASR 42%)');
-    expect(f).toContain('кусок 2/3');
-    expect(f).toContain('оплачен $0.0021');
-    expect(takeFacts({ audio_path: 'a', source: 'recovered' })).toContain('восстановлен после рестарта');
+    expect(f.join(' · ')).toContain('rejected by the check: ASR не совпал (ASR 42%)');
+    expect(f).toContain('piece 2/3');
+    expect(f).toContain('billed $0.0021');
+    expect(takeFacts({ audio_path: 'a', source: 'recovered' })).toContain('recovered after a restart');
   });
 });

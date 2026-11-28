@@ -151,16 +151,23 @@ class HttpxTransport:
             raise XAIHTTPError(response.status_code, payload)
         rid = isinstance(payload, dict) and payload.get("request_id")
         if not rid:
-            raise XAIHTTPError(response.status_code, "в ответе xAI нет request_id")
+            raise XAIHTTPError(response.status_code, "the xAI response has no request_id")
         return str(rid)
 
     def poll_deferred(self, url: str, headers: Dict[str, str], raw_path: Path) -> int:
         self._guard(url)
+        self.last_poll_body = ""
         with self.client.stream("GET", url, headers=headers, timeout=self._timeout(SUBMIT_TIMEOUTS)) as response:
             if response.status_code == 200:
                 atomic_write_chunks(Path(raw_path), response.iter_bytes())
                 return 200
             response.read()
+            body = response.text or ""
+            self.last_poll_body = body[:400]
+            if 200 < response.status_code < 300 and '"choices"' in body:
+                # defensive (xai-degen-fix): a 2xx other than 200 that already carries the completion
+                atomic_write_chunks(Path(raw_path), [response.content])
+                return 200
             return int(response.status_code)
 
     def stream_chat(self, url: str, headers: Dict[str, str], json_body: Dict[str, Any], jsonl_path: Path,
@@ -196,6 +203,9 @@ class MockTransport:
         self.clock = clock
         # e2e only: every deferred submit "loses" its answer (read error after the POST).
         self.fail_submit = False
+        # tests: every poll answers this HTTP status (e.g. 400) and ``last_poll_body``
+        self.poll_status: Optional[int] = None
+        self.last_poll_body = ""
         self._pending: Dict[str, Tuple[float, Dict[str, Any], int]] = {}
         self._fetched: set = set()
 
@@ -228,6 +238,8 @@ class MockTransport:
             self.fail_polls -= 1
             import httpx
             raise httpx.ReadError("mock: connection reset while polling")
+        if self.poll_status is not None:
+            return int(self.poll_status)
         rid = url.rstrip("/").rsplit("/", 1)[-1]
         if rid in self._fetched:
             return 404  # xAI: a deferred result can be fetched exactly once

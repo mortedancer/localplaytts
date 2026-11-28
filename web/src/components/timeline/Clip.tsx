@@ -3,6 +3,7 @@ import type { PointerEvent, MouseEvent } from 'react';
 import Waveform from '@/components/Waveform';
 import type { AudioEngine } from '@/audio/types';
 import type { Track, TrackClip, TrackType } from '@/types/models';
+import { t as tu } from '@/i18n';
 
 function seedOf(id: string): number {
   let n = 0;
@@ -73,8 +74,8 @@ export default function ClipView({
   const m = clip.meta || {};
   const placeholder = !!m.cue_id && !clip.audio_path;
   const tip = m.cue_id
-    ? [title, m.anchor?.text ? `↳ ${m.anchor.character ?? ''} «${m.anchor.text}» ${(m.anchor.offset_s ?? 0) >= 0 ? '+' : ''}${(m.anchor.offset_s ?? 0).toFixed(2)} с` : null,
-       placeholder ? 'Заглушка — файл можно подставить в инспекторе' : null, m.license ? `Лицензия: ${m.license}` : null, m.credits || null].filter(Boolean).join('\n')
+    ? [title, m.anchor?.text ? tu('t.7a69dd47dd', { p0: m.anchor.character ?? '', p1: m.anchor.text, p2: (m.anchor.offset_s ?? 0) >= 0 ? '+' : '', p3: (m.anchor.offset_s ?? 0).toFixed(2) }) : null,
+       placeholder ? tu('s.099f199776') : null, m.license ? tu('t.4ba85690c4', { p0: m.license }) : null, m.credits || null].filter(Boolean).join('\n')
     : title;
   return (
     <div
@@ -96,12 +97,12 @@ export default function ClipView({
     >
       <div className="clip-body">
         <div className="cn" title={tip}>
-          {m.loop && <span className="cue-badge" title="Петля">∞</span>}
-          {(m.duck_under?.length ?? 0) > 0 && <span className="cue-badge" title="Приглушается под репликой">↓{Math.abs(m.duck_db ?? -9)} дБ</span>}
+          {m.loop && <span className="cue-badge" title={tu('s.098fdd456c')}>∞</span>}
+          {(m.duck_under?.length ?? 0) > 0 && <span className="cue-badge" title={tu('s.a8ec84504f')}>↓{Math.abs(m.duck_db ?? -9)} {tu('s.ee7194d258')}</span>}
           {title}
         </div>
         {placeholder
-          ? <div className="cue-placeholder" data-testid={`cue-placeholder-${m.cue_id}`}>заглушка{m.missing_file ? ' · файл не найден' : ''}</div>
+          ? <div className="cue-placeholder" data-testid={`cue-placeholder-${m.cue_id}`}>{tu('s.decd470b8a')} {m.missing_file ? tu('s.1cb8f0f067') : ''}</div>
           : <ClipWave clipId={clip.id} engine={engine} color="#fff" envelope={track.type} width={width} />}
       </div>
       <div className="trim start" data-testid={`clip-${clip.id}-trim-start`} onPointerDown={(e) => { e.stopPropagation(); onPointerDown(e, 'trim-start'); }} />

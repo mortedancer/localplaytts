@@ -9,7 +9,9 @@ The rules every paid backend follows (SPEC_fixes10 §0):
 3. **Raw result before processing.** The provider's answer is written ``tmp → fsync → rename``
    (:func:`atomic_write_chunks` / :func:`atomic_write_json`) before any decoding / parsing.
 4. **Nothing paid is retried automatically.** Only polling (free) repeats; a new attempt is a
-   new ticket the user confirms (``attempt + 1``, ``retry_of``).
+   new ticket the user confirms (``attempt + 1``, ``retry_of``). ONE exception (xai-degen-fix,
+   2026-11-28): an xAI answer that arrived but is unusable (degenerate / cut off / not JSON /
+   missing line ids) is resent exactly once as a new journal row (``auto_retry=1``) within the limits.
 5. **Spend recorded on every outcome.** Unknown outcome (``transport_error_unknown``,
    ``expired``) = «possibly spent» at the estimate, counted toward the limits.
 6. **Restart loses nothing.** :class:`TicketWorker.resume` picks up every unfinished ticket.

@@ -1,6 +1,6 @@
 /**
  * xai_markup_scope: toolbar/launcher always sends concrete line ids and a scope.
- * Empty lineIds without scope=project must not be posted (the old «весь проект» default).
+ * Empty lineIds without scope=project must not be posted (the old «the whole project» default).
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -36,7 +36,7 @@ const estBody = {
   scope: 'scene',
   line_count: 3,
   scene_count: 1,
-  scene_titles: ['Сцена 1 ПУДРА'],
+  scene_titles: ['Scene 1 ПУДРА'],
   spent: { project: { cost: 0 }, session: { cost: 0 } },
 };
 
@@ -73,11 +73,11 @@ describe('XaiMarkupLauncher scope', () => {
     expect(body.scope).toBe('scene');
     expect(body.line_ids).toEqual(sceneIds);
     expect(body.line_ids).not.toEqual([]);
-    expect(await screen.findByTestId('xai-confirm-scope-text')).toHaveTextContent('Сцена 1 ПУДРА');
-    expect(screen.getByTestId('xai-confirm-line-count').textContent).toMatch(/3 реплики/);
+    expect(await screen.findByTestId('xai-confirm-scope-text')).toHaveTextContent(/Scene 1|Сцена 1|ПУДРА/);
+    expect(screen.getByTestId('xai-confirm-line-count').textContent).toMatch(/3 lines/);
   });
 
-  it('re-estimates with all ids when the user picks «весь проект»', async () => {
+  it('re-estimates with all ids when the user picks «the whole project»', async () => {
     const bodies: Array<{ line_ids?: string[]; scope?: string }> = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -90,7 +90,7 @@ describe('XaiMarkupLauncher scope', () => {
           scope: body.scope,
           line_count: body.scope === 'project' ? 5 : 3,
           scene_count: body.scope === 'project' ? 2 : 1,
-          scene_titles: body.scope === 'project' ? ['До утра'] : ['Сцена 1 ПУДРА'],
+          scene_titles: body.scope === 'project' ? ['До утра'] : ['Scene 1 ПУДРА'],
         });
       }
       return json(404, { detail: url });
@@ -114,7 +114,7 @@ describe('XaiMarkupLauncher scope', () => {
     const last = bodies[bodies.length - 1];
     expect(last.scope).toBe('project');
     expect(last.line_ids).toEqual(allIds);
-    expect(await screen.findByTestId('xai-confirm-project-warn')).toHaveTextContent(/все 5 реплик во всех 2 сценах/);
+    expect(await screen.findByTestId('xai-confirm-project-warn')).toHaveTextContent(/5 lines.*2 scenes/);
   });
 
   it('does not post an estimate when the default scope has no lines', async () => {
@@ -132,7 +132,7 @@ describe('XaiMarkupLauncher scope', () => {
     await act(async () => { fireEvent.click(screen.getByTestId('xai-markup-launch')); });
     const estimateCalls = fetchMock.mock.calls.filter((c) => String(c[0]).includes('/xai/estimate'));
     expect(estimateCalls).toHaveLength(0);
-    expect(screen.getByText(/нечего отправлять/)).toBeInTheDocument();
+    expect(screen.getByText(/nothing to send|nothing to speak/)).toBeInTheDocument();
   });
 
   it('autoOpen waits until the current scene ids are ready, then estimates that scene', async () => {

@@ -1,4 +1,4 @@
-"""OpenAPI / JSON models using official ТЗ §5 field names."""
+"""OpenAPI / JSON models using official spec §5 field names."""
 
 from __future__ import annotations
 

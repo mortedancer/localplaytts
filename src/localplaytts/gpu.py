@@ -6,13 +6,17 @@ import shutil
 import subprocess
 from typing import Any, Dict, Optional
 
-NO_DATA = "нет данных"
+from localplaytts.i18n import t
+
+def NO_DATA() -> str:
+    return t("gpu.no_data")
+
 
 
 def _empty() -> Dict[str, Any]:
     return {
         "available": False,
-        "label": NO_DATA,
+        "label": NO_DATA(),
         "gpu_name": None,
         "vram_used_mib": None,
         "vram_total_mib": None,
@@ -35,7 +39,7 @@ def _finalize(data: Dict[str, Any]) -> Dict[str, Any]:
         data["label"] = data["gpu_name"]
     else:
         data["available"] = False
-        data["label"] = NO_DATA
+        data["label"] = NO_DATA()
         data["gpu_name"] = None
     return data
 
@@ -107,7 +111,7 @@ def _from_torch() -> Optional[Dict[str, Any]]:
 
 
 def gpu_status() -> Dict[str, Any]:
-    """Return real GPU data, or «нет данных». Never raises."""
+    """Return real GPU data, or «no data». Never raises."""
     try:
         data = _from_nvidia_smi()
         if data and data.get("gpu_name"):
@@ -122,10 +126,10 @@ def gpu_status() -> Dict[str, Any]:
 
 
 def vram_snapshot() -> Dict[str, Any]:
-    """Free/total VRAM if CUDA is available, else «нет данных»."""
+    """Free/total VRAM if CUDA is available, else «no data»."""
     status = gpu_status()
     snap = {
-        "label": status.get("label") or NO_DATA,
+        "label": status.get("label") or NO_DATA(),
         "available": bool(status.get("available")),
         "gpu_name": status.get("gpu_name"),
         "free_mib": None,
@@ -165,7 +169,7 @@ def vram_snapshot() -> Dict[str, Any]:
         except Exception:
             pass
     if not snap["available"]:
-        snap["label"] = NO_DATA
+        snap["label"] = NO_DATA()
     return snap
 
 

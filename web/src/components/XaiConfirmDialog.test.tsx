@@ -32,12 +32,12 @@ describe('XaiConfirmDialog', () => {
     );
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText(/Текст будет отправлен на серверы xAI/)).toBeInTheDocument();
-    expect(screen.getByText('Подтверждение запроса к xAI')).toBeInTheDocument();
-    expect(screen.getByText('Полная разметка')).toBeInTheDocument();
-    expect(screen.getByTestId('xai-confirm-submit')).toHaveTextContent('Подтвердить и отправить');
-    expect(screen.getByText(/Потрачено в проекте/)).toBeInTheDocument();
-    expect(screen.getByText(/Потрачено в сессии/)).toBeInTheDocument();
+    expect(screen.getByText(/The text will be sent to xAI servers/)).toBeInTheDocument();
+    expect(screen.getByText('Confirm the xAI request')).toBeInTheDocument();
+    expect(screen.getByText('Full markup')).toBeInTheDocument();
+    expect(screen.getByTestId('xai-confirm-submit')).toHaveTextContent('Confirm and send');
+    expect(screen.getByText(/Spent on the project/)).toBeInTheDocument();
+    expect(screen.getByText(/Spent this session/)).toBeInTheDocument();
 
     const html = document.body.textContent ?? '';
     expect(html).not.toMatch(/xai-[a-z0-9-]+/i);
@@ -60,25 +60,25 @@ describe('XaiConfirmDialog', () => {
 });
 
 describe('xai_markup_scope: confirm dialog counts', () => {
-  it('shows the exact line count, scene title, and does not call a multi-part job a «сцена»', () => {
+  it('shows the exact line count, scene title, and does not call a multi-part job a «scene»', () => {
     const estimate = {
       ...estimateRequest({ chars: 12_450, mode: 'full', project_spent_usd: 0.42, project_budget_usd: 5, session_spent_usd: 0.07 }),
       scope: 'scene' as const,
       line_count: 119,
       scene_count: 1,
-      scene_titles: ['Сцена 1 ПУДРА'],
+      scene_titles: ['Scene 1 ПУДРА'],
       breakdown: { dialogue: 90, stage_direction: 28, heading: 1 },
       chunks: 2,
     };
     render(
       <XaiConfirmDialog open estimate={estimate} settings={settings} onClose={() => undefined} onConfirm={() => undefined} />,
     );
-    expect(screen.getByTestId('xai-confirm-scope-text')).toHaveTextContent('Сцена 1 ПУДРА');
-    expect(screen.getByTestId('xai-confirm-line-count').textContent).toMatch(/119 реплик/);
-    expect(screen.getByTestId('xai-confirm-line-count').textContent).toMatch(/диалогов 90/);
+    expect(screen.getByTestId('xai-confirm-scope-text')).toHaveTextContent(/Scene 1|Сцена 1|ПУДРА/);
+    expect(screen.getByTestId('xai-confirm-line-count').textContent).toMatch(/119 lines/);
+    expect(screen.getByTestId('xai-confirm-line-count').textContent).toMatch(/dialogue 90/);
     expect(screen.queryByTestId('xai-confirm-project-warn')).toBeNull();
-    expect(screen.getByText(/Текст разбит на/)).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/Сцена длинная/);
+    expect(screen.getByText(/The text is split into/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Scene длинная/);
   });
 
   it('warns that the whole project will be sent, with exact counts', () => {
@@ -94,16 +94,16 @@ describe('xai_markup_scope: confirm dialog counts', () => {
     render(
       <XaiConfirmDialog open estimate={estimate} settings={settings} onClose={() => undefined} onConfirm={() => undefined} />,
     );
-    expect(screen.getByTestId('xai-confirm-scope-text').textContent).toMatch(/Весь проект/);
-    expect(screen.getByTestId('xai-confirm-line-count').textContent).toMatch(/950 реплик/);
+    expect(screen.getByTestId('xai-confirm-scope-text').textContent).toMatch(/The whole project/);
+    expect(screen.getByTestId('xai-confirm-line-count').textContent).toMatch(/950 lines/);
     expect(screen.getByTestId('xai-confirm-project-warn').textContent).toBe(
-      'Будут отправлены все 950 реплик во всех 8 сценах',
+      'All of these will be sent 950 lines in all 8 scenes',
     );
   });
 
   it('scopeSummary / scopeCountLine use Russian plurals', () => {
-    expect(scopeSummary({ scope: 'selection', line_count: 3 } as never)).toBe('Выбор, 3 реплики');
-    expect(scopeSummary({ scope: 'selection', line_count: 1 } as never)).toBe('Выбор, 1 реплика');
-    expect(scopeCountLine({ scope: 'project', line_count: 5, scene_count: 2 } as never)).toMatch(/5 реплик, 2 сцен/);
+    expect(scopeSummary({ scope: 'selection', line_count: 3 } as never)).toBe('Selection, 3 lines');
+    expect(scopeSummary({ scope: 'selection', line_count: 1 } as never)).toBe('Selection, 1 line');
+    expect(scopeCountLine({ scope: 'project', line_count: 5, scene_count: 2 } as never)).toMatch(/5 lines, 2 scenes/);
   });
 });

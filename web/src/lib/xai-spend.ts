@@ -1,3 +1,4 @@
+import { t as tu } from '@/i18n';
 /** Derive spend charts from XAIRequestLog rows (actual_cost, else estimated_cost). */
 
 export interface SpendEntry {
@@ -42,11 +43,11 @@ export function spendByDay(logs: SpendEntry[], days: number, now = new Date()): 
 }
 
 const MODE_META: Record<string, { label: string; color: string }> = {
-  'format-only': { label: 'Формат', color: '#a78bfa' },
-  stress: { label: 'Ударения', color: '#67e8f9' },
-  emotion: { label: 'Эмоции', color: '#fbbf24' },
-  full: { label: 'Полная', color: '#f472b6' },
-  'selection-only': { label: 'Выборка', color: '#86efac' },
+  'format-only': { label: tu('s.b9563c38ab'), color: '#a78bfa' },
+  stress: { label: tu('s.0f92faf5f2'), color: '#67e8f9' },
+  emotion: { label: tu('s.09ba471fba'), color: '#fbbf24' },
+  full: { label: tu('s.fc92aebd2b'), color: '#f472b6' },
+  'selection-only': { label: tu('s.473a29d8f6'), color: '#86efac' },
 };
 
 export function modeShare(logs: SpendEntry[]): { mode: string; label: string; color: string; pct: number; usd: number }[] {

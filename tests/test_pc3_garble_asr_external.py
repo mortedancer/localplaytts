@@ -74,17 +74,17 @@ EXT = {"tts_garble_check_enabled": True, "tts_garble_asr_model": "medium", "tts_
 def test_status_off_none_and_unavailable_warnings(monkeypatch):
     assert asr_status({})["mode"] == "off" and asr_status({})["warning"] is None
     st = asr_status({"tts_garble_check_enabled": True})
-    assert st["mode"] == "none" and "только" in st["warning"]
+    assert st["mode"] == "none" and "only heuristics" in st["warning"]
     monkeypatch.setattr(garble, "_inprocess_available", lambda: False)  # the PC venv
     st = asr_status({"tts_garble_check_enabled": True, "tts_garble_asr_model": "medium"})
     assert st["mode"] == "unavailable"
-    assert "нет faster_whisper" in st["warning"] and "tts_garble_asr_python" in st["warning"]
+    assert "faster_whisper is not in the app environment" in st["warning"] and "tts_garble_asr_python" in st["warning"]
 
 
 def test_external_python_missing_is_a_warning_and_heuristics_decide(tmp_path):
     cfg = dict(EXT, tts_garble_asr_python=str(tmp_path / "nope" / "python.exe"))
     st = asr_status(cfg)
-    assert st["mode"] == "unavailable" and "не найден" in st["warning"]
+    assert st["mode"] == "unavailable" and "not found" in st["warning"]
     assert garble_problem("Ты в час ночи", _tone(), SR, cfg) is None  # heuristics: clean tone passes
 
 
@@ -98,7 +98,7 @@ def test_external_worker_transcribes_and_is_reused(fake_whisper):
     assert asr_status(EXT)["mode"] == "external"
     fake_whisper["heard"].write_text("Сначала. МОНОТО СОНОНОНО", encoding="utf-8")
     p = garble_problem("С начала минут двадцать.", _tone(), SR, EXT)
-    assert p and "распознано" in p
+    assert p and "recognized" in p
     fake_whisper["heard"].write_text("Сначала минут 20.", encoding="utf-8")
     assert garble_problem("С нача́ла мину́т два́дцать.", _tone(), SR, EXT) is None
     # One worker process, one model load for the probe and both lines.
@@ -126,7 +126,7 @@ def test_system_status_carries_the_warning(data_dir, monkeypatch):
         logs = c.get("/api/v1/logs").json() if c.get("/api/v1/logs").status_code == 200 else None
     assert st["mode"] == "unavailable" and "tts_garble_asr_python" in st["warning"]
     if isinstance(logs, list):
-        assert any("Детектор каши" in str(x) for x in logs)
+        assert any("Garble detector" in str(x) for x in logs)
 
 
 def test_status_off_by_default(data_dir):
@@ -148,9 +148,9 @@ def test_doctor_line(tmp_path, monkeypatch, fake_whisper):
     ctx.data_dir = data
     monkeypatch.setenv("PYTHONPATH", "")  # the «venv» (this python) has no faster_whisper
     st, detail = doctor.garble_asr_line(ctx)
-    assert st == doctor.WARN and "нет faster_whisper" in detail and "tts_garble_asr_python" in detail
+    assert st == doctor.WARN and "faster_whisper" in detail and "tts_garble_asr_python" in detail
     Settings(data).update({"tts_garble_asr_python": sys.executable})
     monkeypatch.setenv("PYTHONPATH", str(fake_whisper["log"].parent / "fakepkgs"))
     garble.reset_state()
     st, detail = doctor.garble_asr_line(ctx)
-    assert st == doctor.OK and "внешний python" in detail
+    assert st == doctor.OK and "external python" in detail

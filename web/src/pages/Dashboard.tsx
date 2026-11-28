@@ -14,6 +14,7 @@ import { IPlus, ISearch, IFilter, IGrid, ISpark, IScene, IUsers, ITheater, ISkul
 import { formatUsd } from '@/lib/format';
 import { formatRuDateTime } from '@/lib/dates';
 import { rememberProject } from '@/lib/last-project';
+import { t as tu } from '@/i18n';
 
 const ICONS = { theater: ITheater, skull: ISkull, bird: IBird, masks: IMasks };
 
@@ -73,7 +74,7 @@ export default function Dashboard() {
   const shell = (body: ReactNode, screen: string) => (
     <AppShell
       dataScreen={screen}
-      search={<HeaderSearch placeholder="Поиск по проектам..." value={q} onSearch={setQ} />}
+      search={<HeaderSearch placeholder={tu('s.9b1c66a38b')} value={q} onSearch={setQ} />}
       actions={<DefaultActions />}
     >
       {body}
@@ -84,11 +85,11 @@ export default function Dashboard() {
     return shell(
       <div className="page" data-testid="dashboard-empty">
         <div className="empty-hero">
-          <h1>Пока нет проектов</h1>
-          <p className="lead">Импортируйте пьесу или создайте с нуля.<br /><em>Всё работает локально.</em></p>
+          <h1>{tu('s.f9fd4f0dba')}</h1>
+          <p className="lead">{tu('s.a5ffa7d5df')}<br /><em>{tu('s.b56017836e')}</em></p>
           <div className="empty-actions">
-            <button className="btn primary lg" type="button" data-testid="new-project" onClick={() => nav('/import')}><IPlus /> Новый проект</button>
-            <button className="btn lg" type="button" data-testid="open-demo" onClick={() => void openDemo()}><IBook /> Открыть пример «Вишнёвый сад»</button>
+            <button className="btn primary lg" type="button" data-testid="new-project" onClick={() => nav('/import')}><IPlus /> {tu('s.6e8919e817')}</button>
+            <button className="btn lg" type="button" data-testid="open-demo" onClick={() => void openDemo()}><IBook /> {tu('s.5b144f25cf')}</button>
           </div>
         </div>
       </div>,
@@ -99,21 +100,21 @@ export default function Dashboard() {
   return shell(
     <div className="page" data-testid="dashboard">
       <div className="page-head">
-        <h1>Проекты</h1>
+        <h1>{tu('s.b90d9f72b4')}</h1>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn" type="button" data-testid="open-demo" onClick={() => void openDemo()}><IBook /> Пример «Вишнёвый сад»</button>
-          <button className="btn primary" type="button" data-testid="new-project" onClick={() => nav('/import')}><IPlus /> Новый проект</button>
+          <button className="btn" type="button" data-testid="open-demo" onClick={() => void openDemo()}><IBook /> {tu('s.c47036d231')}</button>
+          <button className="btn primary" type="button" data-testid="new-project" onClick={() => nav('/import')}><IPlus /> {tu('s.6e8919e817')}</button>
         </div>
       </div>
       <div className="toolbar">
         <label className="search">
           <ISearch size={15} />
-          <input placeholder="Поиск проектов..." value={q} onChange={(e) => setQ(e.target.value)} data-testid="dashboard-search" />
+          <input placeholder={tu('s.94119429a2')} value={q} onChange={(e) => setQ(e.target.value)} data-testid="dashboard-search" />
         </label>
         <div className="seg">
-          <button className={'chip' + (filter === 'all' ? ' active' : '')} type="button" data-testid="filter-all" onClick={() => setFilter('all')}><IFilter size={14} /> Все</button>
-          <button className={'chip' + (filter === 'recent' ? ' active' : '')} type="button" data-testid="filter-recent" onClick={() => setFilter('recent')}><IGrid size={14} /> Недавние</button>
-          <button className={'chip' + (filter === 'xai' ? ' active' : '')} type="button" data-testid="filter-xai" onClick={() => setFilter('xai')}><ISpark size={14} /> С xAI</button>
+          <button className={'chip' + (filter === 'all' ? ' active' : '')} type="button" data-testid="filter-all" onClick={() => setFilter('all')}><IFilter size={14} /> {tu('s.fd08da7a63')}</button>
+          <button className={'chip' + (filter === 'recent' ? ' active' : '')} type="button" data-testid="filter-recent" onClick={() => setFilter('recent')}><IGrid size={14} /> {tu('s.1328d8baa0')}</button>
+          <button className={'chip' + (filter === 'xai' ? ' active' : '')} type="button" data-testid="filter-xai" onClick={() => setFilter('xai')}><ISpark size={14} /> {tu('s.70ee2e423a')}</button>
         </div>
       </div>
       <div className="project-grid">
@@ -126,26 +127,26 @@ export default function Dashboard() {
                 <div className="card-ico"><Icon size={18} /></div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="name">{p.name}</div>
-                  <div className="when">Изменён: {formatRuDateTime(p.updated_at)}</div>
+                  <div className="when">{tu('s.357b1cfd43')} {formatRuDateTime(p.updated_at)}</div>
                 </div>
-                <button className="icon-btn" type="button" onClick={(e) => { e.stopPropagation(); setMenuId(menuId === p.id ? null : p.id); }} aria-label="Ещё" data-testid={`project-menu-${p.id}`}>⋯</button>
+                <button className="icon-btn" type="button" onClick={(e) => { e.stopPropagation(); setMenuId(menuId === p.id ? null : p.id); }} aria-label={tu('s.19f25d5784')} data-testid={`project-menu-${p.id}`}>⋯</button>
                 {menuId === p.id && (
                   <div className="prod-card-menu" data-testid={`project-menu-list-${p.id}`} onClick={(e) => e.stopPropagation()}>
-                    <button type="button" onClick={() => { rememberProject(p.id); nav(`/project/${p.id}`); }}>Открыть</button>
-                    <button type="button" onClick={() => { setRename({ id: p.id, name: p.name }); setMenuId(null); }}>Переименовать</button>
-                    <button type="button" onClick={() => { void downloadProjectZip(p.id); setMenuId(null); }}>Экспорт</button>
-                    <button type="button" data-action="delete-project" onClick={() => { setConfirmDel(p); setMenuId(null); }}>Удалить в корзину</button>
+                    <button type="button" onClick={() => { rememberProject(p.id); nav(`/project/${p.id}`); }}>{tu('s.1259571a15')}</button>
+                    <button type="button" onClick={() => { setRename({ id: p.id, name: p.name }); setMenuId(null); }}>{tu('s.715e8f0c32')}</button>
+                    <button type="button" onClick={() => { void downloadProjectZip(p.id); setMenuId(null); }}>{tu('s.dd5016c829')}</button>
+                    <button type="button" data-action="delete-project" onClick={() => { setConfirmDel(p); setMenuId(null); }}>{tu('s.be98c8591d')}</button>
                   </div>
                 )}
               </div>
               <div className="card-meta">
-                <span><IScene size={13} /> {p.scene_count} сцен</span>
-                <span><IUsers size={13} /> {p.character_count} персонажей</span>
+                <span><IScene size={13} /> {p.scene_count} {tu('s.20348f4319')}</span>
+                <span><IUsers size={13} /> {p.character_count} {tu('s.35ee4b641f')}</span>
               </div>
               <div className="gen-block">
-                <div className="lbl">Озвучка</div>
+                <div className="lbl">{tu('s.b49bed8a92')}</div>
                 <span className={'badge ' + (busy ? 'busy' : p.generation_progress >= 100 ? 'ok' : '')}>
-                  {busy ? 'В работе' : p.generation_progress >= 100 ? 'Готово' : 'Черновик'}
+                  {busy ? tu('s.9db2ea4bdf') : p.generation_progress >= 100 ? tu('s.398c7d4f7b') : tu('s.39704f311a')}
                 </span>
                 <div className={'progress ' + (busy ? 'busy' : '')} style={{ marginTop: 8 }}>
                   <i style={{ width: `${p.generation_progress}%` }} />
@@ -159,17 +160,16 @@ export default function Dashboard() {
           );
         })}
         <button className="create-card" type="button" onClick={() => nav('/import')} data-testid="create-card">
-          <IPlus size={22} /> Создать
-        </button>
+          <IPlus size={22} /> {tu('s.84370a2097')}</button>
       </div>
       {rename && (
         <div className="prod-dialog" data-testid="rename-dialog">
           <div className="box">
-            <h3>Переименовать проект</h3>
+            <h3>{tu('s.64a4a8c323')}</h3>
             <input className="field" value={rename.name} onChange={(e) => setRename({ ...rename, name: e.target.value })} data-testid="rename-input" />
             <div className="row">
-              <button className="btn" type="button" onClick={() => setRename(null)}>Отмена</button>
-              <button className="btn primary" type="button" data-testid="rename-save" onClick={() => void renameProject(rename.id, rename.name).then(() => { setRename(null); return reload(); })}>Сохранить</button>
+              <button className="btn" type="button" onClick={() => setRename(null)}>{tu('s.0ec753be8d')}</button>
+              <button className="btn primary" type="button" data-testid="rename-save" onClick={() => void renameProject(rename.id, rename.name).then(() => { setRename(null); return reload(); })}>{tu('s.4864057d62')}</button>
             </div>
           </div>
         </div>
@@ -177,11 +177,11 @@ export default function Dashboard() {
       {confirmDel && (
         <div className="prod-dialog" data-testid="delete-dialog">
           <div className="box">
-            <h3>Удалить «{confirmDel.name}» в корзину?</h3>
-            <p className="muted">Проект будет скрыт (мягкое удаление). Файлы можно восстановить позже.</p>
+            <h3>{tu('s.6e408d3c9c')}{confirmDel.name}{tu('s.d1dca565d2')}</h3>
+            <p className="muted">{tu('s.53101d1b04')}</p>
             <div className="row">
-              <button className="btn" type="button" onClick={() => setConfirmDel(null)}>Отмена</button>
-              <button className="btn danger" type="button" data-testid="delete-confirm" data-action="delete-project-confirm" onClick={() => void softDeleteProject(confirmDel.id).then(() => { setConfirmDel(null); return reload(); })}>Удалить</button>
+              <button className="btn" type="button" onClick={() => setConfirmDel(null)}>{tu('s.0ec753be8d')}</button>
+              <button className="btn danger" type="button" data-testid="delete-confirm" data-action="delete-project-confirm" onClick={() => void softDeleteProject(confirmDel.id).then(() => { setConfirmDel(null); return reload(); })}>{tu('s.86ea33aef5')}</button>
             </div>
           </div>
         </div>

@@ -12,13 +12,14 @@ import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from localplaytts.i18n import t
 
 STABILITY_PHRASES = [
     "Ну что ты стоишь? Заходи, раз пришёл.",
     "Я правда не знаю, что тебе ответить. Давай завтра поговорим.",
     "Тише! Слышишь? Кто-то идёт по лестнице.",
 ]
-#: relative mean-pitch drift from the anchor above which a voice is «нестабилен»
+#: relative mean-pitch drift from the anchor above which a voice is “unstable”
 DRIFT_WARN = 0.08
 
 
@@ -151,7 +152,7 @@ class DraftStore:
             data = self._load()
             b = data["batches"].get(bid)
             if b is None:
-                raise KeyError("пакет %s не найден" % bid)
+                raise KeyError(t("error.batch_not_found", id=bid))
             for k, v in changes.items():
                 if k == "inc":
                     for kk, dv in v.items():
@@ -168,7 +169,7 @@ class DraftStore:
         with self._lock:
             b = self._load()["batches"].get(bid)
         if b is None:
-            raise KeyError("пакет %s не найден" % bid)
+            raise KeyError(t("error.batch_not_found", id=bid))
         return b
 
     def batches(self, voice_id: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -212,14 +213,14 @@ class DraftStore:
         with self._lock:
             d = self._load()["drafts"].get(did)
         if d is None:
-            raise KeyError("вариант %s не найден" % did)
+            raise KeyError(t("error.variant_not_found"))
         return d
 
     def draft_path(self, did: str) -> Path:
         d = self.draft(did)
         p = (self.files_dir / d["file"]).resolve()
         if self.files_dir.resolve() not in p.parents:
-            raise KeyError("вариант %s не найден" % did)
+            raise KeyError(t("error.variant_not_found"))
         return p
 
     def mark_picked(self, did: str, how: str, voice_id: Optional[str] = None) -> Dict[str, Any]:
@@ -227,7 +228,7 @@ class DraftStore:
             data = self._load()
             d = data["drafts"].get(did)
             if d is None:
-                raise KeyError("вариант %s не найден" % did)
+                raise KeyError(t("error.variant_not_found"))
             d["picked"] = {"as": how, "voice_id": voice_id}
             if voice_id and not d.get("voice_id"):
                 d["voice_id"] = voice_id
@@ -254,7 +255,7 @@ class DraftStore:
         return n
 
     def delete_drafts(self, ids: List[str]) -> int:
-        """Only on the user's action («Удалить» / «Удалить непомеченные пакета»)."""
+        """Only on the user's action (“Delete” / “Delete unselected in the batch”)."""
         n = 0
         with self._lock:
             data = self._load()

@@ -74,7 +74,7 @@ def _sparse_full_handler(calls):
     def handler(url, headers, body):
         system = body["messages"][0]["content"]
         payload = json.loads(body["messages"][1]["content"])
-        mode = "expand" if "дорасширение" in system else "full"
+        mode = "expand" if "auto-expand" in system else "full"
         calls.append({"mode": mode, "system": system, "lines": payload["lines"]})
         out = []
         for ln in payload["lines"]:

@@ -24,6 +24,8 @@ describe('TimelineErrorBoundary', () => {
       </TimelineErrorBoundary>,
     );
     expect(screen.getByTestId('timeline-error')).toBeInTheDocument();
+    expect(screen.getByRole('heading')).toHaveTextContent('The timeline stopped');
+    expect(screen.getByTestId('timeline-error-retry')).toHaveTextContent('Try again');
     expect(screen.getByTestId('timeline-error-message')).toHaveTextContent('boom from timeline');
     shouldThrow = false;
     fireEvent.click(screen.getByTestId('timeline-error-retry'));

@@ -8,8 +8,8 @@ import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { API } from './ids';
 
-const API = process.env.E2E_API_URL || 'http://127.0.0.1:4940';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const H = { 'content-type': 'application/json' };
 async function j(url: string, init?: RequestInit) { const r = await fetch(API + url, init); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }

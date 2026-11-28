@@ -8,8 +8,8 @@ import { execFileSync } from 'node:child_process';
 import { resolveE2EPython } from './e2e-python';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { API } from './ids';
 
-const API = process.env.E2E_API_URL || 'http://127.0.0.1:4960';
 const DATA = process.env.E2E_DATA_DIR || '';
 const PY = resolveE2EPython();
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -107,7 +107,7 @@ test('editor row ▶ plays the line in the right mini-player and its time follow
   await expect(play).toBeEnabled();
   await play.click();
   await expect(play).toHaveAttribute('data-playing', 'true');
-  await expect(page.getByTestId('line-mini-player-play')).toHaveAttribute('title', 'Пауза');
+  await expect(page.getByTestId('line-mini-player-play')).toHaveAttribute('title', 'Pause');
   const time = page.getByTestId('line-mini-player-time');
   const t0 = clock(await time.innerText());
   await expect.poll(async () => clock(await time.innerText()), { timeout: 10_000 }).toBeGreaterThan(Math.max(0.3, t0));

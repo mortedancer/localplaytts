@@ -15,7 +15,7 @@ function clip(id: string, start: number, duration: number, path = `${id}.wav`): 
 function project(clips: TrackClip[], extra?: Partial<EngineProject>): EngineProject {
   const track: Track = {
     id: 't1', project_id: 'p', type: 'voice', audio_path: null,
-    volume: 1, pan: 0, start_time: 0, name: 'Голос', character_id: null,
+    volume: 1, pan: 0, start_time: 0, name: 'Voice', character_id: null,
     color: '#fff', muted: false, solo: false, clips,
   };
   return { projectId: 'p', tracks: [track], mix: { master_volume: 1, ducking: false, ducking_db: -9 }, crossfade_ms: 40, ...extra };

@@ -7,13 +7,13 @@
  * a `data-action` attribute (handler marker) — see DESTRUCTIVE below.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { API } from './ids';
 
-const API = process.env.E2E_API_URL || 'http://127.0.0.1:4950';
 const H = { 'Content-Type': 'application/json' };
 
 /** Text / test-id patterns of destructive controls: never clicked, must expose data-action. */
 const DESTRUCTIVE = [
-  /удалить|удаление/i, /^сбросить аудио/i, /отменить все/i, /удалить ключ/i,
+  /удалить|удаление|delete|deletion/i, /^(сбросить|clear) audio/i, /отменить все|cancel all/i,
 ];
 const DESTRUCTIVE_TESTID = [/delete/i, /-del-/i, /mass-reset/, /queue-cancel-all/, /job-cancel-/, /menu-reset/];
 
@@ -83,7 +83,6 @@ async function j<T = any>(path: string, init?: RequestInit): Promise<T> {
 let pid = '';
 let cid = '';
 let settingsBefore: Record<string, unknown> = {};
-
 
 test.beforeAll(async () => {
   settingsBefore = await j('/api/v1/settings');
@@ -229,7 +228,7 @@ for (const [name, url] of ROUTES) {
         p.net && 'network', p.mut && 'dom', urlChanged && 'url', p.snd && 'sound', p.clip && 'clipboard',
         p.dlg && 'confirm', p.blob && 'blob', extra && 'download/filechooser', valueKept && 'state',
       ].filter(Boolean);
-      if (!effects.length && how === 'click' && c.active) {
+      if (!effects.length && ((how === 'click' && c.active) || (how === 'toggle' && c.type === 'radio' && c.checked))) {
         report.push(`active state (idempotent) | ${label}`);
         continue;
       }

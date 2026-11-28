@@ -30,7 +30,7 @@ MAX_UPLOAD_SEC = 600.0
 _FRAME_MS = 20
 _VOICED_DBFS = -40.0
 # Yuzi #8: the speech share must not depend on the gain — «Нормализовать громкость» lifted a
-# quiet take above the fixed −40 dBFS line and «почти нет речи» vanished although nothing
+# quiet take above the fixed −40 dBFS line and “almost no speech” vanished although nothing
 # changed in the recording. A frame is speech when it is within _VOICED_REL_DB of the take's own
 # speech level (90th percentile), and above an absolute floor of digital near-silence.
 _VOICED_REL_DB = 15.0
@@ -124,22 +124,22 @@ def noise_and_speech(samples: Sequence[int], sample_rate: int) -> Tuple[float, f
 def warnings_for(stats: Dict[str, Any]) -> List[str]:
     out: List[str] = []
     if stats["rms_dbfs"] < MIN_RMS_DBFS:
-        out.append("референс тихий: RMS %.1f dBFS (нужно не тише %.0f dBFS) — клон на тихом референсе часто "
-                   "выдаёт тишину вместо реплик; нормализуйте громкость или перезапишите"
+        out.append("reference is quiet: RMS %.1f dBFS (must not be quieter than %.0f dBFS) — cloning from a quiet reference often "
+                   "yields silence instead of lines; normalize the loudness or re-record"
                    % (stats["rms_dbfs"], MIN_RMS_DBFS))
     if stats["duration_sec"] < MIN_SEC or stats["duration_sec"] > MAX_SEC:
-        out.append("длина референса %.1f с (нужно %d–%d с)" % (stats["duration_sec"], MIN_SEC, MAX_SEC))
+        out.append("reference length %.1f s (need %d–%d s)" % (stats["duration_sec"], MIN_SEC, MAX_SEC))
     if stats["voiced_ratio"] < MIN_VOICED:
-        out.append("в референсе почти нет речи: звук только в %d%% длительности"
+        out.append("the reference has almost no speech: sound in only %d%% of the duration"
                    % round(stats["voiced_ratio"] * 100))
     snr = stats.get("snr_db")
     if snr is not None and stats.get("noise_measured") and stats.get("speech_dbfs", -120) > -90 and (
             snr < MIN_SNR_DB or stats.get("noise_dbfs", -120) > MAX_NOISE_DBFS):
-        out.append("в референсе шумно: шум в паузах %.0f dBFS, речь громче шума всего на %.0f дБ (нужно ≥ %.0f) — "
-                   "клон на шумной записи часто обрывает короткие реплики тишиной; нажмите «Очистить от шума» "
-                   "или перезапишите в тишине" % (stats["noise_dbfs"], snr, MIN_SNR_DB))
+        out.append("the reference is noisy: pause noise %.0f dBFS, speech is only %.0f dB above the noise (need ≥ %.0f) — "
+                   "cloning from a noisy recording often cuts short lines to silence; click “Denoise” "
+                   "or re-record in a quiet room" % (stats["noise_dbfs"], snr, MIN_SNR_DB))
     if stats["peak_dbfs"] >= -0.1:
-        out.append("в референсе есть клиппинг (пик %.1f dBFS)" % stats["peak_dbfs"])
+        out.append("the reference has clipping (peak %.1f dBFS)" % stats["peak_dbfs"])
     return out
 
 

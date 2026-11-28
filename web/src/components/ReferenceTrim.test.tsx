@@ -15,10 +15,10 @@ describe('ReferenceTrim (do_utra #4)', () => {
 
   it('starts at the suggested best window and uploads the chosen cut', () => {
     const onPick = vi.fn();
-    render(<ReferenceTrim info={INFO} fileName="dasha.mp3" onPick={onPick} onCancel={() => {}} />);
-    expect(screen.getByTestId('ref-trim-len')).toHaveTextContent('8.2–20.2 с · 12.0 с');
+    render(<ReferenceTrim info={INFO} fileName="sample.mp3" onPick={onPick} onCancel={() => {}} />);
+    expect(screen.getByTestId('ref-trim-len')).toHaveTextContent('8.2–20.2 s · 12.0 s');
     fireEvent.change(screen.getByTestId('ref-trim-start'), { target: { value: '1' } });
-    expect(screen.getByTestId('ref-trim-len')).toHaveTextContent('1.0–16.0 с · 15.0 с');
+    expect(screen.getByTestId('ref-trim-len')).toHaveTextContent('1.0–16.0 s · 15.0 s');
     fireEvent.click(screen.getByTestId('ref-trim-best'));
     fireEvent.click(screen.getByTestId('ref-trim-apply'));
     expect(onPick).toHaveBeenCalledWith(8.2, 20.2);

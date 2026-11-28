@@ -1,4 +1,5 @@
 # Thin wrapper around scripts/manage.py. PowerShell 5.1 compatible.
+# restart drains the API (POST /admin/drain) and waits --drain-timeout seconds; pass --force to restart anyway.
 $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Root = Split-Path -Parent $ScriptDir

@@ -125,7 +125,8 @@ def test_confirmation_required_above_threshold(data_dir):
         assert len(transport.calls) == 1
         # Authorization must not be stored on the mock call log if we added a key;
         # even without a key, no secret leaks into the response.
-        assert "key" not in json.dumps(confirmed.json()).lower() or "configured" in json.dumps(confirmed.json())
+        body_text = json.dumps(confirmed.json()).lower()
+        assert "bearer" not in body_text and "authorization" not in body_text
 
 
 def test_project_and_daily_limits(data_dir):

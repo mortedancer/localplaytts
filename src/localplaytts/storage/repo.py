@@ -114,7 +114,7 @@ def transcode_to_wav_24k(src: Path, dest: Path) -> None:
     )
     if proc.returncode != 0:
         tail = (proc.stderr or proc.stdout or "")[-400:]
-        raise RuntimeError("ffmpeg не смог преобразовать файл: %s" % tail)
+        raise RuntimeError("ffmpeg could not convert the file: %s" % tail)
 
 
 # SQLite has no native bool; expose official/addition flags as JSON booleans.
@@ -581,7 +581,7 @@ class AppStore:
         together with its empty voice tracks. Characters with lines are never removed here."""
         self.get_character(project_id, character_id)
         if any(ln.get("character_id") == character_id for ln in self.list_lines(project_id)):
-            raise ValueError("у персонажа есть реплики")
+            raise ValueError("the character still has lines")
         pdb = self.project_db(project_id)
         for tr in self.list_tracks(project_id):
             if tr.get("character_id") == character_id and not tr.get("clips"):
@@ -1089,7 +1089,7 @@ class AppStore:
             except KeyError:
                 name = "Голос"
         else:
-            name = "Ремарка"
+            name = "Stage direction"
         return self.add_track(project_id, type="voice", name=name, character_id=char_id, color=color)
 
     def _pack_line_clips(
@@ -1458,6 +1458,7 @@ class AppStore:
             "kind": "kind",
             "spend_state": "spend_state",
             "settled_at": "settled_at",
+            "auto_retry": "auto_retry",
             "selection": "selection",
             "model": "model",
             "requires_confirmation": "requires_confirmation",
@@ -1503,6 +1504,13 @@ class AppStore:
         """fixes-10 J2: atomic status transition (compare-and-set). True only for the caller that won."""
         from localplaytts.paid.journal import claim
         return claim(self.project_db(project_id), "xai_request_logs", log_id, from_statuses, to_status, **fields)
+
+    def xai_auto_retry_of(self, project_id: str, ticket_id: str) -> Optional[Dict[str, Any]]:
+        """The automatic retry ticket created for ``ticket_id`` (at most one), if any."""
+        row = row_to_dict(self.project_db(project_id).fetchone(
+            "SELECT * FROM xai_request_logs WHERE retry_of=? AND auto_retry=1 ORDER BY timestamp ASC LIMIT 1",
+            (ticket_id,)))
+        return _parse_json_fields(row, _LOG_JSON) if row else None
 
     def xai_children(self, project_id: str, parent_id: str) -> List[Dict[str, Any]]:
         rows = self.project_db(project_id).fetchall(

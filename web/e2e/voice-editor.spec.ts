@@ -73,36 +73,36 @@ test('(a) from scratch → 4 variants → listen → anchor → stability → sa
   await a.click('vlibs-new');
   await expect(page.getByTestId('voice-editor')).toBeVisible();
   await a.fill('ve-description', 'молодая женщина, тёплый низкий голос, говорит неспешно');
-  await expect(page.getByTestId('ve-price')).toContainText('4 задания');
+  await expect(page.getByTestId('ve-price')).toContainText('4 jobs');
   await a.click('ve-generate');
   // (c) the price comes first: one dialog for 4 variants + the stability follow-up
   const dlg = page.getByTestId('paid-confirm');
   await expect(dlg).toBeVisible();
-  await expect(page.getByTestId('paid-confirm-jobs')).toContainText('7 заданий');
+  await expect(page.getByTestId('paid-confirm-jobs')).toContainText('7 jobs');
   await expect(page.getByTestId('paid-confirm-usd')).toContainText('$');
   await a.click('paid-confirm-ok');
   await expect(page.getByTestId('draft-3')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId('draft-strip')).toContainText('Гц');
+  await expect(page.getByTestId('draft-strip')).toContainText('Hz');
   await a.click('draft-play-1');
   await expect(page.getByTestId('draft-play-1')).toHaveAttribute('data-playing', 'true');
   await a.click('draft-anchor-1');
   await expect(page.getByTestId('ve-anchor-pending')).toBeVisible();
-  await expect(page.getByTestId('ve-stability')).toContainText('уже подтверждено');
+  await expect(page.getByTestId('ve-stability')).toContainText('already confirmed');
   await a.click('ve-stability');
   await expect(page.getByTestId('stability-verdict')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('paid-confirm')).toHaveCount(0); // covered by the one confirm above
   await a.click('ve-save');
   await expect(page).toHaveURL(/\/voices\/edit\//);
   await expect(page.getByTestId('ve-anchor')).toBeVisible();
-  await expect(page.getByTestId('ve-msg')).toContainText('создан');
+  await expect(page.getByTestId('ve-msg')).toContainText('created');
   await a.click('ve-assign');
   await expect(page.getByTestId('assign-dialog')).toBeVisible();
   await a.check('assign-char-Анна');
   await a.check('assign-char-Борис');
   await expect(page.getByTestId('assign-kept')).toBeVisible();
   await a.click('assign-apply');
-  await expect(page.getByTestId('ve-msg')).toContainText('назначен');
-  await expect(page.getByTestId('ve-msg')).toContainText('старой версией голоса');
+  await expect(page.getByTestId('ve-msg')).toContainText('assigned');
+  await expect(page.getByTestId('ve-msg')).toContainText('older voice version');
   expect(a.count, 'user actions').toBeLessThanOrEqual(12);
   await page.screenshot({ path: test.info().outputPath('a-done.png'), fullPage: true });
 
@@ -164,9 +164,9 @@ test('batch: 2 voices × 2 phrases × seed range — one total, one confirm, pro
   await page.getByTestId('batch-seed-from').fill('10');
   await page.getByTestId('batch-seed-to').fill('12');
   await page.getByTestId('batch-label').fill('Ночной пакет');
-  await expect(page.getByTestId('batch-total')).toContainText('12 заданий');
+  await expect(page.getByTestId('batch-total')).toContainText('12 jobs');
   await page.getByTestId('batch-run').click();
-  await expect(page.getByTestId('paid-confirm-jobs')).toContainText('12 заданий');
+  await expect(page.getByTestId('paid-confirm-jobs')).toContainText('12 jobs');
   await page.getByTestId('paid-confirm-ok').click();
   await expect(page.getByTestId('vlibs-drafts')).toBeVisible();
   await expect(page.getByTestId('draft-11')).toBeVisible({ timeout: 60_000 });
@@ -179,7 +179,7 @@ test('batch: 2 voices × 2 phrases × seed range — one total, one confirm, pro
   await page.getByTestId('vlibs-draft-voice').selectOption('all');
   // pick one as a new voice; the rest stay
   await page.getByTestId('draft-save-voice-0').click();
-  await expect(page.getByTestId('vlibs-msg')).toContainText('сохранён как голос');
+  await expect(page.getByTestId('vlibs-msg')).toContainText('saved as voice');
   await expect(page.getByTestId('draft-picked-0')).toBeVisible();
   expect((await j<unknown[]>(`/api/v1/voice-editor/drafts?batch_id=${bid}`)).length).toBe(12);
   // manual delete only: «Удалить невыбранные» keeps the picked one

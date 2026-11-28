@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Sequence
 
 # ---------------------------------------------------------------------------
-# Official ТЗ §5 entities use these column names exactly:
+# Official spec §5 entities use these column names exactly:
 #   Project, Scene, Character, Line, Track, Mix, XAIRequestLog
 # Extra tables (acts, markup_versions, generation_jobs, tts_cache) are
 # additions needed for history, jobs, cache and optional act grouping.
@@ -117,7 +117,7 @@ CREATE TABLE IF NOT EXISTS tracks (
   volume REAL NOT NULL DEFAULT 1.0,
   pan REAL NOT NULL DEFAULT 0.0,
   start_time REAL NOT NULL DEFAULT 0,
-  -- additions (ТЗ: «start_time, etc.»):
+  -- additions (spec: «start_time, etc.»):
   name TEXT,
   character_id TEXT,
   end_time REAL,
@@ -340,6 +340,8 @@ def migrate_project_db(conn: sqlite3.Connection) -> None:
         # limits at the estimate), 'settled' (the user checked console.x.ai), NULL = known usage
         ("spend_state", "TEXT"),
         ("settled_at", "TEXT"),
+        # xai-degen-fix: 1 = this ticket is THE one automatic retry of a failed_parse part
+        ("auto_retry", "INTEGER NOT NULL DEFAULT 0"),
     ):
         add_column_if_missing(conn, "xai_request_logs", name, decl)
     conn.commit()

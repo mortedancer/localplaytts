@@ -1,14 +1,14 @@
 """Optional detector of garbled speech at normal length and volume (pc-run-fixes-2 #8).
 
 The base validator (tts/validate.py) catches silence, clipping-short and overlong takes,
-but the maintainer's PC run also had «каша»: right duration, right loudness, no words.  This module
+but the maintainer's PC run also had “garble”: right duration, right loudness, no words.  This module
 is OFF by default (setting ``tts_garble_check_enabled``) and works in two tiers:
 
 1. ASR (only if ``tts_garble_asr_model`` names a faster-whisper model — a folder or a
    name like "medium" already in the local HF cache — and the package imports; always
    ``local_files_only=True``, never downloads): the transcript must resemble the
    expected text (character similarity ≥ ``tts_garble_asr_min_similarity``).
-   Measured on the maintainer's PC takes: Qwen «каша» is usually VOICED babble («МОНОТО СОНОНОНО»),
+   Measured on the maintainer's PC takes: Qwen “garble” is usually VOICED babble (“MONOTO SONONONO”),
    which only ASR catches.
 2. Spectral/pitch heuristics, pure Python (fallback): on 40 ms frames resampled to 4 kHz, real
    speech has many periodic (voiced) frames whose pitch moves smoothly.  Noise-like mush
@@ -45,7 +45,7 @@ DEFAULTS: Dict[str, Any] = {
     # pc-run-fixes-4: max seconds for one worker answer (start, model load + transcription).
     "tts_garble_asr_timeout_s": 300,
     # pc-run-fixes-5 #1: per-clip transcription timeout = max(this, 3 × clip + 10 s); on expiry
-    # the take counts as «не распознано» (bad) and the worker is killed and restarted.
+    # the take counts as “not recognized” (bad) and the worker is killed and restarted.
     "tts_garble_asr_clip_timeout_s": 30,
     # decode limits against whisper looping on gibberish (127–220 s per 8–11 s clip on the PC)
     "tts_garble_asr_no_speech_threshold": 0.6,
@@ -145,36 +145,36 @@ def heuristic_problem(samples: Sequence[float], sample_rate: int, settings: Opti
     min_periodic = float(_setting(settings, "tts_garble_min_periodic_ratio"))
     max_jump = float(_setting(settings, "tts_garble_max_pitch_jump_ratio"))
     if periodic < min_periodic:
-        return ("похоже на кашу: голосовых (периодических) участков %d%% при пороге %d%%"
+        return ("looks like garble: voiced (periodic) segments %d%% with a threshold of %d%%"
                 % (round(periodic * 100), round(min_periodic * 100))), stats
     if pairs >= 4 and jump_ratio > max_jump:
-        return ("похоже на кашу: высота голоса скачет в %d%% соседних кадров (порог %d%%)"
+        return ("looks like garble: pitch jumps in %d%% of neighbouring frames (threshold %d%%)"
                 % (round(jump_ratio * 100), round(max_jump * 100))), stats
     return None, stats
 
 
 def _words(text: str) -> List[str]:
-    t = _TAG_RE.sub(" ", (text or "").replace("\u0301", "")).lower().replace("ё", "е")
-    return re.findall(r"[a-zа-я]+", t)
+    t = _TAG_RE.sub(" ", (text or "").replace("\u0301", "")).lower().replace("\u0451", "\u0435")
+    return re.findall(r"[a-z\u0430-\u044F]+", t)
 
 
 _NUMERAL_RE = re.compile(
-    r"^(ноль|нол|один|одн|два|две|двух|двум|тр[её]х|три|четыр|пят|шест|сем|восем|девят|десят|"
-    r"одиннадцат|двенадцат|тринадцат|четырнадцат|пятнадцат|шестнадцат|семнадцат|восемнадцат|"
-    r"девятнадцат|двадцат|тридцат|сорок|полтор|сто|двести|триста|тысяч)")
+    r"^(\u043D\u043E\u043B\u044C|\u043D\u043E\u043B|\u043E\u0434\u0438\u043D|\u043E\u0434\u043D|\u0434\u0432\u0430|\u0434\u0432\u0435|\u0434\u0432\u0443\u0445|\u0434\u0432\u0443\u043C|\u0442\u0440[\u0435\u0451]\u0445|\u0442\u0440\u0438|\u0447\u0435\u0442\u044B\u0440|\u043F\u044F\u0442|\u0448\u0435\u0441\u0442|\u0441\u0435\u043C|\u0432\u043E\u0441\u0435\u043C|\u0434\u0435\u0432\u044F\u0442|\u0434\u0435\u0441\u044F\u0442|"
+    r"\u043E\u0434\u0438\u043D\u043D\u0430\u0434\u0446\u0430\u0442|\u0434\u0432\u0435\u043D\u0430\u0434\u0446\u0430\u0442|\u0442\u0440\u0438\u043D\u0430\u0434\u0446\u0430\u0442|\u0447\u0435\u0442\u044B\u0440\u043D\u0430\u0434\u0446\u0430\u0442|\u043F\u044F\u0442\u043D\u0430\u0434\u0446\u0430\u0442|\u0448\u0435\u0441\u0442\u043D\u0430\u0434\u0446\u0430\u0442|\u0441\u0435\u043C\u043D\u0430\u0434\u0446\u0430\u0442|\u0432\u043E\u0441\u0435\u043C\u043D\u0430\u0434\u0446\u0430\u0442|"
+    r"\u0434\u0435\u0432\u044F\u0442\u043D\u0430\u0434\u0446\u0430\u0442|\u0434\u0432\u0430\u0434\u0446\u0430\u0442|\u0442\u0440\u0438\u0434\u0446\u0430\u0442|\u0441\u043E\u0440\u043E\u043A|\u043F\u043E\u043B\u0442\u043E\u0440|\u0441\u0442\u043E|\u0434\u0432\u0435\u0441\u0442\u0438|\u0442\u0440\u0438\u0441\u0442\u0430|\u0442\u044B\u0441\u044F\u0447)")
 
 
 def similarity(expected: str, heard: str) -> float:
-    """Mean of character- and word-level similarity (ё=е, stress and tags ignored).
+    """Mean of character- and word-level similarity (yo-fold, stress and tags ignored).
 
     pc-run-fixes-3 #3 (medium transcripts from the PC): ASR writes numbers as digits
-    («без 10-ти час», «минут 20») — when the transcript has digits, numerals are dropped
-    on both sides. One- or two-word lines are compared by characters only («эта» vs «Это»).
+    («\u0431\u0435\u0437 10-\u0442\u0438 \u0447\u0430\u0441», «\u043C\u0438\u043D\u0443\u0442 20») — when the transcript has digits, numerals are dropped
+    on both sides. One- or two-word lines are compared by characters only («\u044D\u0442\u0430» vs «\u042D\u0442\u043E»).
     """
     a, b = _words(expected), _words(heard)
     if re.search(r"\d", heard or ""):
         a = [w for w in a if not _NUMERAL_RE.match(w)]
-        b = [w for w in b if not _NUMERAL_RE.match(w) and w not in {"ти", "ми", "х", "го", "й"}]
+        b = [w for w in b if not _NUMERAL_RE.match(w) and w not in {"\u0442\u0438", "\u043C\u0438", "\u0445", "\u0433\u043E", "\u0439"}]
     chars = difflib.SequenceMatcher(None, "".join(a), "".join(b)).ratio()
     if len(a) <= 2:
         return chars
@@ -220,7 +220,7 @@ class AsrClipTimeout(RuntimeError):
     """Transcription of ONE clip took longer than its timeout (whisper looping on gibberish)."""
 
     def __init__(self, seconds: float, killed: bool = True):
-        super().__init__("ASR не уложился в %d с" % round(seconds))
+        super().__init__("ASR did not finish in %d s" % round(seconds))
         self.seconds = seconds
         # pc-run-fixes-6 #3: False when the worker stopped itself at the soft deadline (alive,
         # model still loaded); True when the parent's hard timeout had to kill it.
@@ -267,12 +267,12 @@ def judge_similarity(text: str, heard: str, sim: float,
     """Problem text if the transcript is too far from the line, else None."""
     limit = similarity_limit(text, settings)
     if sim < limit:
-        return ("распознано «%s» вместо реплики (сходство %d%%, порог %d%%)"
+        return ("recognized “%s” instead of the line (similarity %d%%, threshold %d%%)"
                 % ((heard or "").strip()[:60], round(sim * 100), round(limit * 100)))
     return None
 
 
-_HEUR_ONLY = "работают только эвристики, озвученную кашу они не ловят"
+_HEUR_ONLY = "heuristics only; they do not catch voiced garble"
 
 
 def _inprocess_available() -> bool:
@@ -300,7 +300,7 @@ def last_error(py: str = "") -> Optional[Dict[str, Any]]:
 def _record_error(py: str, message: str) -> None:
     with _LOCK:
         _LAST_ERROR[py] = {"error": message, "at": time.time()}
-    _log.warning("Детектор каши: ASR не сработал (%s): %s", py or "в процессе API", message)
+    _log.warning("Garble detector: ASR failed (%s): %s", py or "inside the API", message)
 
 
 def _clear_error(py: str) -> None:
@@ -328,20 +328,20 @@ def asr_status(settings: Optional[Dict[str, Any]] = None, probe: bool = True,
         return out
     if not model:
         out["mode"] = "none"
-        out["warning"] = ("Детектор каши: ASR не настроен (tts_garble_asr_model пуст) — работают только "
-                          "эвристики, озвученный бубнёж они не ловят.")
+        out["warning"] = ("Garble detector: ASR is not configured (tts_garble_asr_model is empty) — only "
+                          "heuristics; they do not catch voiced mumbling.")
         return out
     err = last_error(py)
     if py:
         if not os.path.isfile(py):
             out["mode"] = "unavailable"
-            out["warning"] = ("Детектор каши: внешний python для ASR не работает (%s): файл не найден — %s."
+            out["warning"] = ("Garble detector: the external ASR python is not working (%s): file not found — %s."
                               % (py, _HEUR_ONLY))
             return out
         if err:
             out["mode"] = "error"
             out["error"] = err["error"]
-            out["warning"] = ("Детектор каши: ASR во внешнем python (%s) падает: %s — %s."
+            out["warning"] = ("Garble detector: ASR in the external python (%s) is crashing: %s — %s."
                               % (py, err["error"], _HEUR_ONLY))
             return out
         if not probe:
@@ -350,7 +350,7 @@ def asr_status(settings: Optional[Dict[str, Any]] = None, probe: bool = True,
         res = probe_external(py, model, device, _timeout(settings), wait=wait)
         if res is None:
             out["mode"] = "checking"
-            out["note"] = "Детектор каши: проверяю ASR-воркер пробным распознаванием…"
+            out["note"] = "Garble detector: probing the ASR worker with a test transcription…"
             return out
         if res["ok"]:
             out["mode"] = "external"
@@ -359,25 +359,25 @@ def asr_status(settings: Optional[Dict[str, Any]] = None, probe: bool = True,
         out["error"] = res["why"]
         if res["kind"] == "start":
             out["mode"] = "unavailable"
-            out["warning"] = ("Детектор каши: внешний python для ASR не работает (%s): %s — %s."
+            out["warning"] = ("Garble detector: the external ASR python is not working (%s): %s — %s."
                               % (py, res["why"], _HEUR_ONLY))
         else:
             out["mode"] = "error"
-            out["warning"] = ("Детектор каши: пробное распознавание во внешнем python (%s) не прошло: %s — %s."
+            out["warning"] = ("Garble detector: the probe transcription in the external python (%s) failed: %s — %s."
                               % (py, res["why"], _HEUR_ONLY))
         return out
     if _inprocess_available():
         if err:
             out["mode"] = "error"
             out["error"] = err["error"]
-            out["warning"] = "Детектор каши: ASR падает: %s — %s." % (err["error"], _HEUR_ONLY)
+            out["warning"] = "Garble detector: ASR is crashing: %s — %s." % (err["error"], _HEUR_ONLY)
             return out
         out["mode"] = "inprocess"
         return out
     out["mode"] = "unavailable"
-    out["warning"] = ("Детектор каши: в окружении приложения нет faster_whisper, ASR-уровень выключен — "
-                      "работают только эвристики. Укажите tts_garble_asr_python (python, где есть "
-                      "faster_whisper, например C:\\pys\\Python310\\python.exe).")
+    out["warning"] = ("Garble detector: faster_whisper is not in the app environment, the ASR layer is off — "
+                      "heuristics only. Set tts_garble_asr_python (a python that has "
+                      "faster_whisper, for example C:\\pys\\Python310\\python.exe).")
     return out
 
 
@@ -413,7 +413,7 @@ def _run_probe(key: Tuple[str, str, str], timeout: float) -> Dict[str, Any]:
     py, model, device = key
     res: Dict[str, Any] = {"ok": True, "kind": "", "why": "", "at": 0.0}
     if not os.path.isfile(py):
-        res.update(ok=False, kind="start", why="файл не найден")
+        res.update(ok=False, kind="start", why="file not found")
     else:
         try:
             worker = _get_worker(py, timeout)
@@ -433,9 +433,9 @@ def _run_probe(key: Tuple[str, str, str], timeout: float) -> Dict[str, Any]:
         _PROBE_CACHE[key] = res
     if res["ok"]:
         _clear_error(py)
-        _log.info("Детектор каши: ASR-воркер (%s, %s) прошёл пробное распознавание", py, model)
+        _log.info("Garble detector: ASR worker (%s, %s) passed the probe transcription", py, model)
     else:
-        _log.warning("Детектор каши: проба ASR-воркера (%s) не прошла: %s", py, res["why"])
+        _log.warning("Garble detector: the ASR worker probe (%s) failed: %s", py, res["why"])
     return dict(res)
 
 
@@ -462,7 +462,7 @@ class _ExternalASR:
         first = self._read(min(timeout, 120.0))
         if not first.get("ok"):
             self.close()
-            raise RuntimeError(first.get("error") or "ASR-воркер не запустился")
+            raise RuntimeError(first.get("error") or "ASR worker failed to start")
 
     def _pump_stdout(self) -> None:
         try:
@@ -478,7 +478,7 @@ class _ExternalASR:
                 text = raw.decode("utf-8", "replace").rstrip()
                 if text:
                     self.stderr_tail.append(text)
-                    _log.warning("ASR-воркер [%s] stderr: %s", self.py, text)
+                    _log.warning("ASR worker [%s] stderr: %s", self.py, text)
         except Exception:  # noqa: BLE001
             pass
 
@@ -491,7 +491,7 @@ class _ExternalASR:
             left = deadline - time.monotonic()
             if left <= 0:
                 self.close()  # a hung/looping worker is killed; the next call starts a fresh one
-                return {"ok": False, "timeout": True, "error": "ASR-воркер не ответил за %d с" % round(timeout)}
+                return {"ok": False, "timeout": True, "error": "ASR worker did not respond in %d s" % round(timeout)}
             try:
                 line = self._lines.get(timeout=left)
             except self._empty:
@@ -503,14 +503,14 @@ class _ExternalASR:
                     rc = None
                 time.sleep(0.05)  # let the stderr pump catch the last lines
                 tail = self.stderr_tail[-1] if self.stderr_tail else ""
-                return {"ok": False, "error": "ASR-воркер завершился (код %s)%s" % (rc, (": " + tail) if tail else "")}
+                return {"ok": False, "error": "ASR worker exited (code %s)%s" % (rc, (": " + tail) if tail else "")}
             text = line.decode("utf-8", "replace").strip()
             if not text:
                 continue
             try:
                 return json.loads(text)
             except ValueError:
-                _log.warning("ASR-воркер [%s] stdout: %s", self.py, text[:300])
+                _log.warning("ASR worker [%s] stdout: %s", self.py, text[:300])
 
     def _ask(self, req: Dict[str, Any], timeout: float) -> Dict[str, Any]:
         try:
@@ -518,7 +518,7 @@ class _ExternalASR:
             self.proc.stdin.write((json.dumps(req, ensure_ascii=False) + "\n").encode("utf-8"))
             self.proc.stdin.flush()
         except Exception as exc:  # noqa: BLE001
-            raise RuntimeError("ASR-воркер не принимает запросы: %s" % exc) from exc
+            raise RuntimeError("ASR worker is not accepting requests: %s" % exc) from exc
         return self._read(timeout)
 
     def transcribe(self, wav_path: str, model: str, device: str, timeout: float = 300.0,
@@ -533,7 +533,7 @@ class _ExternalASR:
                 res = self._ask({"load": True, "model": model, "device": device},
                                 load_timeout if load_timeout is not None else timeout)
                 if not res.get("ok"):
-                    raise RuntimeError(res.get("error") or "ASR-модель не загрузилась")
+                    raise RuntimeError(res.get("error") or "the ASR model failed to load")
                 self.loaded.add(key)
             req = {"wav": wav_path, "model": model, "device": device, "deadline_s": timeout}
             if opts:
@@ -542,7 +542,7 @@ class _ExternalASR:
         if not res.get("ok"):
             if res.get("timeout"):
                 raise AsrClipTimeout(timeout, killed=not res.get("soft"))
-            raise RuntimeError(res.get("error") or "ошибка ASR")
+            raise RuntimeError(res.get("error") or "ASR error")
         return str(res.get("text") or "")
 
     def close(self) -> None:
@@ -669,9 +669,9 @@ def asr_check(text: str, samples: Sequence[float], sample_rate: int,
                                          clip_timeout_s=limit_s, opts=opts)
         except AsrClipTimeout as exc:
             # pc-run-fixes-5 #1: whisper loops on gibberish — that IS the verdict, not an ASR error.
-            _log.warning("Детектор каши: клип %.1f с не распознан за %d с — брак%s",
-                         clip_s, round(exc.seconds), ", воркер перезапущен" if exc.killed else "")
-            return (("не распознано: ASR не уложился в %d с на клип %.1f с (так бывает на «каше»)"
+            _log.warning("Garble detector: a %.1f s clip was not recognized in %d s — rejected%s",
+                         clip_s, round(exc.seconds), ", the worker was restarted" if exc.killed else "")
+            return (("not recognized: ASR did not finish in %d s for a %.1f s clip (this happens on garble)"
                      % (round(exc.seconds), clip_s)), 0.0), None
         except Exception as exc:  # noqa: BLE001
             msg = str(exc)[:300] or type(exc).__name__

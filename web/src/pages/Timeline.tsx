@@ -36,6 +36,7 @@ import { getTempo, setTempo, tempoLabel, type TempoState } from '@/api/tempo';
 import BulkBar from '@/components/timeline/BulkBar';
 import { usePaidGenerate } from '@/lib/usePaidGenerate';
 import { listActiveJobs } from '@/api/production';
+import { t as tu } from '@/i18n';
 
 const TRACK_COLORS: Record<string, string> = {
   music: '#c4a5e8', sfx: '#e8a54a', atmosphere: '#4ecdc4', voice: '#8b7cf7',
@@ -44,12 +45,12 @@ const MIN_DUR = 0.05;
 const DEBOUNCE_MS = 300;
 
 function clipTitle(clip: TrackClip, detail: ProjectDetail): string {
-  if (!clip.line_id) return clip.name || 'Клип';
+  if (!clip.line_id) return clip.name || tu('s.f1e2f4beb5');
   const line = detail.lines.find((l) => l.id === clip.line_id);
   const char = line?.character_id ? detail.characters.find((c) => c.id === line.character_id) : null;
   const raw = (line?.original_text || line?.marked_text || '').replace(/\[[^\]]*\]|<[^>]+>/g, ' ');
   const words = raw.trim().split(/\s+/).filter(Boolean).slice(0, 6).join(' ');
-  const name = char?.name || clip.name || 'Реплика';
+  const name = char?.name || clip.name || tu('s.56715c97d0');
   return words ? `${name}: ${words}` : name;
 }
 
@@ -132,7 +133,7 @@ export default function Timeline() {
   const dragRef = useRef(drag);
   dragRef.current = drag;
 
-  // pc7: «Открыть в таймлайне» from the scene editor → only that scene's lines
+  // pc7: «Open in the timeline» from the scene editor → only that scene's lines
   const [search, setSearch] = useSearchParams();
   const sceneFilter = search.get('scene');
   const paidGen = usePaidGenerate();
@@ -140,7 +141,7 @@ export default function Timeline() {
   const bandRef = useRef(band);
   bandRef.current = band;
 
-  // D3: listening speed (pitch kept) + the read-only «с темпом экспорта» view
+  // D3: listening speed (pitch kept) + the read-only «at export tempo» view
   const rate = usePlaybackRate();
   useEffect(() => { void engine.setRate?.(rate); }, [engine, rate]);
   const [tempoView, setTempoView] = useState(false);
@@ -524,15 +525,15 @@ export default function Timeline() {
     await apply('after');
     pushCmd(label, () => apply('before'), () => apply('after'));
   }
-  const bulkGain = (db: number) => void bulkPatch(`Громкость ${db > 0 ? '+' : ''}${db} дБ`, (c) => ({ volume: Math.min(4, Math.max(0, (c.volume ?? 1) * dbToLinear(db))) }));
-  const bulkFades = (fin: number | null, fout: number | null) => void bulkPatch('Фейды', (c) => {
+  const bulkGain = (db: number) => void bulkPatch(tu('t.ede4fdeef3', { p0: db > 0 ? '+' : '', p1: db }), (c) => ({ volume: Math.min(4, Math.max(0, (c.volume ?? 1) * dbToLinear(db))) }));
+  const bulkFades = (fin: number | null, fout: number | null) => void bulkPatch(tu('s.e30bf3ec6b'), (c) => {
     const p: Partial<TrackClip> = {};
     if (fin != null) p.fade_in_ms = Math.min(Math.round(fin), Math.round(c.duration * 1000));
     if (fout != null) p.fade_out_ms = Math.min(Math.round(fout), Math.round(c.duration * 1000));
     return p;
   });
-  const bulkNudge = (sec: number) => void bulkPatch(`Сдвиг ${sec > 0 ? '+' : ''}${sec} с`, (c) => ({ start_time: Math.max(0, Math.round((c.start_time + sec) * 1000) / 1000) }));
-  const bulkMute = (muted: boolean) => void bulkPatch(muted ? 'Заглушить' : 'Включить звук', () => ({ muted }));
+  const bulkNudge = (sec: number) => void bulkPatch(tu('t.410a7b0fcf', { p0: sec > 0 ? '+' : '', p1: sec }), (c) => ({ start_time: Math.max(0, Math.round((c.start_time + sec) * 1000) / 1000) }));
+  const bulkMute = (muted: boolean) => void bulkPatch(muted ? tu('s.db42c2a214') : tu('s.a07b8e6b73'), () => ({ muted }));
   async function bulkTempo(t: number | null) {
     if (!id || !selectedLineIds.length) return;
     const prev = await getTempo(id);
@@ -549,13 +550,13 @@ export default function Timeline() {
       if (last) setTempoInfo(last);
     };
     await doIt();
-    pushCmd(`Темп реплик ${tempoLabel(t)}`, undoIt, doIt);
+    pushCmd(tu('t.328056fc32', { p0: tempoLabel(t) }), undoIt, doIt);
   }
   async function bulkRevoice() {
     if (!id || !selectedLineIds.length) return;
-    const job = await paidGen.run(id, 'line', selectedLineIds, true, true, `Переозвучить ${selectedLineIds.length} реплик`);
+    const job = await paidGen.run(id, 'line', selectedLineIds, true, true, tu('t.49e22d830f', { p0: selectedLineIds.length }));
     if (!job) return;
-    setBusy(`Переозвучиваю ${selectedLineIds.length}… можно закрыть страницу — результат сохранится`);
+    setBusy(tu('t.b228b4511d', { p0: selectedLineIds.length }));
     try { await waitJob(job.id); await reloadAudio(); } finally { setBusy(null); }
   }
   const bulkTempoValue = (() => {
@@ -651,7 +652,7 @@ export default function Timeline() {
         };
         if (after.fade_in_ms != null) patch.fade_in_ms = after.fade_in_ms;
         if (after.fade_out_ms != null) patch.fade_out_ms = after.fade_out_ms;
-        tasks.push(commitClip(cid, { start_time: before.start, duration: before.duration, track_id: before.track_id, fade_in_ms: before.fade_in_ms, fade_out_ms: before.fade_out_ms }, patch, d.mode === 'move' ? 'Перемещение клипа' : d.mode.startsWith('trim') ? 'Обрезка клипа' : 'Фейд клипа'));
+        tasks.push(commitClip(cid, { start_time: before.start, duration: before.duration, track_id: before.track_id, fade_in_ms: before.fade_in_ms, fade_out_ms: before.fade_out_ms }, patch, d.mode === 'move' ? tu('s.4ee5fcaa81') : d.mode.startsWith('trim') ? tu('s.34f420a1a8') : tu('s.a4103b2574')));
       }
       // pc7: SFX cues anchored to a moved line are re-placed by the server → fetch them
       const movedLine = d.ids.some((cid) => { const f = findClip(det.tracks, cid); return !!f?.clip.line_id; });
@@ -678,7 +679,7 @@ export default function Timeline() {
       else if (e.key === 'ArrowLeft') { e.preventDefault(); seekTo(engine.getSnapshot().position - (settingsRef.current.grid_sec || 1)); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); seekTo(engine.getSnapshot().position + (settingsRef.current.grid_sec || 1)); }
       else if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (ui.selectedIds.length) setConfirm({ ids: ui.selectedIds.slice(), label: 'Удалить клип с таймлайна?' });
+        if (ui.selectedIds.length) setConfirm({ ids: ui.selectedIds.slice(), label: tu('s.9308f37d4e') });
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         void (e.shiftKey ? history.redo() : history.undo()).then(refreshHist);
@@ -704,7 +705,7 @@ export default function Timeline() {
     const before = detailRef.current;
     const tracks = await relayoutTracks(id, 0.3);
     await reload();
-    pushCmd('Раскладка по порядку реплик', async () => {
+    pushCmd(tu('s.6d7beceb9c'), async () => {
       if (!before) return;
       for (const t of before.tracks) for (const c of t.clips || []) {
         await api.updateClip(id, { id: c.id, track_id: t.id, start_time: c.start_time });
@@ -725,7 +726,7 @@ export default function Timeline() {
       await deleteClip(id, s.id);
     }
     dispatch({ type: 'select', ids: [] });
-    pushCmd('Удаление клипа', async () => {
+    pushCmd(tu('s.b729f75794'), async () => {
       for (const s of snapshots) {
         await addClip(id, s.track_id, s);
       }
@@ -738,17 +739,17 @@ export default function Timeline() {
 
   async function regenerate(clip: TrackClip) {
     if (!id || !clip.line_id) return;
-    setBusy('Перегенерация реплики…');
+    setBusy(tu('s.f13769b2df'));
     setCtx(null);
     try {
       // pc-run-fixes-10: a paid (RunPod) line needs the price confirmed — the old direct call got
       // a 428; free lines still go straight through (no dialog when the estimate is free)
-      const job = await paidGen.run(id, 'line', [clip.line_id], true, false, 'Перегенерировать реплику');
+      const job = await paidGen.run(id, 'line', [clip.line_id], true, false, tu('s.1e5d974969'));
       if (!job) return;
       // pc-run-fixes-10 G: no 60 s limit — a RunPod line may wait in RunPod's queue for minutes
       await waitJob(job.id, Infinity, (j) => {
         if (!['done', 'partial', 'error', 'cancelled', 'interrupted'].includes(j.status)) {
-          setBusy('Перегенерация реплики… ждём RunPod — можно закрыть страницу, дубль сохранится');
+          setBusy(tu('s.2bf2e1f3f0'));
         }
       });
       await reloadAudio();
@@ -776,7 +777,7 @@ export default function Timeline() {
     let alive = true;
     listActiveJobs(id).then(async (jobs) => {
       if (!alive || !jobs.length) return;
-      setBusy(`Идёт озвучка (${jobs.length} ${jobs.length === 1 ? 'задание' : 'задания'})… можно закрыть страницу`);
+      setBusy(tu('t.d9bef440bf', { p0: jobs.length, p1: jobs.length === 1 ? tu('s.01e3750e1b') : tu('s.a5ae179056') }));
       try {
         for (const j of jobs) await waitJob(j.id);
         if (alive) await reloadAudio();
@@ -799,7 +800,7 @@ export default function Timeline() {
     e.target.value = '';
     if (!file || !id) return;
     const type = pendingType.current;
-    const labels = { music: 'Музыка', sfx: 'SFX', atmosphere: 'Атмосфера' };
+    const labels = { music: tu('s.19ecb2b493'), sfx: 'SFX', atmosphere: tu('s.acaff626b0') };
     const track = await addTrack(id, { type, name: labels[type], color: TRACK_COLORS[type] });
     setDetail((d) => d ? { ...d, tracks: [...d.tracks, { ...track, clips: track.clips || [] }] } : d);
     try {
@@ -807,12 +808,12 @@ export default function Timeline() {
       setDetail((d) => d ? { ...d, tracks: d.tracks.map((t) => t.id === track.id ? { ...t, clips: [...(t.clips || []), clip] } : t) } : d);
       dispatch({ type: 'select', ids: [clip.id] });
     } catch (err) {
-      setBusy(err instanceof Error ? err.message : 'Не удалось загрузить файл');
+      setBusy(err instanceof Error ? err.message : tu('s.6fb7608191'));
       setTimeout(() => setBusy(null), 4000);
     }
   }
 
-  if (!detail) return <div className="page">Загрузка…</div>;
+  if (!detail) return <div className="page">{tu('common.loading')}</div>;
 
   const hasClips = allClips(tracks).length > 0;
   const collapsed = new Set(ui.settings.collapsed_tracks);
@@ -833,7 +834,7 @@ export default function Timeline() {
       tabIndex={0}
     >
       {/* Yuzi #10: the mixer is a desktop tool — on a phone say so instead of a broken form */}
-      <div className="mixer-mobile-note" data-testid="timeline-mobile-note">Таймлайн удобнее на компьютере. Здесь можно слушать и экспортировать микс.</div>
+      <div className="mixer-mobile-note" data-testid="timeline-mobile-note">{tu('s.e395ad284f')}</div>
       <TransportBar
         projectId={id}
         playing={playing}
@@ -866,15 +867,15 @@ export default function Timeline() {
       <div className="mixer-body">
         <aside className="track-list">
           <div className="track-list-head">
-            <b>Дорожки</b>
+            <b>{tu('s.bccafb149d')}</b>
             <span style={{ position: 'relative' }} onMouseDown={(e) => e.stopPropagation()}>
-              <button type="button" className="icon-btn" data-testid="add-track" title="Добавить дорожку" onClick={() => setAddMenu((v) => !v)}><IPlus /></button>
+              <button type="button" className="icon-btn" data-testid="add-track" title={tu('s.c19f1ecb46')} onClick={() => setAddMenu((v) => !v)}><IPlus /></button>
               {addMenu && (
                 <div className="ctx-menu" style={{ position: 'absolute', right: 0, top: 28, zIndex: 20 }} data-testid="add-track-menu">
-                  <button type="button" onClick={() => void onAddTrack('music')}>Музыка</button>
+                  <button type="button" onClick={() => void onAddTrack('music')}>{tu('s.19ecb2b493')}</button>
                   <button type="button" onClick={() => void onAddTrack('sfx')}>SFX</button>
-                  <button type="button" onClick={() => void onAddTrack('atmosphere')}>Атмосфера</button>
-                  <button type="button" data-testid="sfx-import-open" onClick={() => { setAddMenu(false); setSfxOpen(true); }}>Импорт SFX-разметки…</button>
+                  <button type="button" onClick={() => void onAddTrack('atmosphere')}>{tu('s.acaff626b0')}</button>
+                  <button type="button" data-testid="sfx-import-open" onClick={() => { setAddMenu(false); setSfxOpen(true); }}>{tu('s.39ccdd9f04')}</button>
                 </div>
               )}
             </span>
@@ -895,7 +896,7 @@ export default function Timeline() {
                     if ('volume' in patch || 'pan' in patch) {
                       // slider; undo recorded lightly
                     } else {
-                      pushCmd('Дорожка', async () => { setDetail((d) => d ? applyTrack(d, t.id, before) : d); await api.updateTrack(id, { id: t.id, ...before }); engine.setTrack(t.id, before); },
+                      pushCmd(tu('s.59fc0d5ee4'), async () => { setDetail((d) => d ? applyTrack(d, t.id, before) : d); await api.updateTrack(id, { id: t.id, ...before }); engine.setTrack(t.id, before); },
                         async () => { setDetail((d) => d ? applyTrack(d, t.id, patch) : d); await api.updateTrack(id, { id: t.id, ...patch }); engine.setTrack(t.id, patch); });
                     }
                   }}
@@ -903,7 +904,7 @@ export default function Timeline() {
                     const before = t.name;
                     setDetail((d) => d ? applyTrack(d, t.id, { name }) : d);
                     void api.updateTrack(id, { id: t.id, name });
-                    pushCmd('Переименование дорожки', async () => { setDetail((d) => d ? applyTrack(d, t.id, { name: before }) : d); await api.updateTrack(id, { id: t.id, name: before }); },
+                    pushCmd(tu('s.be70f4891f'), async () => { setDetail((d) => d ? applyTrack(d, t.id, { name: before }) : d); await api.updateTrack(id, { id: t.id, name: before }); },
                       async () => { setDetail((d) => d ? applyTrack(d, t.id, { name }) : d); await api.updateTrack(id, { id: t.id, name }); });
                   }}
                   onColor={(color) => { setDetail((d) => d ? applyTrack(d, t.id, { color }) : d); void api.updateTrack(id, { id: t.id, color }); }}
@@ -922,33 +923,31 @@ export default function Timeline() {
               dispatch({ type: 'setCollapsed', collapsed_tracks: next });
             }}
           >
-            {collapsed.size === tracks.length && tracks.length > 0 ? 'Развернуть все' : 'Свернуть все'}
+            {collapsed.size === tracks.length && tracks.length > 0 ? tu('s.6b32e2a74c') : tu('s.19d3f7ca16')}
           </button>
         </aside>
 
         <section className="timeline-center">
           <div className="timeline-tools">
             <div className="left">
-              <span>Таймлайн</span>
+              <span>{tu('s.623c81e79b')}</span>
               <PlaybackRateControl testId="timeline-rate" compact />
-              <label className="chip-btn" title="Показать и проиграть раскладку с темпом экспорта (только просмотр)">
+              <label className="chip-btn" title={tu('s.0d2f52a691')}>
                 <input type="checkbox" checked={tempoView} onChange={(e) => setTempoView(e.target.checked)} data-testid="timeline-tempo-view" />
-                <span className="tempo-view-long">С темпом экспорта</span><span className="tempo-view-short">Темп</span>{tempoInfo ? ` (${tempoLabel(tempoInfo.project)})` : ''}
+                <span className="tempo-view-long">{tu('s.4b9d714fd8')}</span><span className="tempo-view-short">{tu('s.e0d826c09c')}</span>{tempoInfo ? ` (${tempoLabel(tempoInfo.project)})` : ''}
               </label>
-              {tempoActive && <span className="muted" data-testid="timeline-tempo-note">только просмотр</span>}
+              {tempoActive && <span className="muted" data-testid="timeline-tempo-note">{tu('s.7c633e6c7e')}</span>}
             </div>
-            <label className="chip-btn">Сетка:
-              <select data-testid="grid-select" className="chip-btn" value={String(ui.settings.grid_sec)} onChange={(e) => dispatch({ type: 'setGrid', grid_sec: +e.target.value })}>
-                {[0.1, 0.5, 1, 5, 10, 30].map((s) => <option key={s} value={s}>{s < 1 ? `${s} с` : `${s} сек`}</option>)}
+            <label className="chip-btn">{tu('s.53c015bd78')}<select data-testid="grid-select" className="chip-btn" value={String(ui.settings.grid_sec)} onChange={(e) => dispatch({ type: 'setGrid', grid_sec: +e.target.value })}>
+                {[0.1, 0.5, 1, 5, 10, 30].map((s) => <option key={s} value={s}>{s < 1 ? tu('t.2dd8ed31ee', { p0: s }) : tu('t.654c09fb93', { p0: s })}</option>)}
               </select>
             </label>
           </div>
           <div className="timeline-banner">
           {sceneFilter && (
             <div className="scene-filter-bar" data-testid="timeline-scene-filter">
-              Сцена: <b>{sceneTitle || '—'}</b> · показаны только её реплики
-              <button type="button" className="btn ghost sm" onClick={() => { const n = new URLSearchParams(search); n.delete('scene'); setSearch(n); sceneFitDone.current = null; }} data-testid="timeline-scene-filter-clear">Показать все</button>
-              <Link to={`/project/${id}`} className="btn ghost sm">← К сцене</Link>
+              {tu('s.e0242ba450')}{' '}<b>{sceneTitle || '—'}</b> {tu('s.86918b5e4a')}<button type="button" className="btn ghost sm" onClick={() => { const n = new URLSearchParams(search); n.delete('scene'); setSearch(n); sceneFitDone.current = null; }} data-testid="timeline-scene-filter-clear">{tu('s.9d04f022e0')}</button>
+              <Link to={`/project/${id}`} className="btn ghost sm">{tu('s.49be21a7c2')}</Link>
             </div>
           )}
           </div>
@@ -973,8 +972,7 @@ export default function Timeline() {
               <Ruler duration={dur} zoom={zoom} onSeek={(sec) => seekTo(sec)} />
               {!hasClips && (
                 <div className="empty-tl" data-testid="timeline-empty">
-                  Нет сгенерированных реплик — откройте <Link to={`/project/${id}`}>редактор</Link> и запустите генерацию.
-                </div>
+                  {tu('s.f07331a8b4')}{' '}<Link to={`/project/${id}`}>{tu('s.b112fb22fe')}</Link> {tu('s.1dd0727e26')}</div>
               )}
               {tracks.map((t) => (
                 <Lane
@@ -1011,7 +1009,7 @@ export default function Timeline() {
             onClose={() => dispatch({ type: 'toggleInspector', open: false })}
             onStart={(sec) => {
               const before = { start_time: selected.clip.start_time, track_id: selected.track.id };
-              void commitClip(selected.clip.id, before, { ...before, start_time: sec }, 'Начало клипа');
+              void commitClip(selected.clip.id, before, { ...before, start_time: sec }, tu('s.b6f99425e9'));
             }}
             onVolume={(linear) => {
               if (!sliderUndo.current) sliderUndo.current = { clipId: selected.clip.id, before: { volume: selected.clip.volume } };
@@ -1030,14 +1028,14 @@ export default function Timeline() {
             onCueFile={selected.clip.meta?.cue_id ? (file) => {
               void replaceCueFile(id!, selected.clip.id, file).then((c) => {
                 setDetail((d) => (d ? applyClip(d, c.id, c) : d));
-                setNotice(`Файл «${file.name}» подставлен в ${c.meta?.cue_id ?? 'метку'}`);
+                setNotice(tu('t.5e2f0a2fbe', { p0: file.name, p1: c.meta?.cue_id ?? tu('s.0d3282094a') }));
               }).catch((e) => setNotice(e instanceof Error ? e.message : String(e)));
             } : undefined}
             onReset={() => {
               const before = { volume: selected.clip.volume, pan: selected.clip.pan, fade_in_ms: selected.clip.fade_in_ms, fade_out_ms: selected.clip.fade_out_ms, track_id: selected.track.id };
               const after = { volume: dbToLinear(0), pan: 0, fade_in_ms: 10, fade_out_ms: 10, track_id: selected.track.id };
               dispatch({ type: 'setEq', clipId: selected.clip.id, eq: { eq_low: 0, eq_mid: 0, eq_high: 0 } });
-              void commitClip(selected.clip.id, before, after, 'Сброс параметров клипа');
+              void commitClip(selected.clip.id, before, after, tu('s.2ea3848601'));
               engine.setClipFx(selected.clip.id, { ...after, eq_low: 0, eq_mid: 0, eq_high: 0 });
             }}
           />
@@ -1091,10 +1089,10 @@ export default function Timeline() {
         if (!f) return null;
         return (
           <div className="ctx-menu" data-testid="clip-context-menu" style={{ left: ctx.x, top: ctx.y }} onMouseDown={(e) => e.stopPropagation()}>
-            <button type="button" data-testid="ctx-preview" onClick={() => { void engine.previewClip(f.clip.id); setCtx(null); }}>Прослушать</button>
-            <button type="button" data-testid="ctx-regen" disabled={!f.clip.line_id} title={f.clip.line_id ? 'Перегенерировать реплику' : 'У этого клипа нет реплики'} onClick={() => { if (f.clip.line_id) void regenerate(f.clip); }}>{busy && busy.startsWith('Переген') ? 'Перегенерация…' : 'Перегенерировать реплику'}</button>
-            <Link to={`/project/${id}?line=${f.clip.line_id || ''}`} data-testid="ctx-editor" onClick={() => setCtx(null)} style={{ display: 'block', padding: '8px 10px' }}>Открыть в редакторе</Link>
-            <button type="button" data-testid="ctx-delete" data-action="delete-clip" onClick={() => { setConfirm({ ids: [f.clip.id], label: 'Удалить клип с таймлайна?' }); setCtx(null); }}>Удалить с таймлайна</button>
+            <button type="button" data-testid="ctx-preview" onClick={() => { void engine.previewClip(f.clip.id); setCtx(null); }}>{tu('s.6aa61e4f0a')}</button>
+            <button type="button" data-testid="ctx-regen" disabled={!f.clip.line_id} title={f.clip.line_id ? tu('s.1e5d974969') : tu('s.b8d235bc63')} onClick={() => { if (f.clip.line_id) void regenerate(f.clip); }}>{busy && busy.startsWith(tu('s.150dfa6b88')) ? tu('s.8351d39ce4') : tu('s.1e5d974969')}</button>
+            <Link to={`/project/${id}?line=${f.clip.line_id || ''}`} data-testid="ctx-editor" onClick={() => setCtx(null)} style={{ display: 'block', padding: '8px 10px' }}>{tu('s.b4b3f5b583')}</Link>
+            <button type="button" data-testid="ctx-delete" data-action="delete-clip" onClick={() => { setConfirm({ ids: [f.clip.id], label: tu('s.9308f37d4e') }); setCtx(null); }}>{tu('s.548e6f90f0')}</button>
           </div>
         );
       })()}
@@ -1104,8 +1102,8 @@ export default function Timeline() {
           <div className="box" onClick={(e) => e.stopPropagation()}>
             <p>{confirm.label}</p>
             <div className="actions">
-              <button type="button" className="btn" onClick={() => setConfirm(null)}>Отмена</button>
-              <button type="button" className="btn primary" data-testid="confirm-delete-ok" data-action="delete-clip-confirm" onClick={() => { void doDelete(confirm.ids); setConfirm(null); }}>Удалить</button>
+              <button type="button" className="btn" onClick={() => setConfirm(null)}>{tu('s.0ec753be8d')}</button>
+              <button type="button" className="btn primary" data-testid="confirm-delete-ok" data-action="delete-clip-confirm" onClick={() => { void doDelete(confirm.ids); setConfirm(null); }}>{tu('s.86ea33aef5')}</button>
             </div>
           </div>
         </div>

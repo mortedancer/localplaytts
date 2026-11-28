@@ -55,12 +55,12 @@ def silence(seconds: float, noise: float = 0.0005):
         ("А!", speech(0.35), True, ""),
         ("Вот садовник прислал, говорит, в столовой поставить.", speech(3.2), True, ""),
         # PC run: short lines came back as 0.16 s ...
-        ("И квасу мне принесешь.", speech(0.16), False, "слишком короткий"),
+        ("И квасу мне принесешь.", speech(0.16), False, "too short"),
         # ... or 1.4 s of near-silence.
-        ("Слушаю.", silence(1.4), False, "почти тишина"),
-        ("Надоел.", speech(0.15) + silence(1.25), False, "почти тишина"),
-        ("Отстань. Надоел.", speech(1.2, amp=0.0008), False, "слишком тихий"),
-        ("А!", speech(9.0), False, "слишком длинный"),
+        ("Слушаю.", silence(1.4), False, "almost silence"),
+        ("Надоел.", speech(0.15) + silence(1.25), False, "almost silence"),
+        ("Отстань. Надоел.", speech(1.2, amp=0.0008), False, "too quiet"),
+        ("А!", speech(9.0), False, "too long"),
     ],
 )
 def test_validator_table(text, samples, ok, needle):
@@ -68,7 +68,7 @@ def test_validator_table(text, samples, ok, needle):
     assert v.ok is ok, v.as_dict()
     if not ok:
         assert needle in v.reason
-        assert v.reason.startswith("Синтез не похож на реплику")
+        assert v.reason.startswith("The synthesis does not match line")
 
 
 def test_syllables_ignore_markup_and_stress():
@@ -162,12 +162,12 @@ def test_persistent_silence_is_an_error_never_ready(tmp_path):
         {"tts_retry_attempts": 3},
     )
     assert job["status"] == "partial"  # pc-run-fixes-6: the second line is fine
-    assert "Брак синтеза" in job["error"] and "почти тишина" in job["error"]
+    assert "Synthesis rejected" in job["error"] and "almost silence" in job["error"]
     bad, good = lines
     assert job["failed_lines"] == [dict(job["failed_lines"][0], line_id=bad["id"], kind="quality")]
     assert bad["status"] == "error"
     assert not bad.get("audio_path")
-    assert "Попыток: 4" in bad["params"]["tts_error"]
+    assert "Attempts: 4" in bad["params"]["tts_error"]
     assert len(bad["params"]["tts_check"]) == 4
     # The job continued: the other line was synthesized.
     assert good["status"] == "ready"

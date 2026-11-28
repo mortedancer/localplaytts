@@ -611,5 +611,5 @@ export const OPENAPI_PATHS = [
   "/api/v1/xai/session",
 ] as const;
 
-export const OPENAPI_TITLE = "ПьесаОзвучка (LocalPlayTTS)";
+export const OPENAPI_TITLE = "LocalPlayTTS";
 export const OPENAPI_VERSION = "0.1.0";

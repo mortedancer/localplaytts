@@ -5,18 +5,22 @@ import { api } from '@/api/client';
 import { getQueueState, jobIsActive, listAllJobs, mapJobStatus, type EnrichedJob } from '@/api/production';
 import { useAppState } from '@/store/AppState';
 import type { SystemStatus } from '@/types/models';
+import { useLocaleOptional } from '@/i18n/LocaleProvider';
 import {
   IBell, IFolder, IHelp, IMenu, IMic, IMoon, ISettings, ISun, IClock, IGpu, ITemp,
   LogoMark, LogoMasks, ISearch, IImport, IBook, IList, IUsers, IWave,
 } from './Icons';
+import { t as tu } from '@/i18n';
 
-export function Brand({ wordmark = 'en', masks = false }: { wordmark?: 'ru' | 'en' | 'both'; masks?: boolean }) {
+export function Brand({ wordmark, masks = false }: { wordmark?: 'ru' | 'en' | 'both'; masks?: boolean }) {
+  const { locale } = useLocaleOptional();
+  const mark = wordmark ?? (locale === 'ru' ? 'ru' : 'en');
   return (
     <NavLink to="/" className="brand" data-testid="app-brand">
       {masks ? <LogoMasks /> : <LogoMark />}
       <div>
-        {wordmark !== 'en' && <div className="title">ПьесаОзвучка</div>}
-        {wordmark !== 'ru' && <div className={wordmark === 'both' ? 'sub' : 'title'}>LocalPlayTTS</div>}
+        {mark !== 'en' && <div className="title">{tu('app.wordmark')}</div>}
+        {mark !== 'ru' && <div className={mark === 'both' ? 'sub' : 'title'}>LocalPlayTTS</div>}
       </div>
     </NavLink>
   );
@@ -29,11 +33,11 @@ export function EngineSideFooter({ status, showVersion = false }: { status?: Sys
     const parts = [status.backend];
     if (status.qwen_model_size) parts.push(status.qwen_model_size);
     if (status.voice_mode) parts.push(status.voice_mode);
-    lines.push(`Движок: ${parts.join(' · ')}`);
+    lines.push(tu('t.13531c095f', { p0: parts.join(' · ') }));
   }
   const gpu = status.gpu_available
     ? (status.gpu_name || status.device || status.gpu_label)
-    : (status.gpu_label || status.label || (status.gpu_name ? status.gpu_name : 'нет данных'));
+    : (status.gpu_label || status.label || (status.gpu_name ? status.gpu_name : tu('s.fdc64e6ca7')));
   if (gpu) lines.push(`GPU: ${gpu}`);
   if (showVersion && (status.version || status.engine_version)) {
     lines.push(`v${status.version || status.engine_version}`);
@@ -44,8 +48,7 @@ export function EngineSideFooter({ status, showVersion = false }: { status?: Sys
       {lines.map((line) => <div key={line}>{line}</div>)}
       {status.garble_warning && (
         <div className="warn" data-testid="engine-garble-warning" title={status.garble_warning}>
-          ⚠ Детектор каши: ASR не работает, только эвристики
-        </div>
+          {tu('s.1fffc6f3f2')}</div>
       )}
     </div>
   );
@@ -68,7 +71,7 @@ export function UserChip({ name, sub }: { name?: string; sub?: string }) {
 export function ThemeToggle() {
   const { theme, toggleTheme } = useAppState();
   return (
-    <button className="icon-btn" onClick={toggleTheme} aria-label="Тема" data-testid="theme-toggle" title="Сменить тему">
+    <button className="icon-btn" onClick={toggleTheme} aria-label={tu('s.553c45f1b8')} data-testid="theme-toggle" title={tu('s.ce9c6bd50a')}>
       {theme === 'dark' ? <IMoon /> : <ISun />}
     </button>
   );
@@ -81,8 +84,8 @@ export function HelpButton() {
     <button
       className="icon-btn"
       type="button"
-      aria-label="Справка"
-      title={here ? 'Справка открыта' : 'Справка'}
+      aria-label={tu('s.6a45cef900')}
+      title={here ? tu('s.74dae8f787') : tu('s.6a45cef900')}
       aria-current={here ? 'page' : undefined}
       data-testid="help-button"
       onClick={() => nav('/about')}
@@ -104,14 +107,17 @@ export interface NavItem {
   testId?: string;
 }
 
-export const APP_NAV: NavItem[] = [
-  { to: '/', label: 'Проекты', icon: <IFolder />, end: true },
-  { to: '/import', label: 'Импорт', icon: <IImport /> },
-  { to: '/voices', label: 'Голоса', icon: <IMic /> },
-  { to: '/queue', label: 'Очередь', icon: <IClock /> },
-  { to: '/settings', label: 'Настройки', icon: <ISettings /> },
-  { to: '/about', label: 'О приложении', icon: <IBook /> },
+export function appNav(): NavItem[] {
+  return [
+  { to: '/', label: tu('s.b90d9f72b4'), icon: <IFolder />, end: true },
+  { to: '/import', label: tu('s.3f8c55176b'), icon: <IImport /> },
+  { to: '/voices', label: tu('s.d7b43210e5'), icon: <IMic /> },
+  { to: '/queue', label: tu('s.aec93b16ba'), icon: <IClock /> },
+  { to: '/settings', label: tu('s.7f17c7c62a'), icon: <ISettings /> },
+  { to: '/about', label: tu('s.b9c9ff652d'), icon: <IBook /> },
 ];
+}
+
 
 /**
  * Review #12: one menu on every screen. Inside a project, the same app menu plus the project's
@@ -120,10 +126,10 @@ export const APP_NAV: NavItem[] = [
 export function projectNav(projectId: string, projectName?: string): NavItem[] {
   const short = projectName && projectName.length > 22 ? projectName.slice(0, 21) + '…' : projectName;
   return [
-    ...APP_NAV,
-    { to: `/project/${projectId}`, label: 'Реплики', icon: <IList />, end: true, sub: true, section: short ? `Пьеса «${short}»` : 'Пьеса', testId: 'nav-project-lines' },
-    { to: `/project/${projectId}/voices`, label: 'Голоса для сцены', icon: <IUsers />, sub: true, testId: 'nav-project-voices' },
-    { to: `/project/${projectId}/timeline`, label: 'Таймлайн', icon: <IWave />, sub: true, testId: 'nav-project-timeline' },
+    ...appNav(),
+    { to: `/project/${projectId}`, label: tu('s.11776859cd'), icon: <IList />, end: true, sub: true, section: short ? tu('t.179e417a91', { p0: short }) : tu('s.00d705b702'), testId: 'nav-project-lines' },
+    { to: `/project/${projectId}/voices`, label: tu('s.a4d5419750'), icon: <IUsers />, sub: true, testId: 'nav-project-voices' },
+    { to: `/project/${projectId}/timeline`, label: tu('s.623c81e79b'), icon: <IWave />, sub: true, testId: 'nav-project-timeline' },
   ];
 }
 
@@ -156,7 +162,7 @@ export function StatusBar({ extra }: { extra?: ReactNode }) {
   const [unloadMsg, setUnloadMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const available = Boolean(status?.available);
-  const gpuLabel = available ? (status?.gpu_name || status?.label || 'нет данных') : (status?.label || status?.gpu_name || 'нет данных');
+  const gpuLabel = available ? (status?.gpu_name || status?.label || tu('s.fdc64e6ca7')) : (status?.label || status?.gpu_name || tu('s.fdc64e6ca7'));
   const showVram = available && (status?.vram_total_gb ?? 0) > 0;
 
   async function freeGpu() {
@@ -164,19 +170,19 @@ export function StatusBar({ extra }: { extra?: ReactNode }) {
     try {
       const r = await api.unloadGpu();
       if (!r.available) {
-        setUnloadMsg('нет данных');
+        setUnloadMsg(tu('s.fdc64e6ca7'));
       } else {
         const b = r.before.free_gb ?? (r.before.free_mib != null ? r.before.free_mib / 1024 : null);
         const a = r.after.free_gb ?? (r.after.free_mib != null ? r.after.free_mib / 1024 : null);
         setUnloadMsg(
           b != null && a != null
-            ? `До: ${b.toFixed(2)} ГБ свободно → После: ${a.toFixed(2)} ГБ свободно`
-            : 'Память GPU освобождена',
+            ? tu('t.236c5bc3a8', { p0: b.toFixed(2), p1: a.toFixed(2) })
+            : tu('s.46584cffc2'),
         );
       }
       await refreshSettings();
     } catch (e) {
-      setUnloadMsg(e instanceof Error ? e.message : 'нет данных');
+      setUnloadMsg(e instanceof Error ? e.message : tu('s.fdc64e6ca7'));
     } finally {
       setBusy(false);
     }
@@ -186,7 +192,7 @@ export function StatusBar({ extra }: { extra?: ReactNode }) {
     <footer className="status-bar" data-testid="status-bar">
       <span>
         <span className="dot" />
-        Локально · {status?.offline ? 'offline' : 'online'}
+        {tu('s.4c0f210516')} {status?.offline ? 'offline' : 'online'}
       </span>
       <div className="sp">
         {extra}
@@ -196,7 +202,7 @@ export function StatusBar({ extra }: { extra?: ReactNode }) {
         </span>
         {status?.temperature_c != null && (
           <span data-testid="status-temp">
-            <ITemp size={13} /> <span className="sb-long">Температура: </span>{status.temperature_c}°C
+            <ITemp size={13} /> <span className="sb-long">{tu('s.4646888bc1')}{' '}</span>{status.temperature_c}°C
           </span>
         )}
         <button
@@ -204,11 +210,11 @@ export function StatusBar({ extra }: { extra?: ReactNode }) {
           type="button"
           onClick={() => void freeGpu()}
           disabled={busy}
-          title="Выгрузить модель, gc, empty_cache"
+          title={tu('s.0d1a3dff4a')}
           data-testid="gpu-unload"
-          aria-label={busy ? 'Освобождаю…' : 'Освободить память GPU'}
+          aria-label={busy ? tu('s.8734ff3fdd') : tu('s.0b76f655e6')}
         >
-          {busy ? 'Освобождаю…' : <><span className="sb-long">Освободить память GPU</span><span className="sb-short">Выгрузить GPU</span></>}
+          {busy ? tu('s.8734ff3fdd') : <><span className="sb-long">{tu('s.0b76f655e6')}</span><span className="sb-short">{tu('s.1e9ca48665')}</span></>}
         </button>
         {unloadMsg && <span className="muted">{unloadMsg}</span>}
       </div>
@@ -228,7 +234,7 @@ export function DefaultActions() {
 
 export function AppShell({
   children,
-  nav = APP_NAV,
+  nav = appNav(),
   title,
   search,
   actions,
@@ -251,7 +257,7 @@ export function AppShell({
   return (
     <div className={'shell' + (open ? ' nav-open' : '')} data-screen={dataScreen}>
       <header className="app-header">
-        <button className="icon-btn menu-toggle" onClick={() => setOpen((v) => !v)} aria-label="Меню">
+        <button className="icon-btn menu-toggle" onClick={() => setOpen((v) => !v)} aria-label={tu('s.dd904bebd6')}>
           <IMenu />
         </button>
         {brand ?? <Brand />}
@@ -345,8 +351,8 @@ export function Bell() {
       <button
         className="icon-btn"
         type="button"
-        aria-label="Уведомления"
-        title="Уведомления"
+        aria-label={tu('s.ee3c35f311')}
+        title={tu('s.ee3c35f311')}
         data-testid="notifications-button"
         onClick={() => { setOpen((v) => !v); if (!open) void reload(); }}
       >
@@ -356,10 +362,10 @@ export function Bell() {
       {open && (
         <div className="prod-bell-menu" data-testid="notifications-menu">
           <div className="prod-bell-head">
-            <b>Задачи</b>
-            <button className="btn sm ghost" type="button" onClick={() => { setOpen(false); nav('/queue'); }}>Очередь</button>
+            <b>{tu('s.2ff0834493')}</b>
+            <button className="btn sm ghost" type="button" onClick={() => { setOpen(false); nav('/queue'); }}>{tu('s.aec93b16ba')}</button>
           </div>
-          {jobs.length === 0 && <div className="muted" style={{ padding: 10 }}>Нет недавних задач</div>}
+          {jobs.length === 0 && <div className="muted" style={{ padding: 10 }}>{tu('s.dc51802705')}</div>}
           {jobs.map((j) => (
             <button
               key={j.id}
@@ -368,7 +374,7 @@ export function Bell() {
               onClick={() => { setOpen(false); nav('/queue'); }}
             >
               <span className={'badge ' + (mapJobStatus(j.status) === 'done' ? 'ok' : mapJobStatus(j.status) === 'error' ? '' : 'busy')}>
-                {mapJobStatus(j.status) === 'partial' ? 'частично' : mapJobStatus(j.status)}
+                {mapJobStatus(j.status) === 'partial' ? tu('s.2c770e3a64') : mapJobStatus(j.status)}
               </span>
               <span>{j.project_name || j.scope || j.id}</span>
               {j.error && <span className="muted" style={{ color: 'var(--red)' }}>{j.error.split('\n')[0]}</span>}

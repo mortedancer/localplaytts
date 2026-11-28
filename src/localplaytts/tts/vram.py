@@ -103,14 +103,14 @@ def recommend_model(free_vram_mib: Optional[int] = None, other_processes_mib: in
         recommended = "0.6B"
         reason = (
             "Free VRAM (%s MiB) is tight even for 0.6B (budget ~%s MiB). "
-            "Нажмите «Освободить память GPU», остановите другие процессы или используйте MockTTS."
+            "Click “Free GPU memory”, stop other processes, or use MockTTS."
             % (usable, need_06)
         )
     elif usable is not None and usable < need_17:
         recommended = "1.7B"
         reason = (
-            "По умолчанию выбран 1.7B, но свободная VRAM (%s MiB) ниже бюджета ~%s MiB. "
-            "Перед загрузкой нажмите «Освободить память GPU» или временно выберите 0.6B."
+            "1.7B is selected by default, but free VRAM (%s MiB) is below the ~%s MiB budget. "
+            "Before loading, click “Free GPU memory” or temporarily pick 0.6B."
             % (usable, need_17)
         )
     return {

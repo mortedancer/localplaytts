@@ -1,4 +1,4 @@
-"""Voice editor store (pc-run-fixes-7, maintainer: «нормальный полноценный редактор голосов»).
+"""Voice editor store (pc-run-fixes-7, maintainer: “a proper full voice editor”).
 
 Every voice is a card: built-in Qwen speakers (read-only, can be duplicated), imported Fish voices
 (sets A/B; editable — the first save keeps the imported state as v1) and the user's own voices.
@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional
 
 from localplaytts.compat import utcnow_iso
 from localplaytts.voices.avatar import AVATAR_FILENAME, AvatarError, prepare_avatar
+from localplaytts.i18n import t
 
 FORMAT = "localplaytts.voice_editor/1"
 EXPORT_FORMAT = "localplaytts.voice/1"
@@ -54,7 +55,7 @@ def new_seed() -> int:
 def _clean_id(vid: str) -> str:
     vid = re.sub(r"[^A-Za-z0-9_.-]+", "-", str(vid)).strip("-.")[:80]
     if not vid:
-        raise VoiceEditorError("пустой id")
+        raise VoiceEditorError(t("error.empty_id"))
     return vid
 
 
@@ -72,7 +73,7 @@ def clean_params(raw: Dict[str, Any], base: Optional[Dict[str, Any]] = None) -> 
     if "engine" in raw:
         e = str(raw.get("engine") or "fish").lower()
         if e not in ENGINES:
-            raise VoiceEditorError("движок: fish или qwen")
+            raise VoiceEditorError(t("error.engine_fish_or_qwen"))
         out["engine"] = e
     if "description" in raw:
         out["description"] = str(raw.get("description") or "").strip().strip("[]").strip()[:MAX_DESCRIPTION]
@@ -84,7 +85,7 @@ def clean_params(raw: Dict[str, Any], base: Optional[Dict[str, Any]] = None) -> 
         try:
             out["seed"] = int(raw["seed"]) & 0x7FFFFFFF
         except (TypeError, ValueError):
-            raise VoiceEditorError("seed — целое число")
+            raise VoiceEditorError(t("error.seed_integer"))
     for key, rng in PARAM_RANGES.items():
         if key in raw:
             val = raw.get(key)
@@ -94,9 +95,9 @@ def clean_params(raw: Dict[str, Any], base: Optional[Dict[str, Any]] = None) -> 
             try:
                 f = float(val)
             except (TypeError, ValueError):
-                raise VoiceEditorError("%s — число" % key)
+                raise VoiceEditorError(t("error.value_must_be_number", key=key))
             if not (rng["min"] - 1e-9 <= f <= rng["max"] + 1e-9):
-                raise VoiceEditorError("%s: от %g до %g" % (key, rng["min"], rng["max"]))
+                raise VoiceEditorError(t("error.value_out_of_range", key=key, min=rng["min"], max=rng["max"]))
             out[key] = int(f) if key == "max_new_tokens" else round(f, 4)
     out.setdefault("engine", "fish")
     out.setdefault("gender", "other")
@@ -107,11 +108,11 @@ def clean_params(raw: Dict[str, Any], base: Optional[Dict[str, Any]] = None) -> 
     if not out.get("name") and out.get("engine") == "qwen" and out.get("qwen_speaker"):
         out["name"] = "Qwen %s" % out["qwen_speaker"]
     if not out.get("name"):
-        raise VoiceEditorError("у голоса нет имени")
+        raise VoiceEditorError(t("error.voice_no_name"))
     if out["engine"] == "fish" and not out.get("description") and not out.get("_has_anchor"):
-        raise VoiceEditorError("для Fish нужно описание голоса (тег в [скобках])")
+        raise VoiceEditorError(t("error.fish_need_description_tag"))
     if out["engine"] == "qwen" and not out.get("qwen_speaker"):
-        raise VoiceEditorError("для Qwen выберите готовый голос (спикер)")
+        raise VoiceEditorError(t("error.qwen_need_speaker"))
     out.pop("_has_anchor", None)
     if out["engine"] == "fish" and out.get("seed") is None:
         out["seed"] = new_seed()
@@ -200,7 +201,7 @@ class VoiceEditorStore:
                       "seed": v.get("seed"), "from": "import", "design_seed": v.get("design_seed")}
         return {"id": v["id"], "origin": "imported", "set": v.get("set"), "tags": v.get("tags") or [],
                 "scope": "shared", "current": 1,
-                "versions": [{"v": 1, "created_at": v.get("imported_at"), "note": "импорт",
+                "versions": [{"v": 1, "created_at": v.get("imported_at"), "note": "import",
                               "params": _params_from_imported(v), "anchor": anchor}]}
 
     @staticmethod
@@ -247,12 +248,12 @@ class VoiceEditorStore:
         p = self._builtin(vid)
         if p:
             card = self._card_builtin(p)
-            card["history"] = [{"v": 1, "note": "встроенный голос Qwen", "created_at": None, "current": True}]
+            card["history"] = [{"v": 1, "note": "built-in Qwen voice", "created_at": None, "current": True}]
             return card
         data = self._load()
         rec = self._record(data, vid)
         if rec is None or rec.get("deleted"):
-            raise KeyError("голос %s не найден" % vid)
+            raise KeyError(t("error.voice_not_found", id=vid))
         card = self._card_record(rec)
         card["history"] = [{"v": x["v"], "note": x.get("note"), "created_at": x.get("created_at"),
                             "current": x["v"] == rec.get("current", 1),
@@ -318,7 +319,7 @@ class VoiceEditorStore:
 
     def create(self, params: Dict[str, Any], scope: str = "shared", project_id: Optional[str] = None,
                origin: str = "user", based_on: Optional[str] = None, vid: Optional[str] = None,
-               anchor: Optional[Dict[str, Any]] = None, note: str = "создан") -> Dict[str, Any]:
+               anchor: Optional[Dict[str, Any]] = None, note: str = "created") -> Dict[str, Any]:
         clean = clean_params(dict(params, _has_anchor=bool(anchor)))
         with self._lock:
             data = self._load()
@@ -338,14 +339,14 @@ class VoiceEditorStore:
         return self.get(new)
 
     def save(self, vid: str, params: Dict[str, Any], anchor: Any = "keep", note: str = "") -> Dict[str, Any]:
-        """New version from the current one + changes. anchor: "keep" | None (снять якорь) | {path, text, seed, from}."""
+        """New version from the current one + changes. anchor: "keep" | None (clear the anchor) | {path, text, seed, from}."""
         if self._builtin(vid):
-            raise VoiceEditorError("встроенный голос только для чтения — сделайте копию («Дублировать»)")
+            raise VoiceEditorError(t("error.builtin_voice_readonly"))
         with self._lock:
             data = self._load()
             rec = self._record(data, vid)
             if rec is None or rec.get("deleted"):
-                raise KeyError("голос %s не найден" % vid)
+                raise KeyError(t("error.voice_not_found", id=vid))
             cur = self._version(rec)
             next_v = max(x["v"] for x in rec["versions"]) + 1
             new_anchor = cur.get("anchor") if anchor == "keep" else None
@@ -364,9 +365,9 @@ class VoiceEditorStore:
             data = self._load()
             rec = self._record(data, vid)
             if rec is None:
-                raise KeyError("голос %s не найден" % vid)
+                raise KeyError(t("error.voice_not_found", id=vid))
             if not any(x["v"] == int(version) for x in rec["versions"]):
-                raise VoiceEditorError("нет версии v%s" % version)
+                raise VoiceEditorError(t("error.voice_version_missing", version=version))
             rec["current"] = int(version)
             data["voices"][vid] = rec
             self._save(data)
@@ -376,16 +377,16 @@ class VoiceEditorStore:
                   project_id: Optional[str] = None) -> Dict[str, Any]:
         src = self.get(vid)
         params = dict(src["params"])
-        params["name"] = name or ("%s (копия)" % params.get("name"))
+        params["name"] = name or ("%s (copy)" % params.get("name"))
         if src.get("readonly") and src.get("engine") == "qwen":
             params.setdefault("engine", "qwen")
         anchor = None
         ap = self.anchor_path(vid) if src.get("anchor") else None
         if ap is not None:
             anchor = {"path": ap, "text": src["anchor"].get("text"), "seed": src["anchor"].get("seed"),
-                      "from": "копия %s" % vid}
+                      "from": "copy %s" % vid}
         card = self.create(params, scope=scope, project_id=project_id, origin="duplicate", based_on=vid,
-                           anchor=anchor, note="копия «%s» v%s" % (src.get("name"), src.get("version")))
+                           anchor=anchor, note="copy «%s» v%s" % (src.get("name"), src.get("version")))
         src_av = self.avatar_path(vid)
         if src_av is not None:
             d = self._dir(card["id"])
@@ -396,12 +397,12 @@ class VoiceEditorStore:
 
     def delete(self, vid: str) -> None:
         if self._builtin(vid):
-            raise VoiceEditorError("встроенный голос удалить нельзя")
+            raise VoiceEditorError(t("error.builtin_voice_undeletable"))
         with self._lock:
             data = self._load()
             rec = self._record(data, vid)
             if rec is None:
-                raise KeyError("голос %s не найден" % vid)
+                raise KeyError(t("error.voice_not_found", id=vid))
             if rec.get("origin") == "imported":
                 if vid not in data["hidden"]:
                     data["hidden"].append(vid)  # the set's folder still has it; hidden from the library
@@ -414,14 +415,14 @@ class VoiceEditorStore:
     def _store_anchor(self, vid: str, version: int, anchor: Dict[str, Any]) -> Dict[str, Any]:
         src = Path(anchor["path"])
         if not src.is_file():
-            raise VoiceEditorError("файл якоря не найден")
+            raise VoiceEditorError(t("error.anchor_file_missing"))
         d = self._dir(vid)
         d.mkdir(parents=True, exist_ok=True)
         name = "anchor_v%d%s" % (version, src.suffix.lower() or ".wav")
         shutil.copyfile(src, d / name)
         text = str(anchor.get("text") or "").strip()
         if not text:
-            raise VoiceEditorError("у якоря нет текста (что звучит в записи)")
+            raise VoiceEditorError(t("error.anchor_no_text"))
         out = {"file": name, "text": text, "seed": anchor.get("seed"), "from": anchor.get("from") or "",
                "created_at": utcnow_iso()}
         if anchor.get("duration_s") is not None:
@@ -445,7 +446,7 @@ class VoiceEditorStore:
 
     def import_voice(self, payload: Dict[str, Any], tmp_dir: Path) -> Dict[str, Any]:
         if not isinstance(payload, dict) or payload.get("format") != EXPORT_FORMAT:
-            raise VoiceEditorError("это не файл голоса (%s)" % EXPORT_FORMAT)
+            raise VoiceEditorError(t("error.not_a_voice_file", format=EXPORT_FORMAT))
         params = payload.get("params") if isinstance(payload.get("params"), dict) else {}
         anchor = None
         a = payload.get("anchor")
@@ -458,19 +459,19 @@ class VoiceEditorStore:
             try:
                 f.write_bytes(base64.b64decode(a["audio_base64"]))
             except (ValueError, TypeError):
-                raise VoiceEditorError("якорь в файле повреждён")
-            anchor = {"path": f, "text": a.get("text"), "seed": a.get("seed"), "from": "импорт файла"}
-        card = self.create(params, origin="user", based_on=payload.get("id"), anchor=anchor, note="импорт из файла")
+                raise VoiceEditorError(t("error.anchor_in_file_corrupt"))
+            anchor = {"path": f, "text": a.get("text"), "seed": a.get("seed"), "from": "file import"}
+        card = self.create(params, origin="user", based_on=payload.get("id"), anchor=anchor, note="imported from a file")
         av = payload.get("avatar")
         if isinstance(av, dict) and av.get("image_base64"):
             try:
                 raw = base64.b64decode(av["image_base64"])
             except (ValueError, TypeError):
-                raise VoiceEditorError("аватар в файле повреждён")
+                raise VoiceEditorError(t("error.avatar_in_file_corrupt"))
             try:
                 card = self.set_avatar(card["id"], raw)
             except AvatarError as exc:
-                raise VoiceEditorError("аватар в файле: %s" % exc)
+                raise VoiceEditorError(t("error.avatar_in_file", exc=exc))
         return card
 
 

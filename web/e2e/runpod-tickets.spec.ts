@@ -4,7 +4,7 @@
  * with the mock-only setting runpod_fish_mock_job_s; the key is a fake, deleted afterwards.
  *  1. Timeline «Перегенерировать реплику» on a Fish line: price dialog (the old direct call got 428),
  *     RunPod answers after ~75 s (> the old 60 s cap) → the new take is loaded, no error.
- *  2. Editor: a running paid job → reload → progress again («можно закрыть страницу»), then «Готово».
+ *  2. Editor: a running paid job → reload → progress again («you can close this page»), then «Готово».
  *  3. Price dialog says «реплик M, запросов N» (1440 and the maintainer's 390 flow, nothing clipped).
  */
 import { test, expect, type Page } from '@playwright/test';
@@ -111,7 +111,7 @@ test('timeline: RunPod answers after ~75 s (> old 60 s cap) → the new take is 
     await page.getByTestId('gen-confirm-ok').click();
     await expect(page.getByTestId('busy-toast')).toBeVisible();
     await page.waitForTimeout(65_000);                                     // past the old 60 s give-up
-    await expect(page.getByTestId('busy-toast')).toContainText('можно закрыть страницу');
+    await expect(page.getByTestId('busy-toast')).toContainText('you can close this page');
     await shot(page, '01_timeline_waiting_runpod');
     await expect(page.getByTestId('busy-toast')).toHaveCount(0, { timeout: 90_000 });
     const after = (await j<Array<{ clips?: Array<{ id: string; audio_path?: string }> }>>(`/api/v1/projects/${pid}/tracks`))
@@ -133,16 +133,16 @@ test('editor: reload during a paid job shows its progress again', async ({ page 
     const jid = await apiGenerate(pid, ids, false);
     await page.goto(`/project/${pid}`);
     await expect(page.getByTestId(`editor-line-${ids[0]}`)).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('editor-toast')).toContainText('можно закрыть страницу', { timeout: 15_000 });
+    await expect(page.getByTestId('editor-toast')).toContainText('you can close this page', { timeout: 15_000 });
     await page.reload();
-    await expect(page.getByTestId('editor-toast')).toContainText(/Озвучиваю .*готово/, { timeout: 15_000 });
+    await expect(page.getByTestId('editor-toast')).toContainText(/Voicing .*done/, { timeout: 15_000 });
     await shot(page, '02_editor_reattached_after_reload');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
     expect(await clipped(page)).toEqual([]);
     await shot(page, '02_editor_reattached_after_reload');
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(page.getByTestId('editor-toast')).toContainText('Готово: 3 из 3', { timeout: 60_000 });
+    await expect(page.getByTestId('editor-toast')).toContainText('Done: 3 of 3', { timeout: 60_000 });
     expect((await j<{ status: string }>(`/api/v1/jobs/${jid}`)).status).toBe('done');
     expect((await j<unknown[]>(`/api/v1/jobs?active=1&project_id=${pid}`)).length).toBe(0);
   } finally {
@@ -161,7 +161,7 @@ test('price dialog: lines and RunPod requests (1440 and 390)', async ({ page }) 
   await page.waitForTimeout(300);
   await page.getByTestId('mass-generate').click();
   await expect(page.getByTestId('gen-confirm')).toBeVisible();
-  await expect(page.getByTestId('gen-confirm-requests')).toContainText(/реплик 2, запросов 2, ≈\$/);
+  await expect(page.getByTestId('gen-confirm-requests')).toContainText(/2 lines, 2 requests, ≈\$/);
   expect(await clipped(page)).toEqual([]);
   await shot(page, '03_price_dialog_requests');
   await page.setViewportSize({ width: 1440, height: 900 });

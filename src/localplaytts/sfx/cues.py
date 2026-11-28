@@ -1,4 +1,4 @@
-"""pc-run-fixes-7 (maintainer): import an SFX cue sheet («SFX-разметка») onto the timeline.
+"""pc-run-fixes-7 (maintainer): import an SFX cue sheet (“SFX markup”) onto the timeline.
 
 A cue sheet (see tests/fixtures/sfx/do_utra_sfx_cues_scene1.json) lists ambience beds and point
 cues, each anchored to a play line (``scene_start`` / ``after_line`` / ``before_line`` /
@@ -274,12 +274,12 @@ def import_sheet(store: Any, project_id: str, sheet: Dict[str, Any], *, scene_id
                  files_dir: Optional[Path] = None) -> Dict[str, Any]:
     cues = [c for c in (sheet.get("cues") or []) if isinstance(c, dict) and c.get("id")]
     if not cues:
-        raise ValueError("В разметке нет меток (cues)")
+        raise ValueError("The markup has no cues")
     names = _char_names(store, project_id)
     if not scene_id:
         scene_id = _pick_scene(store, project_id, cues, names)
     if not scene_id:
-        raise ValueError("В проекте нет сцен")
+        raise ValueError("The project has no scenes")
     scene = store.get_scene(project_id, scene_id) if hasattr(store, "get_scene") else {"id": scene_id, "title": ""}
     lines = store.list_lines(project_id, scene_id=scene_id)
     spans = line_spans(store, project_id)

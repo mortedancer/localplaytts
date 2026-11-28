@@ -27,7 +27,7 @@ FAKE_FW = textwrap.dedent('''
             pass
         def transcribe(self, path, language="ru", beam_size=1):
             if os.environ.get("FAKE_FAIL") == "1":
-                raise RuntimeError("модель medium не найдена в кэше")
+                raise RuntimeError("модель medium not foundа в кэше")
             return [types.SimpleNamespace(text="")], None
 ''' % NOISE)
 
@@ -74,7 +74,7 @@ def test_failed_probe_shows_the_worker_stderr_in_the_detail(ctx, capsys, monkeyp
     monkeypatch.setenv("FAKE_FAIL", "1")
     st, detail = doctor.garble_asr_line(ctx)
     assert st == doctor.WARN
-    assert "модель medium не найдена" in detail and "stderr воркера" in detail
+    assert "модель medium not foundа" in detail and "worker stderr" in detail
     assert "Traceback" in detail or "RuntimeError" in detail
     assert "pynvml" not in capsys.readouterr().err  # still not dumped raw to the console
 

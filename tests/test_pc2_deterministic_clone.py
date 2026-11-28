@@ -169,12 +169,12 @@ def test_one_failing_line_does_not_kill_the_job(env):
         job, lines = _run(client, pid)
     assert [l["status"] for l in lines] == ["ready", "error", "ready"]
     err = lines[1]["params"]["tts_error"]
-    assert err.startswith("Ошибка синтеза (RuntimeError): CUDA error: device-side assert triggered")
+    assert err.startswith("Synthesis error (RuntimeError): CUDA error: device-side assert triggered")
     assert "Traceback" not in err and "\n" not in err
     # pc-run-fixes-6 (do_utra #6): some lines done → «partial» with the failed lines listed
     assert job["status"] == "partial"
-    assert "Ошибка синтеза в 1 репл." in job["error"] and "Traceback" not in job["error"]
-    assert "готово 2 из 3" in job["message"]
+    assert "Synthesis error in 1 line(s)" in job["error"] and "Traceback" not in job["error"]
+    assert "done 2 of 3" in job["message"]
     assert [f["line_id"] for f in job["failed_lines"]] == [lines[1]["id"]]
     assert job["failed_lines"][0]["kind"] == "error"
     assert len(job.get("produced_clip_ids") or []) == 2
@@ -184,4 +184,4 @@ def test_readable_error_for_the_pc_trace():
     from localplaytts.tts.generation_queue import readable_error
 
     text = readable_error(RuntimeError(PC_ERROR + "\n  File \"modeling_mimi.py\", line 284"))
-    assert PC_ERROR in text and "Детерминированный режим torch" in text and "File" not in text
+    assert PC_ERROR in text and "torch deterministic mode" in text and "File" not in text

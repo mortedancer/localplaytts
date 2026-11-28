@@ -10,10 +10,10 @@ const base: SystemStatus = {
 
 describe('EngineSideFooter garble ASR warning (pc-run-fixes-3 #3)', () => {
   it('shows the warning with the full text in the title', () => {
-    render(<EngineSideFooter status={{ ...base, garble_warning: 'Детектор каши: в окружении приложения нет faster_whisper' }} />);
+    render(<EngineSideFooter status={{ ...base, garble_warning: 'Детектор каши: в окружении приложения faster_whisper' }} />);
     const w = screen.getByTestId('engine-garble-warning');
-    expect(w.textContent).toContain('только эвристики');
-    expect(w.getAttribute('title')).toContain('нет faster_whisper');
+    expect(w.textContent).toContain('heuristics only');
+    expect(w.getAttribute('title')).toContain('faster_whisper');
   });
   it('shows nothing extra without a warning', () => {
     render(<EngineSideFooter status={base} />);

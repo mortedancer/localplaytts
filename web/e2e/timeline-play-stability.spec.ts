@@ -56,7 +56,7 @@ async function seedProject(): Promise<string> {
 
   // 12 s music bed so playback lasts well past 10 s, plus the voiced mock clips.
   const music = await j<{ id: string }>(await fetch(`${API}/api/v1/projects/${pid}/tracks`, {
-    method: 'POST', headers: H, body: JSON.stringify({ type: 'music', name: 'Музыка' }),
+    method: 'POST', headers: H, body: JSON.stringify({ type: 'music', name: 'Music' }),
   }));
   const fd = new FormData();
   fd.set('file', new Blob([wav(12, 220)], { type: 'audio/wav' }), 'bed.wav');

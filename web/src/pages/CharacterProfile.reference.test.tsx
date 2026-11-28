@@ -29,7 +29,7 @@ vi.mock('@/api/production', async () => {
   };
 });
 vi.mock('@/store/AppState', () => ({
-  useAppState: () => ({ status: { backend: 'qwen', available: false, label: 'нет данных' }, settings: {}, theme: 'dark', toggleTheme: vi.fn() }),
+  useAppState: () => ({ status: { backend: 'qwen', available: false, label: 'no data' }, settings: {}, theme: 'dark', toggleTheme: vi.fn() }),
 }));
 vi.mock('@/components/Chrome', () => ({
   AppShell: ({ children }: { children: unknown }) => <div>{children as never}</div>,
@@ -43,7 +43,7 @@ import CharacterProfile from './CharacterProfile';
 
 const KIRA = {
   duration_sec: 13.3, rms_dbfs: -36.5, peak_dbfs: -20, voiced_ratio: 0.8, ok: false, quiet: true,
-  warnings: ['референс тихий: RMS -36.5 dBFS (нужно не тише -30 dBFS) — клон на тихом референсе часто выдаёт тишину вместо реплик; нормализуйте громкость или перезапишите'],
+  warnings: ['референс тихий: RMS -36.5 dBFS (нужно не тише -30 dBFS) — clone на тихом референсе часто выдаёт тишину вместо lines; нормализуйте громкость или перезапишите'],
 };
 
 function renderPage() {
@@ -70,7 +70,7 @@ describe('CharacterProfile — quiet reference (pc-run-fixes-5 #4)', () => {
     fireEvent.click(screen.getByTestId('char-ref-normalize'));
     await waitFor(() => expect(normalizeReference).toHaveBeenCalledWith('p1', 'kira'));
     await waitFor(() => expect(screen.queryByTestId('char-ref-warning')).toBeNull());
-    expect(screen.getByTestId('char-msg')).toHaveTextContent('+16.5 дБ');
+    expect(screen.getByTestId('char-msg')).toHaveTextContent('+16.5 dB');
     expect(screen.getByTestId('char-ref-stats')).toHaveTextContent('RMS -20.0 dBFS');
   });
 
@@ -81,14 +81,14 @@ describe('CharacterProfile — quiet reference (pc-run-fixes-5 #4)', () => {
     expect(screen.queryByTestId('char-ref-warning')).toBeNull();
   });
 
-  it('do_utra #2: a noisy reference offers «Очистить от шума»', async () => {
+  it('do_utra #2: a noisy reference offers «Denoise»', async () => {
     const noisy = { ...KIRA, rms_dbfs: -22, quiet: false, noisy: true, snr_db: 18, warnings: ['в референсе шумно: …'] };
     getReferenceCheck.mockReset().mockResolvedValue(noisy);
     denoiseReference.mockReset().mockResolvedValue({ ...noisy, noisy: false, snr_db: 31, warnings: [], ok: true, denoised: true });
     renderPage();
     fireEvent.click(await screen.findByTestId('char-ref-denoise'));
     await waitFor(() => expect(denoiseReference).toHaveBeenCalledWith('p1', 'kira'));
-    expect(await screen.findByTestId('char-msg')).toHaveTextContent('речь громче шума на 31 дБ');
+    expect(await screen.findByTestId('char-msg')).toHaveTextContent(/31 dB|louder than the noise by 31/);
   });
 
   it('do_utra #4: a 31 s recording opens the trim picker and uploads the chosen cut', async () => {
@@ -98,9 +98,9 @@ describe('CharacterProfile — quiet reference (pc-run-fixes-5 #4)', () => {
       .mockResolvedValueOnce({ ...detail.characters[0], reference_check: { ...KIRA, rms_dbfs: -20, quiet: false, warnings: [] } });
     renderPage();
     const input = await screen.findByTestId('char-ref-file');
-    const file = new File([new Uint8Array(10)], 'dasha.mp3', { type: 'audio/mpeg' });
+    const file = new File([new Uint8Array(10)], 'sample.mp3', { type: 'audio/mpeg' });
     fireEvent.change(input, { target: { files: [file] } });
-    expect(await screen.findByTestId('char-ref-trim')).toHaveTextContent('dasha.mp3');
+    expect(await screen.findByTestId('char-ref-trim')).toHaveTextContent('sample.mp3');
     fireEvent.click(screen.getByTestId('char-ref-trim-apply'));
     await waitFor(() => expect(uploadReference).toHaveBeenLastCalledWith('p1', 'kira', file, 'Привет!', false, { trim_start: 8, trim_end: 20 }));
     await waitFor(() => expect(screen.queryByTestId('char-ref-trim')).toBeNull());

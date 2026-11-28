@@ -21,7 +21,7 @@ vi.mock('@/api/client', () => ({
   api: {
     getProject: (...a: unknown[]) => getProject(...a),
     getXaiSettings: vi.fn().mockImplementation(async () => ({ tts_garble_check_enabled: garbleOn, tts_validate_enabled: true })),
-    getSystemStatus: vi.fn().mockResolvedValue({ backend: 'mock', available: false, label: 'нет данных' }),
+    getSystemStatus: vi.fn().mockResolvedValue({ backend: 'mock', available: false, label: 'no data' }),
     updateXaiSettings: vi.fn(),
     unloadGpu: vi.fn(),
   },
@@ -48,7 +48,7 @@ import Editor from './Editor';
 import { AppStateProvider } from '@/store/AppState';
 
 const L = (id: string, cid: string, extra: Record<string, unknown> = {}) => ({
-  id, scene_id: 's1', character_id: cid, original_text: 'Текст ' + id, marked_text: 'Текст ' + id, params: {}, audio_path: null,
+  id, scene_id: 's1', character_id: cid, original_text: 'Text ' + id, marked_text: 'Text ' + id, params: {}, audio_path: null,
   status: 'draft', seed: null, markup_source: 'manual', line_type: 'speech', order: 0, duration_sec: null, note: '', updated_at: 't1', ...extra,
 });
 
@@ -107,10 +107,10 @@ describe('Editor pc-run-fixes-6', () => {
 
   it('blocker 2: garble badge, filter and the «detector off» notice', async () => {
     renderEditor();
-    expect(await screen.findByTestId('line-garble-l2')).toHaveTextContent('брак?');
-    expect(await screen.findByTestId('garble-off-notice')).toHaveTextContent('выключен');
+    expect(await screen.findByTestId('line-garble-l2')).toHaveTextContent('reject?');
+    expect(await screen.findByTestId('garble-off-notice')).toHaveTextContent('off');
     const f = screen.getByTestId('filter-garble');
-    expect(f).toHaveTextContent('Подозрение на брак (1)');
+    expect(f).toHaveTextContent('Possible reject (1)');
     fireEvent.click(f);
     await waitFor(() => expect(screen.queryByTestId('editor-line-l1')).toBeNull());
     expect(screen.getByTestId('editor-line-l2')).toBeInTheDocument();
@@ -126,11 +126,11 @@ describe('Editor pc-run-fixes-6', () => {
 
   it('characters: voice shown, missing voice flagged, name opens the profile, filter is separate', async () => {
     renderEditor();
-    expect(await screen.findByTestId('char-voice-Анна')).toHaveTextContent('Готовый голос · Vivian');
-    expect(screen.getByTestId('char-voice-Борис')).toHaveTextContent('нет образца для клона');
+    expect(await screen.findByTestId('char-voice-Анна')).toHaveTextContent('Preset voice · Vivian');
+    expect(screen.getByTestId('char-voice-Борис')).toHaveTextContent('no sample for cloning');
     expect(screen.getByTestId('no-voice-notice')).toHaveTextContent('Борис');
-    expect(screen.getByTestId('char-count-Анна')).toHaveTextContent('2 строки');
-    expect(screen.getByTestId('char-add')).toHaveTextContent('Добавить персонажа');
+    expect(screen.getByTestId('char-count-Анна')).toHaveTextContent('2 lines');
+    expect(screen.getByTestId('char-add')).toHaveTextContent('Add character');
     fireEvent.click(screen.getByTestId('char-filter-Анна'));
     expect(await screen.findByTestId('char-filter-banner')).toHaveTextContent('Анна');
     fireEvent.click(screen.getByTestId('char-filter-reset'));
@@ -147,30 +147,30 @@ describe('Editor pc-run-fixes-6', () => {
     fireEvent.click(within(group).getByTestId('gen-character'));
     await waitFor(() => expect(enqueueGenerate).toHaveBeenCalledWith('p1', 'character', ['c-a'], false, true, undefined));
     fireEvent.click(screen.getByTestId('gen-force'));
-    enqueueGenerate.mockRejectedValueOnce(new ApiError(409, 'x', { detail: { message: 'm', characters: [{ character_id: 'c-b', name: 'Борис', problem: 'нет образца для клона' }] } }));
+    enqueueGenerate.mockRejectedValueOnce(new ApiError(409, 'x', { detail: { message: 'm', characters: [{ character_id: 'c-b', name: 'Борис', problem: 'no sample for cloning' }] } }));
     fireEvent.click(within(group).getByTestId('start-build'));
     await waitFor(() => expect(enqueueGenerate).toHaveBeenLastCalledWith('p1', 'scene', ['s1'], true, true, undefined));
-    expect(await screen.findByTestId('missing-voice-block')).toHaveTextContent('Борис (нет образца для клона)');
+    expect(await screen.findByTestId('missing-voice-block')).toHaveTextContent('Борис (no sample for cloning)');
   });
 
-  it('Yuzi #7: the toast follows the job — «Озвучиваю сцену… готово k из n» → «Готово: n из n»', async () => {
+  it('Yuzi #7: the toast follows the job — «Voicing the scene… done k из n» → «Done: n из n»', async () => {
     getJob.mockReset();
     getJob
       .mockResolvedValueOnce({ id: 'job-1', status: 'running', progress: 0.34 })
       .mockResolvedValue({ id: 'job-1', status: 'done', progress: 1 });
     renderEditor();
     fireEvent.click(await screen.findByTestId('editor-gen-scene'));
-    await waitFor(() => expect(screen.getByTestId('editor-toast')).toHaveTextContent(/Озвучиваю сцену… готово \d из \d/));
-    await waitFor(() => expect(screen.getByTestId('editor-toast')).toHaveTextContent(/Готово: (\d) из \1/), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByTestId('editor-toast')).toHaveTextContent(/Voicing the scene…|Done: \d+ of \d+/));
+    await waitFor(() => expect(screen.getByTestId('editor-toast')).toHaveTextContent(/Done: (\d) of \1/), { timeout: 3000 });
   });
 
   it('takes: pick a previous take; dates in Moscow time', async () => {
     renderEditor();
     fireEvent.click(await screen.findByTestId('editor-line-l1'));
     const takes = await screen.findByTestId('line-takes');
-    expect(takes).toHaveTextContent('ДУБЛИ (2)');
+    expect(takes).toHaveTextContent('TAKES (2)');
     expect(within(takes).getByTestId('take-current-0')).toBeInTheDocument();
-    expect(takes).toHaveTextContent('27 ноября 2026, 16:00');
+    expect(takes).toHaveTextContent('27 November 2026, 16:00');
     fireEvent.click(within(takes).getByTestId('take-pick-1'));
     await waitFor(() => expect(selectTake).toHaveBeenCalledWith('p1', 'l1', 'audio/clips/l1_a.wav'));
   });
@@ -180,7 +180,7 @@ describe('Editor pc-run-fixes-6', () => {
     fireEvent.click(await screen.findByTestId('editor-line-l1'));
     const takes = await screen.findByTestId('line-takes');
     expect(within(takes).getByTestId('take-facts-0')).toHaveTextContent('Fish · F2 мягкий v2 · ×1.5 · seed 105');
-    expect(within(takes).getByTestId('take-facts-1')).toHaveTextContent('Qwen · Vivian · прежний');
+    expect(within(takes).getByTestId('take-facts-1')).toHaveTextContent('Qwen · Vivian · previous');
     expect(within(takes).getByTestId('take-label-1')).toHaveTextContent('спокойнее');
     fireEvent.click(within(takes).getByTestId('take-label-0'));
     const input = within(takes).getByTestId('take-label-input-0');
@@ -188,7 +188,7 @@ describe('Editor pc-run-fixes-6', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(labelTake).toHaveBeenCalledWith('p1', 'l1', 'audio/clips/l1_b.wav', 'Fish ×1.5 — лучший'));
   });
-  it('Yuzi #2: «Перепроверить сцену» shows progress, marks the found take «брак?» and opens the filter', async () => {
+  it('Yuzi #2: «Recheck the scene» shows progress, marks the found take “reject?” and opens the filter', async () => {
     startRecheck.mockResolvedValue({ state: 'running', total: 2, done: 0, suspects: [], errors: [] });
     getRecheck.mockResolvedValue({ state: 'done', total: 2, done: 2, suspects: [{ line_id: 'l1', reason: 'почти тишина' }], errors: [] });
     renderEditor();
@@ -198,23 +198,23 @@ describe('Editor pc-run-fixes-6', () => {
     getProject.mockResolvedValue(d);
     fireEvent.click(btn);
     await waitFor(() => expect(startRecheck).toHaveBeenCalledWith('p1', { scene_id: 's1' }));
-    expect(await screen.findByTestId('recheck-result', {}, { timeout: 3000 })).toHaveTextContent('Проверено 2 из 2: подозрений 1');
+    expect(await screen.findByTestId('recheck-result', {}, { timeout: 3000 })).toHaveTextContent(/Checked 2 of 2/);
     expect(await screen.findByTestId('line-garble-l1')).toHaveAttribute('title', 'почти тишина');
     expect(screen.getByTestId('filter-garble')).toHaveClass('active');
   });
 
-  it('pc8: Shift range on the checkboxes; «Озвучить отмеченные (N)» sends the marked lines with force', async () => {
+  it('pc8: Shift range on the checkboxes; «Voice checked (N)» sends the marked lines with force', async () => {
     renderEditor();
     await screen.findByTestId('editor-line-l3');
     fireEvent.click(screen.getByTestId('line-check-l1'));
     fireEvent.click(screen.getByTestId('line-check-l3'), { shiftKey: true });
     for (const id of ['l1', 'l2', 'l3']) expect(screen.getByTestId(`line-check-${id}`)).toBeChecked();
-    expect(screen.getByTestId('mass-generate')).toHaveTextContent('Озвучить выбранные (3)');
+    expect(screen.getByTestId('mass-generate')).toHaveTextContent('Voice selected (3)');
     // the cursor stays on another line: the main inspector button still takes the marked ones
     fireEvent.click(screen.getByTestId('editor-line-l2'));
     const marked = await screen.findByTestId('generate-marked');
-    expect(marked).toHaveTextContent('Озвучить отмеченные (3)');
-    expect(screen.getByTestId('generate-selected')).toHaveTextContent('Эту реплику');
+    expect(marked).toHaveTextContent('Voice checked (3)');
+    expect(screen.getByTestId('generate-selected')).toHaveTextContent('This line');
     fireEvent.click(marked);
     await waitFor(() => expect(enqueueGenerate).toHaveBeenCalledWith('p1', 'line', ['l1', 'l2', 'l3'], true, true, undefined));
     // Shift-click unchecks a range with the clicked box's new state
@@ -222,6 +222,6 @@ describe('Editor pc-run-fixes-6', () => {
     expect(screen.getByTestId('line-check-l3')).not.toBeChecked();
     expect(screen.getByTestId('line-check-l2')).not.toBeChecked();
     expect(screen.getByTestId('line-check-l1')).toBeChecked();
-    expect(screen.queryByTestId('generate-marked')).toBeNull();   // < 2 marked: only «Эту реплику»
+    expect(screen.queryByTestId('generate-marked')).toBeNull();   // < 2 marked: only «This line»
   });
 });

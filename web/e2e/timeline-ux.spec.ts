@@ -68,12 +68,12 @@ test('scene filter, rubber band + ctrl, bulk gain/nudge/mute/tempo/fades with un
   await expect(page.getByTestId('rubber-band')).toBeVisible({ timeout: 2000 }).catch(() => undefined);
   await page.mouse.move(first.x + first.width / 2, top - 2, { steps: 6 });
   await page.mouse.up();
-  await expect(page.getByTestId('bulk-count')).toHaveText(/Выбрано: [2-5]/);
+  await expect(page.getByTestId('bulk-count')).toHaveText(/Selected: [2-5]/);
   // click selects one; ctrl+click adds another
   await all.nth(0).click();
-  await expect(page.getByTestId('bulk-count')).toHaveText('Выбрано: 1');
+  await expect(page.getByTestId('bulk-count')).toHaveText('Selected: 1');
   await all.nth(1).click({ modifiers: ['Control'] });
-  await expect(page.getByTestId('bulk-count')).toHaveText('Выбрано: 2');
+  await expect(page.getByTestId('bulk-count')).toHaveText('Selected: 2');
   const ids = await Promise.all([all.nth(0).getAttribute('data-clip-id'), all.nth(1).getAttribute('data-clip-id')]) as string[];
   const before = Object.fromEntries((await clips()).map((c) => [c.id, c]));
 
@@ -97,7 +97,7 @@ test('scene filter, rubber band + ctrl, bulk gain/nudge/mute/tempo/fades with un
   await expect(page.locator(`.clip[data-clip-id="${ids[0]}"]`)).toHaveAttribute('data-muted', '1');
   await page.locator(`.clip[data-clip-id="${ids[0]}"]`).click();
   await page.locator(`.clip[data-clip-id="${ids[1]}"]`).click({ modifiers: ['Control'] });
-  await expect(page.getByTestId('bulk-count')).toHaveText('Выбрано: 2');
+  await expect(page.getByTestId('bulk-count')).toHaveText('Selected: 2');
   await page.getByTestId('bulk-mute').click();
   await expect(page.locator(`.clip[data-clip-id="${ids[0]}"]`)).toHaveAttribute('data-muted', '0');
   // fades

@@ -2,9 +2,10 @@
  * Stream 03 API wrappers for the xAI markup flow and import/parse.
  * Thin clients over existing endpoints. The key is never logged or printed.
  */
-import { API_BASE, ApiError, apiJson } from './base';
+import { API_BASE, ApiError, apiErrorMessage, apiJson } from './base';
 import type { CostEstimate } from '@/lib/xai-cost';
 import type { XaiMode, VoiceMode } from '@/types/models';
+import { t as tu } from '@/i18n';
 
 export interface XaiDiffItem {
   protected?: boolean;
@@ -55,6 +56,13 @@ export interface XaiRequestLog {
   est_wait_s?: number | null;
   console_url?: string | null;
   kind?: string | null;
+  /** xai-degen-fix: why an unusable answer (failed_parse) / a stopped part failed — en + ru from the server */
+  error_code?: string | null;
+  error_en?: string | null;
+  error_ru?: string | null;
+  /** the one automatic retry of this ticket (single-request tickets); the UI follows it */
+  auto_retry_id?: string;
+  failed_parts?: Array<{ chunk_index?: number | null; error_code?: string | null; error_en: string; error_ru: string }>;
   result?: {
     diff?: XaiDiffItem[];
     raw_text?: string;
@@ -191,7 +199,7 @@ export async function createRequest(
     return { log, needsConfirm: true };
   }
   if (!res.ok) {
-    throw new ApiError(res.status, (body && (body.detail as string)) || res.statusText, body);
+    throw new ApiError(res.status, apiErrorMessage(body, res.statusText), body);
   }
   return { log: body as XaiRequestLog, needsConfirm: false };
 }
@@ -229,14 +237,14 @@ export function usage(projectId: string): Promise<Record<string, unknown>> {
 
 /** pc-run-fixes-9: a ticket in one of these statuses is still being worked on by the server. */
 export const ACTIVE_STATUSES = new Set(['queued', 'sending', 'submitted', 'waiting', 'received']);
-const TERMINAL = new Set(['sent', 'cached', 'error', 'accepted', 'partial', 'rejected', 'parse_error', 'transport_error_unknown', 'expired']);
+const TERMINAL = new Set(['sent', 'cached', 'error', 'accepted', 'partial', 'rejected', 'parse_error', 'failed_parse', 'transport_error_unknown', 'expired']);
 
 export function isActive(log: XaiRequestLog | null | undefined): boolean {
   return Boolean(log && ACTIVE_STATUSES.has(log.status));
 }
 
 /** Poll a ticket every `intervalMs` (2.5 s) while it is not terminal — WITHOUT a time limit
- *  (pc-run-fixes-9: the old 60 s «Истекло время ожидания» hid paid answers). A failed poll is
+ *  (pc-run-fixes-9: the old 60 s «Timed out» hid paid answers). A failed poll is
  *  retried; `signal` stops the loop (component unmount). */
 export async function waitForResult(
   requestId: string,
@@ -249,6 +257,11 @@ export async function waitForResult(
     try {
       last = await getRequest(requestId);
       opts.onUpdate?.(last);
+      // xai-degen-fix: an unusable answer is resent once by the server — follow that ticket
+      if (last.status === 'failed_parse' && last.auto_retry_id && last.auto_retry_id !== requestId) {
+        requestId = last.auto_retry_id;
+        continue;
+      }
       if (TERMINAL.has(last.status)) return last;
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) throw e;
@@ -277,7 +290,7 @@ export function settleTicket(id: string, chargedUsd: number): Promise<XaiRequest
   });
 }
 
-/** «Повторить»: a NEW ticket (attempt+1). Without confirm the server answers 409 + the estimate. */
+/** «Retry»: a NEW ticket (attempt+1). Without confirm the server answers 409 + the estimate. */
 export async function retryTicket(id: string, confirm: boolean): Promise<{ log: XaiRequestLog; needsConfirm: boolean }> {
   const res = await fetch(API_BASE + `/api/v1/xai/requests/${id}/retry`, {
     method: 'POST',
@@ -290,20 +303,36 @@ export async function retryTicket(id: string, confirm: boolean): Promise<{ log: 
     if (body?.in_flight) return { log: body.in_flight as XaiRequestLog, needsConfirm: false };
     return { log: (body?.request || body) as XaiRequestLog, needsConfirm: true };
   }
-  if (!res.ok) throw new ApiError(res.status, (body && (body.detail as string)) || res.statusText, body);
+  if (!res.ok) throw new ApiError(res.status, apiErrorMessage(body, res.statusText), body);
   return { log: body as XaiRequestLog, needsConfirm: false };
+}
+
+/** The language of the interface for server-localized texts: Russian only when the page says so. */
+export function errorLang(): 'ru' | 'en' {
+  const lang = typeof document !== 'undefined' ? document.documentElement.lang : '';
+  return /^ru/i.test(lang || '') ? 'ru' : 'en';
+}
+
+/** The server's localized failure text (en default + ru), or null when it sent none. */
+export function serverErrorText(log: Pick<XaiRequestLog, 'error_en' | 'error_ru'>): string | null {
+  const text = errorLang() === 'ru' ? log.error_ru : log.error_en;
+  return text || log.error_en || null;
 }
 
 /** Russian text for an xAI failure — never a raw «ReadTimeout». */
 export function ticketErrorText(log: XaiRequestLog): string {
-  if (log.status === 'transport_error_unknown') {
-    return 'Связь с xAI оборвалась. Запрос мог быть принят и оплачен. Ответ сохранить не удалось.';
+  if (log.status === 'failed_parse' || (log.status === 'partial' && log.failed_parts?.length)) {
+    const localized = serverErrorText(log);
+    if (localized) return localized;
   }
-  if (log.status === 'expired') return 'xAI больше не отдаёт этот ответ (прошло 24 ч). Запрос мог быть оплачен.';
-  if (log.status === 'parse_error') return 'Ответ xAI сохранён, но не разобрался — «Разобрать заново» бесплатно.';
+  if (log.status === 'transport_error_unknown') {
+    return tu('s.02708139f8');
+  }
+  if (log.status === 'expired') return tu('s.84c5ca4a14');
+  if (log.status === 'parse_error') return tu('s.79a2ea4f87');
   const raw = log.error || '';
-  if (/timeout|timed out/i.test(raw)) return 'xAI не ответил вовремя. Ответ мог быть оплачен — проверьте карточку запроса.';
-  return raw || 'xAI вернул ошибку';
+  if (/timeout|timed out/i.test(raw)) return tu('s.7a3acf8f5c');
+  return raw || tu('s.4712ca4114');
 }
 
 /** estimate → (optional) 409 confirm → poll until a terminal status. */

@@ -180,7 +180,7 @@ def test_invalid_json_from_model_sets_error_status(data_dir):
         )
         assert sent.status_code == 200, sent.text
         log = sent.json()
-        assert log["status"] == "parse_error"  # pc9: raw saved, «Разобрать заново» without paying
+        assert log["status"] == "failed_parse"  # raw saved; xai-degen-fix: one automatic retry, then stop
         assert "JSON" in (log.get("error") or "") or "json" in (log.get("error") or "").lower()
         # service must not crash; lines stay untouched
         lines = client.get("/api/v1/projects/%s/lines" % pid).json()

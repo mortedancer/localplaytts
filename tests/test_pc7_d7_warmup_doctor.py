@@ -74,10 +74,10 @@ def test_api_start_does_not_warm_qwen_unless_enabled(monkeypatch, tmp_path):
 
 def test_doctor_runpod_unset(ctx):
     rows = {title: (st, detail) for st, title, detail in runpod_lines(ctx)}
-    assert rows["ключ Runpod"][0] == "warn" and "has_key=no" in rows["ключ Runpod"][1]
-    assert rows["Runpod endpoint"][0] == "warn" and "не задан" in rows["Runpod endpoint"][1]
-    assert "offline" in rows["Runpod режим"][1] and "не настроен" in rows["Runpod режим"][1]
-    assert "выкл." in rows["прогрев Qwen при старте"][1]
+    assert rows["RunPod key"][0] == "warn" and "has_key=no" in rows["RunPod key"][1]
+    assert rows["Runpod endpoint"][0] == "warn" and "not set" in rows["Runpod endpoint"][1]
+    assert "offline" in rows["RunPod mode"][1] and "not configured" in rows["RunPod mode"][1]
+    assert "off" in rows["Qwen warmup at start"][1]
 
 
 def test_doctor_runpod_configured_never_prints_the_key_or_full_endpoint(ctx, monkeypatch):
@@ -90,8 +90,8 @@ def test_doctor_runpod_configured_never_prints_the_key_or_full_endpoint(ctx, mon
     text = "\n".join(lines)
     assert FAKE not in text and "FAKE_not" not in text
     assert "e2eEndpoint42" not in text and mask_id("e2eEndpoint42") in text
-    assert "has_key=yes" in text and "готов к работе" in text and "offline" in text
-    assert "вкл. — API сразу займёт видеопамять" in text
+    assert "has_key=yes" in text and "ready" in text and "offline" in text
+    assert "on — the API will take VRAM immediately" in text
     assert not [c for c in called if "runpod" in str(c).lower()]
 
 

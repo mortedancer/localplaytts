@@ -124,9 +124,9 @@ def test_nothing_to_say():
 def test_config_problems(tmp_path):
     with pytest.raises(RunpodFatalError, match="endpoint_id"):
         _backend(tmp_path, runpod_fish_endpoint_id="").generate(TTSRequest(text="x"), tmp_path / "o.wav")
-    with pytest.raises(RunpodFatalError, match="выглядит неверно"):
+    with pytest.raises(RunpodFatalError, match="looks invalid"):
         _backend(tmp_path, runpod_fish_endpoint_id="bad id!").generate(TTSRequest(text="x"), tmp_path / "o.wav")
-    with pytest.raises(RunpodFatalError, match="нет ключа"):
+    with pytest.raises(RunpodFatalError, match="no API key"):
         _backend(tmp_path, key=None).generate(TTSRequest(text="x"), tmp_path / "o.wav")
 
 
@@ -163,12 +163,12 @@ def test_generate_payload_cost_and_audio(tmp_path):
     saved = (tmp_path / "runpod_spend.json").read_text(encoding="utf-8")
     assert KEY not in saved and json.loads(saved)["jobs"]["job1"]["requests"] == 1
     assert all(KEY not in m for _, m in be.logs)
-    assert any("холодный старт" in m for _, m in be.logs)
+    assert any("cold start" in m for _, m in be.logs)
 
 
 def test_clone_needs_transcript(tmp_path):
     be = _backend(tmp_path)
-    with pytest.raises(RunpodFishError, match="расшифровка") as e:
+    with pytest.raises(RunpodFishError, match="transcript") as e:
         be.generate(TTSRequest(text="x", reference_audio=_wav(tmp_path / "r.wav")), tmp_path / "o.wav")
     assert not isinstance(e.value, RunpodFatalError)
 
@@ -177,7 +177,7 @@ def test_limit_blocks_before_sending(tmp_path):
     tr = MockRunpodTransport()
     be = _backend(tmp_path, tr, runpod_fish_job_limit_usd=0.01)
     be.begin_job("p", "j")
-    with pytest.raises(RunpodSpendLimitError, match="Лимит расхода"):
+    with pytest.raises(RunpodSpendLimitError, match="spend limit"):
         be.generate(TTSRequest(text="Длинная реплика " * 5), tmp_path / "o.wav")  # cold estimate > $0.01
     assert tr.calls == []
 
@@ -187,7 +187,7 @@ def test_execution_timeout_follows_remaining_budget(tmp_path):
     be = _backend(tmp_path, tr, runpod_fish_job_limit_usd=0.2, runpod_fish_cold_start_s=0,
                   runpod_fish_boot_overhead_s=0, runpod_fish_est_gpu_s_per_char=0.01)
     be.begin_job("p", "j")
-    with pytest.raises(RunpodSpendLimitError, match="остаток лимита"):
+    with pytest.raises(RunpodSpendLimitError, match="remaining limit"):
         be.generate(TTSRequest(text="очень долгая генерация " * 20), tmp_path / "o.wav")  # ~920 s > 588 s
     policy = tr.calls[0]["body"]["policy"]["executionTimeout"]
     assert policy == int(0.2 / 0.00034) * 1000                       # 588 s, not 600
@@ -217,7 +217,7 @@ def test_http_errors_are_fatal(tmp_path, http, code):
 def test_wait_timeout_cancels(tmp_path):
     tr = MockRunpodTransport(polls_before_done=10 ** 6)
     be = _backend(tmp_path, tr, runpod_fish_max_wait_s=10, runpod_fish_request_timeout_s=5)
-    with pytest.raises(RunpodFishError, match="отменено"):
+    with pytest.raises(RunpodFishError, match="cancelled"):
         be.generate(TTSRequest(text="x"), tmp_path / "o.wav")
     assert any("/cancel/" in c["url"] for c in tr.calls)
 
@@ -232,8 +232,8 @@ def test_no_blind_retry_on_network_error(tmp_path):
 
     be = _backend(tmp_path, Down())
     # pc-run-fixes-10 A2: a dropped connection on /run = outcome unknown (RunPod may have taken
-    # the job) — ticket submit_unknown, «могли списать», never re-sent
-    with pytest.raises(RunpodFishError, match="могло быть принято и оплачено"):
+    # the job) — ticket submit_unknown, «may have been charged», never re-sent
+    with pytest.raises(RunpodFishError, match="may have been accepted and billed"):
         be.generate(TTSRequest(text="x"), tmp_path / "o.wav")
     assert Down.calls == 1
     assert [t["status"] for t in be.tickets.list()] == ["submit_unknown"]
@@ -246,7 +246,7 @@ def test_no_blind_retry_on_network_error(tmp_path):
             raise ConnectionRefusedError("refused")
 
     be = _backend(tmp_path, Refused())
-    with pytest.raises(RunpodFishError, match="недоступен"):   # certainly not sent: not «могли списать»
+    with pytest.raises(RunpodFishError, match="unavailable"):   # certainly not sent: not «may have been charged»
         be.generate(TTSRequest(text="x"), tmp_path / "o.wav")
     assert Refused.calls == 1 and [t["status"] for t in be.tickets.list()] == ["rejected"]
 
@@ -362,7 +362,7 @@ def test_queue_generates_with_drama3_text_and_counts_money(data_dir):
         job = confirmed_generate(c, pid, {"scope": "project"}).json()
         done = _wait(c, job["id"])
         assert done["status"] == "done", done
-        assert "Runpod ≈ $" in done["message"]
+        assert "RunPod ≈ $" in done["message"]
         texts = [x["body"]["input"]["text"] for x in tr.calls if x["url"].endswith("/run")]
         assert any(t.startswith("[тревожно]") for t in texts)
         assert any("Кира. Ты в порядке? [pause] <emphasis>Отвечай</emphasis>." in t for t in texts)
@@ -375,8 +375,8 @@ def test_queue_generates_with_drama3_text_and_counts_money(data_dir):
         assert st["jobs"][job["id"]]["status"] == "done"
         logs = c.get("/api/v1/queue/state").json().get("logs") or []
         joined = json.dumps(logs, ensure_ascii=False)
-        assert "Runpod: задание" in joined and KEY not in joined
-        assert "нет референса голоса" in joined
+        assert "RunPod: job" in joined and KEY not in joined
+        assert "has no voice reference" in joined
 
 
 def test_queue_stops_at_the_hard_limit(data_dir):
@@ -391,7 +391,7 @@ def test_queue_stops_at_the_hard_limit(data_dir):
         done = _wait(c, job["id"])
         # pc-run-fixes-8: a limit stop is «partial» (not «error»); the lines left are «не
         # отправлено (лимит)», not «ошибка синтеза»
-        assert done["status"] == "partial" and "Лимит расхода Runpod" in done["error"], done
+        assert done["status"] == "partial" and "RunPod job spend limit" in done["error"], done
         runs = [x for x in tr.calls if x["url"].endswith("/run")]
         assert len(runs) == 1   # pc8: estimates are reserved before /run (lines go out together)
         after = c.get("/api/v1/projects/%s/lines" % pid).json()

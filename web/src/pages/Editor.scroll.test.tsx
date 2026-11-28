@@ -9,7 +9,7 @@ vi.mock('@/api/client', () => ({
   api: {
     getProject: (...a: unknown[]) => getProject(...a),
     getXaiSettings: vi.fn().mockResolvedValue({}),
-    getSystemStatus: vi.fn().mockResolvedValue({ backend: 'mock', available: false, label: 'нет данных' }),
+    getSystemStatus: vi.fn().mockResolvedValue({ backend: 'mock', available: false, label: 'no data' }),
     updateXaiSettings: vi.fn(),
     unloadGpu: vi.fn(),
   },
@@ -44,7 +44,7 @@ import { AppStateProvider } from '@/store/AppState';
 
 function L(id: string, order: number, status: Line['status'] = 'draft'): Line {
   return {
-    id, scene_id: 's1', character_id: 'c-r', original_text: `Реплика ${order}`, marked_text: `Реплика ${order}`,
+    id, scene_id: 's1', character_id: 'c-r', original_text: `Line ${order}`, marked_text: `Line ${order}`,
     params: {}, audio_path: status === 'ready' ? `audio/${id}.wav` : null, status, seed: null,
     markup_source: 'manual', line_type: 'speech', order, duration_sec: null, note: '', updated_at: 't1',
   };
@@ -59,7 +59,7 @@ function detail(statuses: Line['status'][]): ProjectDetail {
       scenes_done: 0, generation_status: 'draft', generation_progress: 0, icon: 'masks', filename: 'play.txt',
     },
     acts: [{ id: 'a1', project_id: 'p1', title: 'Акт 1', order: 0 }],
-    scenes: [{ id: 's1', project_id: 'p1', title: 'Сцена 1', order: 0, act_id: 'a1' }],
+    scenes: [{ id: 's1', project_id: 'p1', title: 'Scene 1', order: 0, act_id: 'a1' }],
     characters: [
       { id: 'c-r', project_id: 'p1', name: 'Раневская', voice_profile: {}, default_instruct: '', color: '#c4b5fd', description: '', default_emotion: '', line_count: 0 },
     ],
@@ -102,7 +102,7 @@ describe('Editor scroll during voicing', () => {
     vi.useRealTimers();
   });
 
-  it('keeps scroll put when line statuses update, and «Показать текущую реплику» scrolls only on click', async () => {
+  it('keeps scroll put when line statuses update, and «Show current line» scrolls only on click', async () => {
     const queued = (): Line['status'][] => ['generating', ...Array.from({ length: 11 }, () => 'queued' as const)];
     const mid = (): Line['status'][] => [...Array.from({ length: 5 }, () => 'ready' as const), 'generating', ...Array.from({ length: 6 }, () => 'queued' as const)];
     const done = (): Line['status'][] => Array.from({ length: 12 }, () => 'ready' as const);
@@ -131,7 +131,7 @@ describe('Editor scroll during voicing', () => {
     expect(scrollIntoView.mock.calls.length).toBe(afterSelect);
   });
 
-  it('«Показать текущую реплику» calls scrollIntoView for the generating line', async () => {
+  it('«Show current line» calls scrollIntoView for the generating line', async () => {
     const mid: Line['status'][] = [...Array.from({ length: 5 }, () => 'ready' as const), 'generating', ...Array.from({ length: 6 }, () => 'queued' as const)];
     getProject.mockResolvedValue(detail(mid));
     renderEditor('/project/p1');

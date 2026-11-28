@@ -23,12 +23,13 @@ import {
 import VoicePicker, { EMPTY_DRAFT, type VoiceDraft } from '@/components/VoicePicker';
 import { patchCharacter, uploadReference, ReferenceTooLongError } from '@/api/production';
 import { suggestSpeaker } from '@/lib/voice-modes';
+import { t as tu } from '@/i18n';
 
-const STEPS = ['Проект', 'Текст', 'Разбор', 'Голоса'] as const;
+const steps = () => [tu('s.48b486d9c5'), tu('s.93970437e2'), tu('s.b4a4a8bb84'), tu('s.d7b43210e5')] as const;
 const ACCEPT = '.txt,.md,.docx,.json,.srt,text/plain,application/json';
 
 // pc-run-fixes-6: the same picker as the profile and the voice setup (plain names, preset list,
-// «Прослушать пробную фразу» in every mode; a clone's file is uploaded right after «Создать»).
+// «Listen to a sample phrase» in every mode; a clone's file is uploaded right after «Create»).
 const DEFAULT_VOICE: VoiceDraft = { ...EMPTY_DRAFT };
 
 export default function ImportWizard() {
@@ -117,7 +118,7 @@ export default function ImportWizard() {
       setVoices(draft);
     } catch (e) {
       setPreview(null);
-      setPreviewError(e instanceof Error ? e.message : 'Не удалось разобрать файл');
+      setPreviewError(e instanceof Error ? e.message : tu('s.8c7924dcfe'));
     } finally {
       setParsing(false);
     }
@@ -136,9 +137,9 @@ export default function ImportWizard() {
 
   function canGo(from: number, to: number): string {
     if (to <= from) return '';
-    if (!name.trim()) return 'Укажите название проекта';
-    if (to >= 2 && !text.trim() && !file) return 'Загрузите или вставьте текст пьесы';
-    if (to >= 3 && !preview && !parsing) return 'Сначала дождитесь разбора текста';
+    if (!name.trim()) return tu('s.7cd40358bb');
+    if (to >= 2 && !text.trim() && !file) return tu('s.27f66007c9');
+    if (to >= 3 && !preview && !parsing) return tu('s.8e04303855');
     return '';
   }
 
@@ -192,25 +193,25 @@ export default function ImportWizard() {
               await uploadReference(project.id, ch.id, f, draft.reference_transcript || undefined, false, { trim_auto: true });
             }
           } catch (e) {
-            setError(`${ch.name}: образец не загружен — ${e instanceof Error ? e.message : 'ошибка'}. Загрузите его в «Голосах».`);
+            setError(tu('t.24bad036c8', { p0: ch.name, p1: e instanceof Error ? e.message : tu('s.c394f7f85f') }));
           }
         }
       }
       if (sendXai) {
         // pc-run-fixes-9: a ticket; a long answer is followed by its card in the editor
-        const created = await createRequest(project.id, { mode: 'format-only', confirm: true });
+        const created = await createRequest(project.id, { mode: 'format-only', scope: 'project', confirm: true });
         const log = created.needsConfirm ? await confirmRequest(created.log.id) : created.log;
         if (log.status === 'sent' || log.status === 'cached') {
           nav(`/project/${project.id}/diff?request=${encodeURIComponent(log.id)}`);
           return;
         }
-        if (!isActive(log)) setError(`${ticketErrorText(log)} Проект уже создан.`);
+        if (!isActive(log)) setError(tu('t.0e71a75280', { p0: ticketErrorText(log) }));
         nav(`/project/${project.id}`);
         return;
       }
       nav(toVoices ? `/project/${project.id}/voices` : `/project/${project.id}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не удалось создать проект');
+      setError(e instanceof Error ? e.message : tu('s.de9c3f4d8a'));
     } finally {
       setBusy(false);
       setConfirm(false);
@@ -230,16 +231,16 @@ export default function ImportWizard() {
   }
 
   return (
-    <AppShell dataScreen="import" title={<span className="muted">TTS Платформа</span>}>
+    <AppShell dataScreen="import" title={<span className="muted">{tu('s.9860d6fcdf')}</span>}>
       <div className="page markup-import">
         <div className="wizard">
           <div className="page-head">
-            <h2><IPlus /> Новый проект / Импорт текста</h2>
-            <button className="icon-btn" onClick={() => nav('/')} aria-label="Закрыть"><IXmark /></button>
+            <h2><IPlus /> {tu('s.9dd04df865')}</h2>
+            <button className="icon-btn" onClick={() => nav('/')} aria-label={tu('s.4ae50d3073')}><IXmark /></button>
           </div>
-          <p className="muted" style={{ marginBottom: 12 }}>Создайте проект и импортируйте текст для озвучки</p>
+          <p className="muted" style={{ marginBottom: 12 }}>{tu('s.b9f6f41936')}</p>
           <div className="steps">
-            {STEPS.map((s, i) => (
+            {steps().map((s, i) => (
               <button
                 key={s}
                 type="button"
@@ -254,7 +255,7 @@ export default function ImportWizard() {
           {step === 0 && (
             <div className="wizard-grid">
               <div>
-                <label>Название проекта *</label>
+                <label>{tu('s.7a2e023dff')}</label>
                 <input
                   className="field"
                   value={name}
@@ -262,7 +263,7 @@ export default function ImportWizard() {
                   style={{ margin: '6px 0 12px' }}
                   data-testid="import-name"
                 />
-                <label>Описание проекта</label>
+                <label>{tu('s.afa4d3f87d')}</label>
                 <textarea className="field" rows={3} value={description} onChange={(e) => setDescription(e.target.value.slice(0, 500))} style={{ margin: '6px 0 4px' }} />
                 <div className="muted" style={{ textAlign: 'right', fontSize: 11, marginBottom: 12 }}>{description.length} / 500</div>
               </div>
@@ -272,7 +273,7 @@ export default function ImportWizard() {
           {step === 1 && (
             <div className="wizard-grid">
               <div>
-                <label>Загрузка текста</label>
+                <label>{tu('s.d26143db5c')}</label>
                 <div
                   className={'drop' + (dragOver ? ' over' : '')}
                   style={{ marginTop: 6 }}
@@ -286,8 +287,8 @@ export default function ImportWizard() {
                   }}
                 >
                   <IUpload size={22} />
-                  <div>Перетащите файл сюда или нажмите для выбора</div>
-                  <div className="dim">Поддерживаемые форматы: TXT, MD, DOCX, JSON, SRT</div>
+                  <div>{tu('s.f9b93304e1')}</div>
+                  <div className="dim">{tu('s.5b03f37535')}</div>
                   <input
                     ref={fileRef}
                     type="file"
@@ -297,16 +298,15 @@ export default function ImportWizard() {
                     onChange={(e) => onPickFile(e.target.files?.[0] ?? null)}
                   />
                   <button className="btn sm" style={{ marginTop: 8 }} type="button" onClick={() => fileRef.current?.click()}>
-                    Выбрать файл…
-                  </button>
-                  {file && <div className="muted" style={{ marginTop: 8 }}>Файл: {file.name}</div>}
+                    {tu('s.8cdc51667a')}</button>
+                  {file && <div className="muted" style={{ marginTop: 8 }}>{tu('s.96ac799e10')} {file.name}</div>}
                   <div style={{ marginTop: 8, display: 'flex', gap: 6, justifyContent: 'center' }}>
                     {['TXT', 'MD', 'DOCX', 'JSON', 'SRT'].map((f) => <span key={f} className="tag">{f}</span>)}
                   </div>
                   <textarea
                     className="field"
                     rows={6}
-                    placeholder="Или вставьте текст пьесы…"
+                    placeholder={tu('s.cfdfde4154')}
                     value={text}
                     onChange={(e) => onTextChange(e.target.value)}
                     style={{ marginTop: 10 }}
@@ -322,20 +322,20 @@ export default function ImportWizard() {
             <div>
               <PreviewPanel preview={preview} parsing={parsing} error={previewError} />
               <div className="panel" style={{ marginTop: 16 }}>
-                <b>Способ разбора и подготовки текста</b>
+                <b>{tu('s.b5d7fcbbb1')}</b>
                 <label className="check" style={{ marginTop: 10 }}>
                   <input type="radio" name="parse-method" checked={method === 'xai'} onChange={() => setMethod('xai')} />
                   <span>
-                    <b>Автоформатирование через xAI</b>
-                    <div className="muted">ИИ-разбор структуры, реплик и сцен с помощью модели xAI (глубокий анализ)</div>
-                    <div className="muted" data-testid="import-xai-estimate" data-source={serverEstimate ? 'server' : 'local'}><ISpark size={12} /> Оценка: {formatUsd(estimate.est_cost_usd, 3)}{serverEstimate ? '' : ' (предварительно)'}</div>
+                    <b>{tu('s.dfccaddc6c')}</b>
+                    <div className="muted">{tu('s.7daa044106')}</div>
+                    <div className="muted" data-testid="import-xai-estimate" data-source={serverEstimate ? 'server' : 'local'}><ISpark size={12} /> {tu('s.3f444ad61c')} {formatUsd(estimate.est_cost_usd, 3)}{serverEstimate ? '' : tu('s.8f21ef8257')}</div>
                   </span>
                 </label>
                 <label className="check" style={{ marginTop: 10 }}>
                   <input type="radio" name="parse-method" checked={method === 'local'} onChange={() => setMethod('local')} />
                   <span>
-                    <b>Локальный разбор</b>
-                    <div className="muted">Быстрый локальный анализ текста на устройстве (без затрат кредитов)</div>
+                    <b>{tu('s.a6dc609ec9')}</b>
+                    <div className="muted">{tu('s.4b0225da1f')}</div>
                   </span>
                 </label>
               </div>
@@ -344,9 +344,9 @@ export default function ImportWizard() {
 
           {step === 3 && (
             <div className="panel">
-              <b>Голоса персонажей</b>
-              <p className="muted">Выберите голос каждому персонажу и сразу послушайте. Готовые голоса уже подсказаны — их можно сменить. Всё это можно поправить и позже.</p>
-              {parsedChars.length === 0 && <div className="muted">Персонажи появятся после разбора текста.</div>}
+              <b>{tu('s.ff0d71f9d7')}</b>
+              <p className="muted">{tu('s.6423fa5fea')}</p>
+              {parsedChars.length === 0 && <div className="muted">{tu('s.4195e14c02')}</div>}
               {parsedChars.map((ch, i) => {
                 const draft = voices[ch.name] || DEFAULT_VOICE;
                 return (
@@ -369,18 +369,16 @@ export default function ImportWizard() {
 
           <div className="modal-actions">
             <button className="btn ghost" type="button" onClick={() => (step === 0 ? nav('/') : go(step - 1))}>
-              ← Назад
-            </button>
+              {tu('s.9c760a40b5')}</button>
             {step < 3 ? (
-              <button className="btn primary" type="button" onClick={() => go(step + 1)} data-testid="import-next">Далее →</button>
+              <button className="btn primary" type="button" onClick={() => go(step + 1)} data-testid="import-next">{tu('s.5b731413e3')}</button>
             ) : (
               <>
                 {/* Yuzi #12: one main button on the last step; skipping the voices is a text link, not a twin button */}
-                <button className="link-btn" type="button" onClick={() => onCreate(false)} disabled={busy} data-testid="import-create" title="Создать проект без настройки голосов и открыть редактор">
-                  Пропустить голоса — сразу в редактор
-                </button>
-                <button className="btn primary" type="button" onClick={() => onCreate(true)} disabled={busy} data-testid="import-create-voices" title="Создать проект и пройти «Голоса для сцены»: голос → прослушать → озвучить сцену">
-                  <ISpark /> {busy ? 'Создаю…' : 'Создать проект →'}
+                <button className="link-btn" type="button" onClick={() => onCreate(false)} disabled={busy} data-testid="import-create" title={tu('s.d1a1f2e36a')}>
+                  {tu('s.f0f239a4e0')}</button>
+                <button className="btn primary" type="button" onClick={() => onCreate(true)} disabled={busy} data-testid="import-create-voices" title={tu('s.e09533ecf7')}>
+                  <ISpark /> {busy ? tu('s.78de681552') : tu('s.86180c114c')}
                 </button>
               </>
             )}
@@ -418,30 +416,30 @@ function PreviewPanel({
   return (
     <div className="panel" data-testid="parse-preview">
       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-        <b>Результат предварительного разбора</b>
-        {parsing ? <span className="muted">Разбор…</span> : characters.length || scenes.length
-          ? <span className="ok">Найдено в тексте</span>
-          : <span className="muted">Нет данных</span>}
+        <b>{tu('s.954a5e3f98')}</b>
+        {parsing ? <span className="muted">{tu('s.f9de8697ba')}</span> : characters.length || scenes.length
+          ? <span className="ok">{tu('s.1258435847')}</span>
+          : <span className="muted">{tu('s.d0dd940c4c')}</span>}
       </div>
       {error && <div className="err" style={{ marginTop: 8 }}>{error}</div>}
-      <div className="muted" style={{ margin: '10px 0 6px' }}>Действующие лица (автоопределено)</div>
+      <div className="muted" style={{ margin: '10px 0 6px' }}>{tu('s.e2924f5a9b')}</div>
       <div className="tags" data-testid="preview-characters">
         {characters.length
           ? characters.map((c) => <span key={c.id} className="tag">{c.name}</span>)
-          : <span className="muted">Загрузите файл или вставьте текст, чтобы увидеть персонажей</span>}
+          : <span className="muted">{tu('s.c9d81ae538')}</span>}
       </div>
       <div className="muted" style={{ margin: '14px 0 6px' }}>
-        Сцены / Действия {scenes.length ? <span className="badge" style={{ marginLeft: 8 }}>{scenes.length}</span> : null}
+        {tu('s.154f995e2b')} {scenes.length ? <span className="badge" style={{ marginLeft: 8 }}>{scenes.length}</span> : null}
       </div>
       {scenes.map((s, i) => (
         <div key={String(s.id ?? i)} style={{ padding: '4px 0' }}>
           <span className="badge">{i + 1}</span> {String(s.title ?? '')}
         </div>
       ))}
-      <div className="muted" style={{ marginTop: 8 }}>Всего сцен: {scenes.length} · реплик: {lines.length}</div>
+      <div className="muted" style={{ marginTop: 8 }}>{tu('s.a1e6a86db6')} {scenes.length} {tu('s.c8caa0337b')} {lines.length}</div>
       {preview?.warnings?.length ? (
         <div className="muted" style={{ marginTop: 8 }}>
-          Предупреждения: {preview.warnings.join('; ')}
+          {tu('s.fd476c2b4e')} {preview.warnings.join('; ')}
         </div>
       ) : null}
     </div>

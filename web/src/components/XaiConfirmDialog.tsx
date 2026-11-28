@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { XaiMode, XaiSettings } from '@/types/models';
-import { XAI_MODE_LABEL } from '@/types/models';
+import { xaiModeLabels } from '@/types/models';
 import {
   projectBudgetShare,
   shouldConfirm,
@@ -9,11 +9,12 @@ import {
 } from '@/lib/xai-cost';
 import { formatTokens, formatUsd } from '@/lib/format';
 import { IWarn, IXmark, LogoMark, ISpark, IClock, IUser, IDoc, IWallet, IWave } from './Icons';
+import { t as tu } from '@/i18n';
 
-const PROMPT_STYLES = [
-  { id: 'balanced', label: 'По умолчанию (сбалансированный)' },
-  { id: 'strict', label: 'Строгий (минимум правок)' },
-  { id: 'rich', label: 'Богатый (эмоции и паузы)' },
+const promptStyles = () => [
+  { id: 'balanced', label: tu('s.77fb275668') },
+  { id: 'strict', label: tu('s.2e35d906e1') },
+  { id: 'rich', label: tu('s.a5150e9e3e') },
 ];
 
 export interface XaiConfirmDialogProps {
@@ -67,37 +68,37 @@ export default function XaiConfirmDialog({
             <span className="muted">×</span>
             <span>xAI</span>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Закрыть">
+          <button className="icon-btn" onClick={onClose} aria-label={tu('s.4ae50d3073')}>
             <IXmark />
           </button>
         </header>
 
-        <h2 id="xai-confirm-title">Подтверждение запроса к xAI</h2>
+        <h2 id="xai-confirm-title">{tu('s.d00b40fa70')}</h2>
 
         <div className="confirm-warn" role="alert" data-testid="xai-leave-warning">
           <IWarn size={16} />
-          <span>Текст будет отправлен на серверы xAI</span>
+          <span>{tu('s.ead54bb8df')}</span>
         </div>
 
         <div className="confirm-mode">
           <ISpark size={14} />
-          <span className="muted">Выбранный режим</span>
-          <strong>{XAI_MODE_LABEL[usedMode]}</strong>
+          <span className="muted">{tu('s.94f4c463ea')}</span>
+          <strong>{xaiModeLabels()[usedMode]}</strong>
         </div>
 
         <div className="confirm-scope" data-testid="xai-confirm-scope">
           <IDoc size={14} />
           {allowScopeSelect && onChangeScope ? (
             <label>
-              <span className="muted">Что отправить</span>
+              <span className="muted">{tu('s.910171bad7')}</span>
               <select
                 data-testid="xai-confirm-scope-select"
                 value={estimate.scope || "scene"}
                 onChange={(e) => onChangeScope(e.target.value as "scene" | "selection" | "project")}
               >
-                <option value="scene">текущая сцена</option>
-                <option value="selection">выбранные реплики</option>
-                <option value="project">весь проект</option>
+                <option value="scene">{tu('s.659024ed70')}</option>
+                <option value="selection">{tu('s.9a960d1744')}</option>
+                <option value="project">{tu('s.778179c30a')}</option>
               </select>
             </label>
           ) : null}
@@ -107,51 +108,49 @@ export default function XaiConfirmDialog({
           )}
           {estimate.scope === "project" && (estimate.line_count || 0) > 0 && (
             <div className="warn" data-testid="xai-confirm-project-warn">
-              Будут отправлены все {estimate.line_count} реплик во всех {estimate.scene_count ?? "—"} сценах
-            </div>
+              {tu('s.11ab73c653')} {estimate.line_count} {tu('s.4789c52aae')} {estimate.scene_count ?? "—"} {tu('s.299225d722')}</div>
           )}
         </div>
 
         <div className="confirm-grid">
           <div className="confirm-stats">
-            <h3>Оценка стоимости</h3>
+            <h3>{tu('s.761c68573d')}</h3>
             <ul>
               <li>
-                <IClock size={14} /> Символы <b>{formatTokens(estimate.chars)}</b>
+                <IClock size={14} /> {tu('s.3875623175')}{' '}<b>{formatTokens(estimate.chars)}</b>
               </li>
               <li>
-                <ISpark size={14} /> Оценка входных токенов <b>~ {formatTokens(estimate.est_tokens_in)}</b>
+                <ISpark size={14} /> {tu('s.40d306f2c8')}{' '}<b>~ {formatTokens(estimate.est_tokens_in)}</b>
               </li>
               <li>
-                <IUser size={14} /> Оценка выходных токенов <b>~ {formatTokens(estimate.est_tokens_out)}</b>
+                <IUser size={14} /> {tu('s.8b20fc2f71')}{' '}<b>~ {formatTokens(estimate.est_tokens_out)}</b>
               </li>
               {(estimate.est_reasoning_tokens ?? 0) > 0 && (
                 <li>
-                  <ISpark size={14} /> Reasoning (как output) <b>~ {formatTokens(estimate.est_reasoning_tokens ?? 0)}</b>
+                  <ISpark size={14} /> {tu('s.c2a5134ab0')}{' '}<b>~ {formatTokens(estimate.est_reasoning_tokens ?? 0)}</b>
                 </li>
               )}
               <li className="total">
-                <IUser size={14} /> Итого токенов <b className="accent">~ {formatTokens(estimate.est_tokens_total)}</b>
+                <IUser size={14} /> {tu('s.9f5ea60dae')}{' '}<b className="accent">~ {formatTokens(estimate.est_tokens_total)}</b>
               </li>
             </ul>
             <div className="muted" style={{ marginTop: 8, fontSize: 12 }}>
-              Модель {estimate.model}
-              {estimate.long_context ? ' · длинный контекст (≥ 200k)' : ' · короткий контекст (< 200k)'}
+              {tu('s.f1f1eed62c')} {estimate.model}
+              {estimate.long_context ? tu('s.9d145e2c67') : tu('s.b5a2d2827d')}
               {estimate.rates_per_1m_usd && (
                 <>
-                  {' '}· тариф ${estimate.rates_per_1m_usd.input.toFixed(2)} / ${estimate.rates_per_1m_usd.cached_input.toFixed(2)} / ${estimate.rates_per_1m_usd.output.toFixed(2)} за 1M
-                </>
+                  {' '}{tu('s.f443c50fa4')}{estimate.rates_per_1m_usd.input.toFixed(2)} / ${estimate.rates_per_1m_usd.cached_input.toFixed(2)} / ${estimate.rates_per_1m_usd.output.toFixed(2)} {tu('s.7aa997d49c')}</>
               )}
               <div>
                 <a href={estimate.price_table_source || 'https://docs.x.ai/developers/pricing'} target="_blank" rel="noreferrer">
                   docs.x.ai/developers/pricing
                 </a>
-                {estimate.price_table_retrieved ? ` · снято ${estimate.price_table_retrieved}` : ''}
+                {estimate.price_table_retrieved ? tu('t.42709e0ac0', { p0: estimate.price_table_retrieved }) : ''}
               </div>
             </div>
           </div>
           <div className="confirm-cost">
-            <div className="muted">Ожидаемая стоимость</div>
+            <div className="muted">{tu('s.eb906bb951')}</div>
             <div className="cost-num" data-testid="xai-est-cost">
               {formatUsd(estimate.est_cost_usd, 3)}
             </div>
@@ -161,7 +160,7 @@ export default function XaiConfirmDialog({
 
         <div className="confirm-spent">
           <div>
-            <IWallet size={14} /> Потрачено в проекте{' '}
+            <IWallet size={14} /> {tu('s.3ea1f050e6')} {' '}
             <b>
               {formatUsd(estimate.project_spent_usd)} / {formatUsd(estimate.project_budget_usd)}
             </b>
@@ -171,46 +170,41 @@ export default function XaiConfirmDialog({
             <span className="muted">{(share * 100).toFixed(1)}%</span>
           </div>
           <div>
-            <IWave size={14} /> Потрачено в сессии <b>{formatUsd(estimate.session_spent_usd)}</b>
+            <IWave size={14} /> {tu('s.9eba5439db')}{' '}<b>{formatUsd(estimate.session_spent_usd)}</b>
           </div>
         </div>
 
         <div className="confirm-wait" data-testid="xai-confirm-wait">
           {(estimate.chunks ?? 1) > 1 && (
             <div data-testid="xai-confirm-chunks">
-              <IDoc size={14} /> Текст разбит на <b>{estimate.chunks} частей</b> по ~80 реплик; каждая отправляется и оплачивается отдельно; цена — сумма частей.
-            </div>
+              <IDoc size={14} /> {tu('s.6e3b3fb991')}{' '}<b>{estimate.chunks} {tu('s.84da3f98e5')}</b> {tu('s.17119ec911')}</div>
           )}
           {estimate.est_wait_s != null && (
             <div>
-              <IClock size={14} /> Ожидание ответа: <b data-testid="xai-confirm-wait-time">{formatWait(estimate.est_wait_s)}</b>
+              <IClock size={14} /> {tu('s.0596cb1022')}{' '}<b data-testid="xai-confirm-wait-time">{formatWait(estimate.est_wait_s)}</b>
             </div>
           )}
           <div className="muted" data-testid="xai-confirm-wait-note">
-            Ответ может готовиться несколько минут. Страницу можно закрыть — ответ сохранится и появится в карточке запроса.
-          </div>
+            {tu('s.4d2fe9dab2')}</div>
           {(estimate.possibly_spent_usd ?? 0) > 0 && (
             <div className="warn" data-testid="xai-confirm-maybe-spent">
-              <IWarn size={14} /> {formatUsd(estimate.possibly_spent_usd ?? 0, 2)} могли списать по прошлым запросам с неизвестным исходом — они учтены в лимитах.
-            </div>
+              <IWarn size={14} /> {formatUsd(estimate.possibly_spent_usd ?? 0, 2)} {tu('s.921221dd6c')}</div>
           )}
         </div>
 
         {exceeds && (
           <div className="confirm-warn" data-testid="xai-budget-warn">
-            <IWarn size={16} /> Запрос превысит бюджет проекта.
-          </div>
+            <IWarn size={16} /> {tu('s.0ab879c429')}</div>
         )}
 
         <label className="confirm-style">
           <span>
-            <IDoc size={14} /> Стиль системного промпта
-          </span>
+            <IDoc size={14} /> {tu('s.6ccc67037f')}</span>
           <select
             value={settings.system_prompt_style}
             onChange={(e) => onChangeStyle?.(e.target.value)}
           >
-            {PROMPT_STYLES.map((s) => (
+            {promptStyles().map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
               </option>
@@ -227,16 +221,13 @@ export default function XaiConfirmDialog({
               onChangeSkipBelow?.(e.target.checked ? 2000 : 0);
             }}
           />
-          Больше не спрашивать для запросов &lt; 2000 токенов
-        </label>
+          {tu('s.e5474f13a8')}</label>
 
         <footer className="modal-actions">
           <button className="btn ghost" onClick={onClose}>
-            Отмена
-          </button>
+            {tu('s.0ec753be8d')}</button>
           <button className="btn primary" onClick={onConfirm} data-testid="xai-confirm-submit">
-            Подтвердить и отправить
-          </button>
+            {tu('s.b574c60be7')}</button>
         </footer>
         {/* The API key is intentionally never rendered here. */}
       </div>
@@ -249,39 +240,39 @@ export function scopeSummary(est: CostEstimate): string {
   const n = est.line_count ?? 0;
   const titles = (est.scene_titles || []).filter(Boolean);
   if (est.scope === "project") {
-    return `Весь проект${titles.length === 1 && titles[0] ? ` «${titles[0]}»` : ""}`;
+    return tu('t.e9ca2911f0', { p0: titles.length === 1 && titles[0] ? ` «${titles[0]}»` : "" });
   }
-  if (est.scope === "selection") return n ? `Выбор, ${n} ${replicas(n)}` : "Выбор";
+  if (est.scope === "selection") return n ? tu('t.1606af249a', { p0: n, p1: replicas(n) }) : tu('s.3fb2d64b4c');
   if (titles.length === 1) return titles[0];
   if (titles.length > 1) return titles.join(", ");
-  return "Текущая сцена";
+  return tu('s.9ada95a27b');
 }
 
 export function scopeCountLine(est: CostEstimate): string {
   const n = est.line_count ?? 0;
   const b = est.breakdown || {};
   const bits: string[] = [];
-  if (b.dialogue) bits.push(`диалогов ${b.dialogue}`);
-  if (b.stage_direction) bits.push(`ремарок ${b.stage_direction}`);
+  if (b.dialogue) bits.push(tu('t.a4944d85f5', { p0: b.dialogue }));
+  if (b.stage_direction) bits.push(tu('t.de2d737f03', { p0: b.stage_direction }));
   if (b.sfx) bits.push(`SFX ${b.sfx}`);
-  if (b.heading) bits.push(`заголовков ${b.heading}`);
+  if (b.heading) bits.push(tu('t.1d31c35c37', { p0: b.heading }));
   const extra = bits.length ? ` (${bits.join(", ")})` : "";
-  const scenes = est.scene_count && est.scope !== "scene" ? `, ${est.scene_count} сцен` : "";
+  const scenes = est.scene_count && est.scope !== "scene" ? tu('t.8dcfe97f65', { p0: est.scene_count }) : "";
   return `${n} ${replicas(n)}${scenes}${extra}`;
 }
 
 function replicas(n: number): string {
   const m10 = n % 10, m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return "реплика";
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return "реплики";
-  return "реплик";
+  if (m10 === 1 && m100 !== 11) return tu('s.800b0c7892');
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return tu('s.5fca8c8090');
+  return tu('s.5f40a8cc80');
 }
 
-/** «~3 мин», «~40 с», «~1 ч 5 мин» */
+/** "~3 min", "~40 s", "~1 h 5 min" */
 export function formatWait(sec: number): string {
   const s = Math.max(1, Math.round(sec));
-  if (s < 60) return `~${s} с`;
+  if (s < 60) return tu('t.41d598e70b', { p0: s });
   const m = Math.round(s / 60);
-  if (m < 60) return `~${m} мин`;
-  return `~${Math.floor(m / 60)} ч ${m % 60} мин`;
+  if (m < 60) return tu('t.c434aa1e82', { p0: m });
+  return tu('t.befbee0ac5', { p0: Math.floor(m / 60), p1: m % 60 });
 }

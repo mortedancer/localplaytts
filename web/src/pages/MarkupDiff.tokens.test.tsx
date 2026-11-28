@@ -29,8 +29,8 @@ describe('MarkupDiff token label (pc-run-fixes-2 #6)', () => {
       </MemoryRouter>,
     );
     const label = await screen.findByTestId('diff-tokens');
-    await vi.waitFor(() => expect(label.textContent?.replace(/\s/g, '')).toContain('17207'));
-    expect(label.textContent).toContain('вкл. рассуждения');
-    expect(label.getAttribute('title')).toMatch(/рассуждения 680/);
+    await vi.waitFor(() => expect(label.textContent?.replace(/\s/g, '')).toMatch(/17[,.]?207/));
+    expect(label.textContent).toContain('incl. reasoning');
+    expect(label.getAttribute('title')).toMatch(/reasoning 680/);
   });
 });

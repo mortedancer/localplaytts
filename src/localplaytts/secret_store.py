@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Optional
 
 from localplaytts.paths import DataLayout
+from localplaytts.i18n import t
 
 
 class SecretStore:
@@ -129,11 +130,11 @@ def xai_key_status_payload(secrets: "SecretStore") -> dict:
     has_key = bool(stored)
     fmt = key_format_ok(stored) if has_key else None
     if not has_key:
-        label = "ключ не задан"
+        label = t("secret.xai_missing")
     elif source == "env":
-        label = "ключ из переменной окружения (не проверен)"
+        label = t("secret.xai_env")
     else:
-        label = "ключ сохранён (не проверен)"
+        label = t("secret.xai_stored")
     return {
         "has_key": has_key,
         "configured": has_key,
@@ -150,11 +151,11 @@ def runpod_key_status_payload(secrets: "SecretStore") -> dict:
     stored = secrets.get_runpod_key()
     has_key = bool(stored)
     if not has_key:
-        label = "ключ Runpod не задан"
+        label = t("secret.runpod_missing")
     elif source == "env":
-        label = "ключ Runpod из переменной окружения RUNPOD_API_KEY (не проверен)"
+        label = t("secret.runpod_env")
     else:
-        label = "ключ Runpod сохранён (не проверен)"
+        label = t("secret.runpod_stored")
     return {
         "has_key": has_key,
         "configured": has_key,

@@ -61,7 +61,7 @@ SYSTEM_PROMPT_CHARS = {
 # Heuristic extra reasoning tokens (as a fraction of estimated output) by effort.
 # "none" adds nothing. Used only for pre-request estimates.
 # pc-run-fixes #4: "low" calibrated on the live PC run 27.11 (grok-4.3-latest,
-# Вишнёвый сад fragment): format-only 1385/2730 = 0.51, full 1010/2588 = 0.39.
+# The Cherry Orchard fragment): format-only 1385/2730 = 0.51, full 1010/2588 = 0.39.
 REASONING_FRACTION = {
     "none": 0.0,
     "low": 0.45,
@@ -340,7 +340,7 @@ OTHER_CHARS_PER_TOKEN = 3.2
 MESSAGE_OVERHEAD_TOKENS = 12
 # Expected output tokens per payload (user message) token, by mode. Calibrated:
 # format-only 2730 / ~2262 = 1.21; full 2588 / ~2262 = 1.14 on a sparse answer —
-# full is set higher because the fixed full prompt now asks for stress/ё on every line.
+# full is set higher because the fixed full prompt now asks for stress/yo on every line.
 PAYLOAD_OUTPUT_RATIO = {
     "format-only": 1.2,
     "stress": 1.15,

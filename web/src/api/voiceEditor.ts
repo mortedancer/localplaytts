@@ -1,5 +1,6 @@
 /** pc-run-fixes-7: voice editor API (cards, versions, anchor, one-file export/import). */
 import { API_BASE, apiJson } from './base';
+import { t as tu } from '@/i18n';
 
 export interface VoiceParams {
   name: string;
@@ -64,7 +65,7 @@ export function getEditorVoice(id: string): Promise<VoiceFull> {
 export function createEditorVoice(params: VoiceParams, scope: 'shared' | 'project' = 'shared', projectId?: string | null): Promise<VoiceFull> {
   return apiJson(`${B}/voices`, { method: 'POST', headers: J, body: JSON.stringify({ params, scope, project_id: projectId ?? null }) });
 }
-/** anchor: undefined → keep; null → «снять якорь»; {preview, text} → a compare-strip take becomes the anchor */
+/** anchor: undefined → keep; null → «clear the anchor»; {preview, text} → a compare-strip take becomes the anchor */
 export function saveEditorVoice(id: string, params: Partial<VoiceParams>, opts: { anchor?: null | { preview: string; text?: string } | { draft: string; text?: string }; note?: string } = {}): Promise<VoiceFull> {
   const body: Record<string, unknown> = { params, note: opts.note ?? '' };
   if (opts.anchor !== undefined) body.anchor = opts.anchor;
@@ -106,10 +107,10 @@ export function deleteVoiceAvatar(id: string): Promise<VoiceFull> {
 }
 
 export const ORIGIN_LABEL: Record<VoiceCard['origin'], string> = {
-  builtin: 'встроенный Qwen',
-  imported: 'из набора',
-  user: 'мой',
-  duplicate: 'копия',
+  builtin: tu('s.971b6da68f'),
+  imported: tu('s.636adfe0b6'),
+  user: tu('s.5ff3982c7f'),
+  duplicate: tu('s.de96715010'),
 };
 
 // ---------------------------------------------------------------- batches, drafts, assign (pc7)
@@ -164,8 +165,8 @@ export function estimateBatch(req: BatchRequest): Promise<BatchEstimate> {
 export async function startBatch(req: BatchRequest): Promise<Batch> {
   const r = await fetch(`${API_BASE}${B}/batches`, { method: 'POST', headers: J, body: JSON.stringify(req) });
   const body = await r.json().catch(() => ({}));
-  if (r.status === 428) throw new NeedConfirm(body.detail?.estimate, body.detail?.message || 'нужно подтверждение');
-  if (!r.ok) throw new Error(typeof body.detail === 'string' ? body.detail : `HTTP ${r.status}`);
+  if (r.status === 428) throw new NeedConfirm(body.detail?.estimate, body.detail?.message || tu('s.b52503191a'));
+  if (!r.ok) throw new Error(typeof body.detail === 'string' ? body.detail : (body.detail && body.detail.message) || `HTTP ${r.status}`);
   return body as Batch;
 }
 export function getBatch(id: string): Promise<Batch & { drafts: Draft[] }> {
@@ -195,7 +196,7 @@ export function createVoiceFromDraft(params: Partial<VoiceParams>, draftId: stri
   return apiJson(`${B}/voices`, { method: 'POST', body: JSON.stringify({ params, scope, project_id: projectId ?? null, anchor: draftId ? { draft: draftId } : null, adopt_batches: adoptBatches }) });
 }
 export function anchorFromDraft(voiceId: string, draftId: string, params: Partial<VoiceParams> = {}): Promise<VoiceFull> {
-  return apiJson(`${B}/voices/${encodeURIComponent(voiceId)}`, { method: 'PUT', body: JSON.stringify({ params, anchor: { draft: draftId }, note: 'новый якорь' }) });
+  return apiJson(`${B}/voices/${encodeURIComponent(voiceId)}`, { method: 'PUT', body: JSON.stringify({ params, anchor: { draft: draftId }, note: tu('s.6b8359216c') }) });
 }
 export interface AssignResult { voice_ref: string; assigned: Array<{ character_id: string; character_name: string }>; kept_takes: Record<string, number> }
 export function assignEditorVoice(voiceId: string, projectId: string, characterIds: string[]): Promise<AssignResult> {
@@ -204,7 +205,7 @@ export function assignEditorVoice(voiceId: string, projectId: string, characterI
 export function fmtUsd(v: number | undefined | null): string {
   return `$${(v ?? 0).toFixed(3)}`;
 }
-/** Russian plural: 1 реплика, 2–4 реплики, 5+ / 11–14 реплик (and the same pattern for other nouns). */
+/** Russian plural: 1 line, 2–4 lines, 5+ / 11–14 lines (and the same pattern for other nouns). */
 export function ruPlural(n: number, one: string, few: string, many: string): string {
   const m10 = n % 10, m100 = n % 100;
   if (m10 === 1 && m100 !== 11) return one;
@@ -212,9 +213,9 @@ export function ruPlural(n: number, one: string, few: string, many: string): str
   return many;
 }
 export function jobsWord(n: number): string {
-  return ruPlural(n, 'задание', 'задания', 'заданий');
+  return ruPlural(n, tu('s.01e3750e1b'), tu('s.a5ae179056'), tu('s.c136bb217e'));
 }
-/** pc8 nit: the generate price dialog counts lines, not «задания». */
+/** pc8 nit: the generate price dialog counts lines, not «jobs». */
 export function replicasWord(n: number): string {
-  return ruPlural(n, 'реплика', 'реплики', 'реплик');
+  return ruPlural(n, tu('s.800b0c7892'), tu('s.5fca8c8090'), tu('s.5f40a8cc80'));
 }

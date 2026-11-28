@@ -1,4 +1,4 @@
-"""Line.status enum and transitions (ТЗ stage 2)."""
+"""Line.status enum and transitions (spec stage 2)."""
 
 from __future__ import annotations
 

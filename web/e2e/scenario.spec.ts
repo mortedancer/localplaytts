@@ -11,8 +11,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { API } from './ids';
 
-const API = process.env.E2E_API_URL || 'http://127.0.0.1:4950';
 const DATA = process.env.E2E_DATA_DIR || '';
 const PY = resolveE2EPython();
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -127,13 +127,13 @@ test('S1–S7: import → xAI → voices → queue → timeline → play → edi
     await page.getByTestId('import-file').setInputFiles(PLAY);
     await expect(page.getByTestId('preview-characters').locator('.tag')).toHaveCount(3);
     for (const n of ['Анна', 'Борис', 'Вера']) await expect(page.getByTestId('preview-characters')).toContainText(n);
-    await expect(page.getByTestId('parse-preview')).toContainText('Всего сцен: 2');
-    await expect(page.getByTestId('parse-preview')).toContainText('реплик: 8');
+    await expect(page.getByTestId('parse-preview')).toContainText('Total scenes: 2');
+    await expect(page.getByTestId('parse-preview')).toContainText('lines: 8');
   });
 
   await test.step('2. xAI autoformat: price dialog → confirm → Diff → accept all → markup_source=xai', async () => {
     await page.getByTestId('import-next').click();
-    await page.getByLabel(/Автоформатирование через xAI/).click();
+    await page.getByLabel(/Auto-formatting with xAI/).click();
     await page.getByTestId('import-next').click();
     await page.getByTestId('import-create').click();
     await expect(page.getByTestId('xai-confirm-dialog')).toBeVisible();
@@ -143,7 +143,7 @@ test('S1–S7: import → xAI → voices → queue → timeline → play → edi
     await page.waitForURL(/\/project\/[^/]+\/diff\?request=/);
     pid = page.url().split('/project/')[1].split('/')[0];
     await expect(page.locator('.diff-table tr').first()).toBeVisible();
-    await page.getByRole('button', { name: 'Принять всё' }).click();
+    await page.getByRole('button', { name: 'Accept all' }).click();
     await expect(page.getByTestId('diff-done')).toBeVisible();
     const lines = await j<Line[]>(`/api/v1/projects/${pid}/lines`);
     expect(lines).toHaveLength(8); // long-line split is behind a flag that is OFF by default
@@ -348,7 +348,7 @@ test('S1–S7: import → xAI → voices → queue → timeline → play → edi
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scenario-mix-'));
     const file = path.join(dir, download.suggestedFilename());
     await download.saveAs(file);
-    await expect(page.getByTestId('export-msg')).toContainText('Микс сохранён');
+    await expect(page.getByTestId('export-msg')).toContainText('Mix saved');
 
     const tracks = await j<any[]>(`/api/v1/projects/${pid}/tracks`);
     let projectEnd = 0;
@@ -376,13 +376,13 @@ test('finding #10: replay fixture → spoken/TTS text has no character names or 
   await page.getByTestId('import-file').setInputFiles(VISHNEVY);
   await expect(page.getByTestId('preview-characters').locator('.tag')).toHaveCount(3);
   await page.getByTestId('import-next').click();
-  await page.getByLabel(/Автоформатирование через xAI/).click();
+  await page.getByLabel(/Auto-formatting with xAI/).click();
   await page.getByTestId('import-next').click();
   await page.getByTestId('import-create').click();
   await page.getByTestId('xai-confirm-submit').click();
   await page.waitForURL(/\/project\/[^/]+\/diff\?request=/);
   const pid = page.url().split('/project/')[1].split('/')[0];
-  await page.getByRole('button', { name: 'Принять всё' }).click();
+  await page.getByRole('button', { name: 'Accept all' }).click();
   await expect(page.getByTestId('diff-done')).toBeVisible();
 
   const job = await j<any>(`/api/v1/projects/${pid}/generate`, { method: 'POST', headers: H, body: JSON.stringify({ scope: 'project', target_ids: [], force: true }) });
@@ -416,7 +416,7 @@ test('long-line split: only with the flag ON (expand mode), default OFF keeps 8 
     await j('/api/v1/settings', { method: 'PATCH', headers: H, body: JSON.stringify({ xai_expand_split_long_lines: flag }) });
     const p = await j<any>('/api/v1/projects', { method: 'POST', headers: H, body: JSON.stringify({ name: `Разбиение ${flag ? 'вкл' : 'выкл'}` }) });
     await j(`/api/v1/projects/${p.id}/import`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ text: txt, fmt: 'txt' }) });
-    const log = await j<any>(`/api/v1/projects/${p.id}/xai/requests`, { method: 'POST', headers: H, body: JSON.stringify({ mode: 'expand', confirm: true }) });
+    const log = await j<any>(`/api/v1/projects/${p.id}/xai/requests`, { method: 'POST', headers: H, body: JSON.stringify({ mode: 'expand', scope: 'project', confirm: true }) });
     const rid = log.id || log.request?.id;
     await expect.poll(async () => (await j<any>(`/api/v1/xai/requests/${rid}`)).status).not.toMatch(/^(estimated|pending|running|queued)$/);
     await j(`/api/v1/xai/requests/${rid}/accept`, { method: 'POST', headers: H, body: JSON.stringify({ mode: 'all' }) });

@@ -1,9 +1,11 @@
 # Ready-made Fish voices (runpod_fish · Drama 3)
 
+Russian: [voices_fish.ru.md](voices_fish.ru.md).
+
 A Fish voice is **a description and a seed**. Drama 3 without a reference picks a new timbre
 for every request. With a fixed `seed` and the same description in a leading `[…]` tag, the
 voice can be repeated. Assigning a Fish voice to a character (Voices library →
-«Назначить») sets its profile to `mode: fish_design, backend: runpod_fish`. From then on,
+Assign) sets its profile to `mode: fish_design, backend: runpod_fish`. From then on,
 **that character's lines are generated through runpod_fish**, even when the main TTS backend in
 Settings is Qwen or mock. The spend hard limit and `data/runpod_spend.json` apply as for a
 normal runpod job.
@@ -38,10 +40,10 @@ Three formats are recognized:
 * Referenced files must lie inside the folder. Missing files or files outside it (`../…`)
   reject the voice with an error.
 * Files are copied into `<data>/voice_library/<id>/ref.wav|sample.mp3`.
-* A free sample is served at `GET /api/v1/voices/fish/{id}/sample` (library «Образец», no
+* A free sample is served at `GET /api/v1/voices/fish/{id}/sample` (library “Sample”, no
   synthesis).
 
-## «Закрепить дубль как голос» (pin a take)
+## Pin a take as a voice
 
 `POST /api/v1/projects/{pid}/characters/{cid}/pin-take` with `{"preview": "<name>"}` (a take
 from the comparison strip) or `{"line_id": "…", "audio_path": "…"}` (a generated take; editor →
@@ -50,7 +52,7 @@ line details).
 * The take becomes the reference. The character switches to `clone` on `runpod_fish` with the
   take's seed.
 * The previous reference is kept as `<cid>.orig.<sha>.wav`, together with its transcript and
-  routing (`reference_backup_reason: "replaced"`). «Вернуть прежний образец» restores all of
+  routing (`reference_backup_reason: "replaced"`). “Restore the previous sample” restores all of
   them. The same backup is made by copy-from and by assigning an anchored voice.
 
 ## Generic format
@@ -61,13 +63,13 @@ line details).
   "voices": [
     {
       "id": "fish-anna-warm",
-      "name": "Анна — тёплая",
-      "description": "молодая женщина, тёплый низкий голос, говорит спокойно и мягко",
+      "name": "Anna — warm",
+      "description": "young woman, warm low voice, speaks calmly and softly",
       "seed": 1201,
       "sampling": {"temperature": 0.7, "top_p": 0.8},
       "gender": "female",
-      "tags": ["тёплый"],
-      "sample_text": "optional phrase for «Прослушать»"
+      "tags": ["warm"],
+      "sample_text": "optional phrase for Listen"
     }
   ]
 }
@@ -88,7 +90,7 @@ fixtures: `tests/fixtures/voice_sets/`.
 ## Import (idempotent)
 
 * **Automatically** at API start, when the folder exists.
-* **UI:** Голоса → «Импортировать голоса Fish».
+* **UI:** Voices → “Import Fish voices”.
 * **API:** `POST /api/v1/voices/fish/import` with `{"folder": "…"}` (optional; all configured folders when empty).
 * **List:** `GET /api/v1/voices/fish`.
 
@@ -109,8 +111,7 @@ or `{"fish_voice_id": "fish-anna-warm", "text": "…"}`.
 * **Cache:** an identical request (backend, mode, voice, reference, seed, sampling, text) is served from
   `data/previews/` and is never paid twice. This holds for all backends. The cache is LRU, capped
   by `preview_cache_max_mb` (200) and `preview_cache_max_files` (400). Stats:
-  `GET /api/v1/tts/previews/stats`. Cleanup: `DELETE /api/v1/tts/previews` (library → «Очистить
-  кэш»). Names are server-generated (`[A-Za-z0-9_-]`); speaker names are sanitized, so `..`,
+  `GET /api/v1/tts/previews/stats`. Cleanup: `DELETE /api/v1/tts/previews` (library → “Clear cache”). Names are server-generated (`[A-Za-z0-9_-]`); speaker names are sanitized, so `..`,
   `/` and `\\` cannot escape the folder.
 
 Tests use only `MockRunpodTransport` (`LOCALPLAYTTS_RUNPOD_TRANSPORT=mock`); there are no live calls.
@@ -120,4 +121,4 @@ Tests use only `MockRunpodTransport` (`LOCALPLAYTTS_RUNPOD_TRANSPORT=mock`); the
 `GET /api/v1/tts/engine` returns `{state: idle|loading|ready|error, mode, elapsed_s}`.
 `POST /api/v1/tts/warmup` loads a mode in the background. The API warms up `custom_voice` at
 start (`qwen_warmup_on_start`), and the library warms it up when opened. While a preview runs,
-the UI shows «Загружаю модель… N с» or «Готовлю… N с».
+the UI shows “Loading the model… N s” or “Preparing… N s”.

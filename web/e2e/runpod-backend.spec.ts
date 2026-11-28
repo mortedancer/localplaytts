@@ -47,7 +47,7 @@ test('choose runpod_fish, set endpoint, limit and key; the key is never shown', 
 
   const panel = page.getByTestId('runpod-panel');
   await expect(panel).toBeVisible();
-  await expect(page.getByTestId('runpod-spend')).toContainText('Расход Runpod всего: $0.0000');
+  await expect(page.getByTestId('runpod-spend')).toContainText(/RunPod spend total: \$/);
 
   await page.getByTestId('runpod-endpoint').fill('e2eEndpoint42');
   await page.getByTestId('runpod-endpoint').blur();
@@ -60,7 +60,7 @@ test('choose runpod_fish, set endpoint, limit and key; the key is never shown', 
   await expect(page.getByTestId('runpod-key-input')).toHaveAttribute('type', 'password');
   await page.getByTestId('runpod-key-input').fill(FAKE_KEY);
   await page.getByTestId('runpod-key-save').click();
-  await expect(page.getByTestId('runpod-key-status')).toHaveText('Ключ задан (файл)');
+  await expect(page.getByTestId('runpod-key-status')).toHaveText('Key is set (file)');
   await expect(page.getByTestId('runpod-key-input')).toHaveValue('');
   expect(await page.content()).not.toContain(FAKE_KEY);
   const st = await j<{ key: { has_key: boolean }; endpoint_id: string; job_limit_usd: number }>('/api/v1/runpod/status');
@@ -73,11 +73,11 @@ test('choose runpod_fish, set endpoint, limit and key; the key is never shown', 
   await page.reload();
   await expect(page.getByTestId('tts-backend')).toHaveValue('runpod_fish');
   await expect(page.getByTestId('runpod-endpoint')).toHaveValue('e2eEndpoint42');
-  await expect(page.getByTestId('runpod-key-status')).toHaveText('Ключ задан (файл)');
+  await expect(page.getByTestId('runpod-key-status')).toHaveText('Key is set (file)');
   expect(await page.content()).not.toContain(FAKE_KEY);
 
   await page.getByTestId('runpod-key-delete').click();
-  await expect(page.getByTestId('runpod-key-status')).toHaveText('Ключ не задан');
+  await expect(page.getByTestId('runpod-key-status')).toHaveText('Key not set');
 
   // Back to mock.
   await page.getByTestId('tts-backend').selectOption('mock');

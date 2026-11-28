@@ -1,4 +1,5 @@
 import { eqCurvePoints } from '@/lib/eq-curve';
+import { t as tu } from '@/i18n';
 
 export default function EqControl({
   low, mid, high, onChange,
@@ -15,7 +16,7 @@ export default function EqControl({
   }).join(' ');
   return (
     <div className="eq-block">
-      <div className="muted">Эквалайзер (простой)</div>
+      <div className="muted">{tu('s.337a381142')}</div>
       <svg className="eq" viewBox={`0 0 ${w} ${h}`} width="100%" data-testid="eq-curve" aria-hidden>
         {[20, 100, 1000, 10000, 20000].map((f) => {
           const x = ((Math.log10(f) - Math.log10(20)) / (Math.log10(20000) - Math.log10(20))) * w;
@@ -25,14 +26,11 @@ export default function EqControl({
         <path d={d} fill="none" stroke="#a78bfa" strokeWidth="2" />
       </svg>
       <div className="eq-knobs">
-        <label>Низкие {low >= 0 ? '+' : ''}{low.toFixed(1)} дБ
-          <input data-testid="eq-low" className="tl-range" type="range" min={-12} max={12} step={0.5} value={low} onChange={(e) => onChange('eq_low', +e.target.value)} />
+        <label>{tu('s.7f523ba971')} {low >= 0 ? '+' : ''}{low.toFixed(1)} {tu('s.ee7194d258')}<input data-testid="eq-low" className="tl-range" type="range" min={-12} max={12} step={0.5} value={low} onChange={(e) => onChange('eq_low', +e.target.value)} />
         </label>
-        <label>Средние {mid >= 0 ? '+' : ''}{mid.toFixed(1)} дБ
-          <input data-testid="eq-mid" className="tl-range" type="range" min={-12} max={12} step={0.5} value={mid} onChange={(e) => onChange('eq_mid', +e.target.value)} />
+        <label>{tu('s.c9b5eb57ac')} {mid >= 0 ? '+' : ''}{mid.toFixed(1)} {tu('s.ee7194d258')}<input data-testid="eq-mid" className="tl-range" type="range" min={-12} max={12} step={0.5} value={mid} onChange={(e) => onChange('eq_mid', +e.target.value)} />
         </label>
-        <label>Высокие {high >= 0 ? '+' : ''}{high.toFixed(1)} дБ
-          <input data-testid="eq-high" className="tl-range" type="range" min={-12} max={12} step={0.5} value={high} onChange={(e) => onChange('eq_high', +e.target.value)} />
+        <label>{tu('s.0b4fa1a0d5')} {high >= 0 ? '+' : ''}{high.toFixed(1)} {tu('s.ee7194d258')}<input data-testid="eq-high" className="tl-range" type="range" min={-12} max={12} step={0.5} value={high} onChange={(e) => onChange('eq_high', +e.target.value)} />
         </label>
       </div>
     </div>

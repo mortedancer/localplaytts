@@ -27,19 +27,21 @@ from localplaytts.gpu import vram_snapshot
 from localplaytts.tts.base import TTSRequest
 from localplaytts.tts.qwen import CUDAOOMError, QwenNotAvailable, QwenTTS
 
-CV_TEXT = "Привет! Это проверка голоса CustomVoice: сегодня тихий вечер, и мы читаем пьесу."
-STRESS_TEXT = "За́мок стои́т на холме́, а ма́стер почини́л замо́к в двери́."
-DESIGN_TEXT = "Здравствуйте. Это проверка режима VoiceDesign, голос по описанию."
+# Sample Russian utterances (SPEC §3.6); escaped so the file has no raw Cyrillic.
+CV_TEXT = "\u041F\u0440\u0438\u0432\u0435\u0442! \u042D\u0442\u043E \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0433\u043E\u043B\u043E\u0441\u0430 CustomVoice: \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0442\u0438\u0445\u0438\u0439 \u0432\u0435\u0447\u0435\u0440, \u0438 \u043C\u044B \u0447\u0438\u0442\u0430\u0435\u043C \u043F\u044C\u0435\u0441\u0443."
+STRESS_TEXT = "\u0417\u0430Ì\u043C\u043E\u043A \u0441\u0442\u043E\u0438Ì\u0442 \u043D\u0430 \u0445\u043E\u043B\u043C\u0435Ì, \u0430 \u043C\u0430Ì\u0441\u0442\u0435\u0440 \u043F\u043E\u0447\u0438\u043D\u0438Ì\u043B \u0437\u0430\u043C\u043EÌ\u043A \u0432 \u0434\u0432\u0435\u0440\u0438Ì."
+DESIGN_TEXT = "\u0417\u0434\u0440\u0430\u0432\u0441\u0442\u0432\u0443\u0439\u0442\u0435. \u042D\u0442\u043E \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0440\u0435\u0436\u0438\u043C\u0430 VoiceDesign, \u0433\u043E\u043B\u043E\u0441 \u043F\u043E \u043E\u043F\u0438\u0441\u0430\u043D\u0438\u044E."
+
 
 
 def _fmt(snap):
     if not snap or not snap.get("available"):
-        return "нет данных"
+        return "no data"
     free = snap.get("free_gb")
     total = snap.get("total_gb")
     if free is None or total is None:
-        return snap.get("label") or "нет данных"
-    return "%.2f / %.2f ГБ свободно/всего (%s)" % (free, total, snap.get("label") or "")
+        return snap.get("label") or "no data"
+    return "%.2f / %.2f GB free/total (%s)" % (free, total, snap.get("label") or "")
 
 
 def _torch():
@@ -61,9 +63,9 @@ def _reset_peak():
 def _peak():
     t = _torch()
     if t is None:
-        return "нет данных"
+        return "no data"
     t.cuda.synchronize()
-    return "alloc %.2f ГБ, reserved %.2f ГБ" % (
+    return "alloc %.2f GB, reserved %.2f GB" % (
         t.cuda.max_memory_allocated() / 1024 ** 3,
         t.cuda.max_memory_reserved() / 1024 ** 3,
     )
@@ -80,7 +82,7 @@ def main() -> int:
     if t is not None:
         print("torch:", t.__version__, "CUDA", t.version.cuda, "device", t.cuda.get_device_name(0))
     else:
-        print("torch CUDA: нет")
+        print("torch CUDA: no")
     print("Settings data dir:", settings.layout.root)
     print("CustomVoice:", cfg.get("qwen_customvoice_path"))
     print("Base:       ", cfg.get("qwen_base_path"))
@@ -108,7 +110,7 @@ def main() -> int:
         jobs.append(("clone_nolora", tts_nolora, TTSRequest(text=STRESS_TEXT, seed=1234, voice_profile={"mode": "clone"},
                                                             reference_audio=cv_wav, reference_transcript=CV_TEXT)))
     jobs.append(("voice_design", tts, TTSRequest(text=DESIGN_TEXT, seed=1234, voice_profile={
-        "mode": "voice_design", "voice_description": "Тёплый спокойный женский голос средних лет, мягкая дикция."})))
+        "mode": "voice_design", "voice_description": "\u0422\u0451\u043F\u043B\u044B\u0439 \u0441\u043F\u043E\u043A\u043E\u0439\u043D\u044B\u0439 \u0436\u0435\u043D\u0441\u043A\u0438\u0439 \u0433\u043E\u043B\u043E\u0441 \u0441\u0440\u0435\u0434\u043D\u0438\u0445 \u043B\u0435\u0442, \u043C\u044F\u0433\u043A\u0430\u044F \u0434\u0438\u043A\u0446\u0438\u044F."})))
 
     failed = 0
     summary = []
@@ -142,15 +144,15 @@ def main() -> int:
             print("ERROR:", type(exc).__name__, exc)
             summary.append("%s: ERROR %s: %s" % (name, type(exc).__name__, exc))
             failed += 1
-    print("\n=== Освободить память GPU ===")
+    print("\n=== Free GPU memory ===")
     tts_nolora.unload()
     info = tts.free_vram()
     before = (info.get("before") or {}).get("free_gb")
     after = (info.get("after") or {}).get("free_gb")
     if not info.get("available"):
-        print("нет данных")
+        print("no data")
     else:
-        print("Свободно до: %s ГБ · после: %s ГБ" % (before, after))
+        print("Free before: %s GB · after: %s GB" % (before, after))
     print("VRAM after:", _fmt(vram_snapshot()))
     print("\n=== SUMMARY ===")
     for line in summary:

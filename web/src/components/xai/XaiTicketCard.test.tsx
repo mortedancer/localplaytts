@@ -33,7 +33,7 @@ describe('xAI ticket card', () => {
         polls += 1;
         const done = polls > 40;     // ~100 s of polling at 2.5 s
         return json(200, done
-          ? { ...base, status: 'sent', active: false, status_text: 'готово', transport: 'chunks', chunk_total: 12, chunks_done: 12, result: { diff: [] } }
+          ? { ...base, status: 'sent', active: false, status_text: 'done', transport: 'chunks', chunk_total: 12, chunks_done: 12, result: { diff: [] } }
           : { ...base, status: 'waiting', active: true, status_text: 'Ответ xAI ещё готовится, ждём', transport: 'chunks', chunk_total: 12, chunks_done: 3 + Math.floor(polls / 5), elapsed_s: 5 + polls * 2.5 });
       }
       return json(404, { detail: url });
@@ -50,8 +50,8 @@ describe('xAI ticket card', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(10); });
     expect(screen.getByTestId('xai-ticket-card')).toBeTruthy();
     expect(screen.getByTestId('xai-ticket-id').textContent).toBe('#tkt12345');
-    expect(screen.getByTestId('xai-ticket-note').textContent).toContain('Можно закрыть страницу');
-    expect(screen.getByTestId('xai-ticket-chunks').textContent).toContain('из 12');
+    expect(screen.getByTestId('xai-ticket-note').textContent).toContain('You can close this page');
+    expect(screen.getByTestId('xai-ticket-chunks').textContent).toContain('of 12');
     await act(async () => { await vi.advanceTimersByTimeAsync(70_000); });   // past the old 60 s limit
     expect(polls).toBeGreaterThan(24);
     expect(screen.queryByText(/Истекло время ожидания/)).toBeNull();
@@ -72,12 +72,12 @@ describe('xAI ticket card', () => {
     }));
     const onTicket = vi.fn();
     render(<XaiTicketCard ticket={{ ...base, status: 'transport_error_unknown', error: 'ReadTimeout: x', spend_state: 'possible', possibly_spent_usd: 0.44 }} onTicket={onTicket} onOpenDiff={vi.fn()} />);
-    expect(screen.getByTestId('xai-ticket-status').textContent).toContain('Запрос мог быть принят и оплачен');
+    expect(screen.getByTestId('xai-ticket-status').textContent).toContain('The request may have been accepted and billed');
     expect(screen.getByTestId('xai-ticket-status').textContent).not.toContain('ReadTimeout');
-    expect(screen.getByTestId('xai-ticket-maybe-spent').textContent).toMatch(/\$0\.440? могли списать/);
+    expect(screen.getByTestId('xai-ticket-maybe-spent').textContent).toMatch(/\$0\.440? may have been charged/);
     await act(async () => { fireEvent.click(screen.getByTestId('xai-ticket-retry')); await vi.advanceTimersByTimeAsync(1); });
     expect(calls.some((c) => c.includes('/confirm'))).toBe(false);          // nothing sent yet
-    expect(screen.getByTestId('xai-ticket-retry-confirm').textContent).toContain('новый платный запрос');
+    expect(screen.getByTestId('xai-ticket-retry-confirm').textContent).toContain('new paid request');
     await act(async () => { fireEvent.click(screen.getByTestId('xai-ticket-retry-ok')); await vi.advanceTimersByTimeAsync(1); });
     expect(onTicket).toHaveBeenCalledWith(expect.objectContaining({ id: 'new1', attempt: 2 }));
     await act(async () => { fireEvent.click(screen.getByTestId('xai-ticket-settle-0')); await vi.advanceTimersByTimeAsync(1); });
@@ -90,9 +90,39 @@ describe('xAI ticket card', () => {
     render(<XaiTicketCard ticket={{ ...base, status: 'parse_error' }} onTicket={onTicket} onOpenDiff={vi.fn()} />);
     await act(async () => { fireEvent.click(screen.getByTestId('xai-ticket-reparse')); await vi.advanceTimersByTimeAsync(1); });
     expect(onTicket).toHaveBeenCalledWith(expect.objectContaining({ status: 'sent' }));
-    expect(fmtElapsed(125)).toBe('2 мин 05 с');
+    expect(fmtElapsed(125)).toBe('2 min 05 s');
   });
-  it('pc10 (review): an active card folds into a pill and unfolds', () => {
+  it('xai-degen-fix: a stopped part shows why, in the page language (ru here, en otherwise)', () => {
+    const ticket = {
+      ...base, status: 'partial', transport: 'chunks', chunk_total: 36, chunks_done: 35, chunks_failed: 1,
+      error_en: 'Done 35 of 36 parts. Stopped: part 15 — xAI answer is unusable: the model degenerated (endless whitespace or repeats). The automatic retry failed too, so this part is stopped.',
+      error_ru: 'Готово 35 из 36 частей. Остановлены: часть 15 — Ответ xAI непригоден: модель выродилась (бесконечные пробелы или повторы). Автоповтор тоже не помог, часть остановлена.',
+      failed_parts: [{ chunk_index: 15, error_code: 'degenerate',
+        error_en: 'xAI answer is unusable: the model degenerated (endless whitespace or repeats). The automatic retry failed too, so this part is stopped.',
+        error_ru: 'Ответ xAI непригоден: модель выродилась (бесконечные пробелы или повторы). Автоповтор тоже не помог, часть остановлена.' }],
+    };
+    document.documentElement.lang = 'ru';
+    const { unmount } = render(<XaiTicketCard ticket={ticket as never} onTicket={vi.fn()} onOpenDiff={vi.fn()} />);
+    expect(screen.getByTestId('xai-ticket-status').textContent).toContain('Автоповтор тоже не помог');
+    expect(screen.getByTestId('xai-ticket-failed-part').textContent).toContain('выродилась');
+    unmount();
+    document.documentElement.lang = 'en';
+    render(<XaiTicketCard ticket={ticket as never} onTicket={vi.fn()} onOpenDiff={vi.fn()} />);
+    expect(screen.getByTestId('xai-ticket-status').textContent).toContain('automatic retry failed too');
+    expect(screen.getByTestId('xai-ticket-failed-part').textContent).toContain('degenerated');
+    document.documentElement.lang = 'ru';
+  });
+
+  it('xai-degen-fix: failed_parse (a single request) is a failure with a Retry button', () => {
+    document.documentElement.lang = 'en';
+    render(<XaiTicketCard ticket={{ ...base, status: 'failed_parse', error_code: 'truncated', error_en: 'xAI answer is unusable: the answer was cut off (the JSON is not closed).', error_ru: 'x' } as never}
+      onTicket={vi.fn()} onOpenDiff={vi.fn()} />);
+    expect(screen.getByTestId('xai-ticket-status').textContent).toContain('cut off');
+    expect(screen.getByTestId('xai-ticket-retry')).toBeInTheDocument();
+    document.documentElement.lang = 'ru';
+  });
+
+  it('pc10 (review #5): an active card folds into a pill and unfolds', () => {
     render(<XaiTicketCard ticket={{ ...base, status: 'submitted', status_text: 'ждём xAI' } as never} onTicket={() => undefined} onOpenDiff={() => undefined} />);
     expect(screen.queryByTestId('xai-ticket-close')).toBeNull();          // active: cannot be closed
     fireEvent.click(screen.getByTestId('xai-ticket-fold'));

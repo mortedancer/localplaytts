@@ -7,9 +7,9 @@ test.describe('dev audio engine', () => {
   test('playhead advances, meters react, pause freezes, stop resets', async ({ page }) => {
     await page.goto(`/dev/audio/${pid}`);
     await expect(page.getByTestId('audio-transport')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Воспроизвести' })).toBeEnabled({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 20_000 });
 
-    await page.getByRole('button', { name: 'Воспроизвести' }).click();
+    await page.getByRole('button', { name: 'Play' }).click();
     // play() creates the AudioContext, decodes clips, then starts; wait until the playhead actually moves.
     await expect.poll(async () => parseClock(await page.getByTestId('mix-playhead').innerText()), { timeout: 10_000 }).toBeGreaterThan(0.05);
     await page.waitForTimeout(2000);
@@ -23,13 +23,13 @@ test.describe('dev audio engine', () => {
     });
     expect(meters.l).toBeGreaterThan(-60);
 
-    await page.getByRole('button', { name: 'Пауза' }).click();
+    await page.getByRole('button', { name: 'Pause' }).click();
     const paused = parseClock(await page.getByTestId('mix-playhead').innerText());
     await page.waitForTimeout(1000);
     const still = parseClock(await page.getByTestId('mix-playhead').innerText());
     expect(Math.abs(still - paused)).toBeLessThan(0.15);
 
-    await page.getByRole('button', { name: 'Стоп' }).click();
+    await page.getByRole('button', { name: 'Stop' }).click();
     const stopped = parseClock(await page.getByTestId('mix-playhead').innerText());
     expect(stopped).toBeLessThan(0.05);
   });

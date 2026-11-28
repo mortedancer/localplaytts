@@ -22,6 +22,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from localplaytts.i18n import t as i18n_t
 
 TEMPO_MIN = 0.5
 TEMPO_MAX = 3.0
@@ -41,7 +42,7 @@ def clean_tempo(value: Any) -> Optional[float]:
     if t == 0:
         return None
     if not (TEMPO_MIN - 1e-9 <= t <= TEMPO_MAX + 1e-9):
-        raise ValueError("темп должен быть от %.2g до %.2g" % (TEMPO_MIN, TEMPO_MAX))
+        raise ValueError(i18n_t("error.tempo_range", min=TEMPO_MIN, max=TEMPO_MAX))
     return round(t, 4)
 
 
@@ -227,7 +228,7 @@ def stretch_file(src: Path, dest: Path, tempo: float, engine: Optional[str] = "a
     """Time-stretch ``src`` into a PCM16 WAV ``dest`` (pitch kept)."""
     exe = shutil.which("ffmpeg")
     if not exe:
-        raise TempoError("для темпа нужен ffmpeg")
+        raise TempoError(i18n_t("error.tempo_needs_ffmpeg"))
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
     cmd = [exe, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(src),
@@ -240,7 +241,7 @@ def stretch_file(src: Path, dest: Path, tempo: float, engine: Optional[str] = "a
         # rubberband failed (old build / odd input): fall back to atempo
         return stretch_file(src, dest, tempo, "atempo", sample_rate, channels)
     if proc.returncode != 0:
-        raise TempoError("ffmpeg (темп) не сработал: %s" % (proc.stderr or "")[-500:])
+        raise TempoError(i18n_t("error.tempo_ffmpeg_failed", exc=(proc.stderr or "")[-500:]))
     return dest
 
 
@@ -255,7 +256,7 @@ def playback_copy(src: Path, tempo: float, cache_dir: Path, engine: Optional[str
 
     t = float(tempo)
     if not (PLAYBACK_MIN <= t <= PLAYBACK_MAX):
-        raise TempoError("скорость воспроизведения: от %g до %g" % (PLAYBACK_MIN, PLAYBACK_MAX))
+        raise TempoError(i18n_t("error.playback_speed_range", min=PLAYBACK_MIN, max=PLAYBACK_MAX))
     st = Path(src).stat()
     key = hashlib.sha1(("%s|%d|%d" % (Path(src).resolve(), st.st_size, int(st.st_mtime_ns))).encode("utf-8")).hexdigest()[:16]
     dest = Path(cache_dir) / ("%s_x%s.wav" % (key, ("%.4f" % t).rstrip("0").rstrip(".").replace(".", "_")))

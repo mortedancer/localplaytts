@@ -1,6 +1,6 @@
 """Sanity check of a synthesized utterance (pc-run-fixes #3b).
 
-The PC run showed short lines («Слушаю.», «Надоел.», «А!») coming back as 0.16–1.4 s of
+The PC run showed short lines ("Слушаю.", "Надоел.", "А!") coming back as 0.16–1.4 s of
 near-silence and still being marked ``ready``.  This module measures the audio against
 the text it is supposed to contain and returns a readable Russian reason when it is
 too short, too long, too quiet or mostly silent.  Pure Python (no numpy) so it runs in
@@ -139,22 +139,22 @@ def validate_utterance(text: str, samples: Sequence[float], sample_rate: int,
     notes: List[str] = []
     voiced_ms = int(st.duration_ms * st.voiced_ratio)
     if st.duration_ms < min_ms:
-        problems.append("слишком короткий: %.2f с при ожидаемых ≥%.2f с на %d слог(ов)"
+        problems.append("too short: %.2f s, expected at least %.2f s for %d syllable(s)"
                         % (st.duration_ms / 1000, min_ms / 1000, syl))
     elif st.duration_ms > max_ms:
-        problems.append("слишком длинный: %.2f с при ожидаемых ≤%.2f с на %d слог(ов)"
+        problems.append("too long: %.2f s, expected at most %.2f s for %d syllable(s)"
                         % (st.duration_ms / 1000, max_ms / 1000, syl))
     if st.rms_dbfs < float(setting(settings, "tts_min_rms_dbfs")):
-        problems.append("слишком тихий: %.0f dBFS (порог %.0f)"
+        problems.append("too quiet: %.0f dBFS (threshold %.0f)"
                         % (st.rms_dbfs, float(setting(settings, "tts_min_rms_dbfs"))))
     if st.voiced_ratio < float(setting(settings, "tts_min_voiced_ratio")) or (
         st.duration_ms >= min_ms and voiced_ms < min_ms * 0.5
     ):
-        problems.append("почти тишина: звук в %d%% длительности (%.2f с), нужно хотя бы %d%%"
+        problems.append("almost silence: sound in %d%% of the duration (%.2f s), need at least %d%%"
                         % (round(st.voiced_ratio * 100), voiced_ms / 1000,
                            round(float(setting(settings, "tts_min_voiced_ratio")) * 100)))
     if not problems and int16:
-        # pc7 D9: one-word lines that are empty or cut («Кир.», «Да.», «М.»)
+        # pc7 D9: one-word lines that are empty or cut ("Кир.", "Да.", "М.")
         from localplaytts.tts.short_lines import short_problem
 
         sp = short_problem(text, samples, sample_rate, settings, syllables=syl,
@@ -169,11 +169,11 @@ def validate_utterance(text: str, samples: Sequence[float], sample_rate: int,
         if garbled:
             problems.append(garbled)
         if asr_error:
-            notes.append("Детектор каши: ASR не сработал (%s) — реплика «%s» проверена только эвристиками."
+            notes.append("Garble detector: ASR failed (%s) — line «%s» was checked with heuristics only."
                          % (asr_error, _short(text)))
     reason = ""
     if problems:
-        reason = "Синтез не похож на реплику «%s»: %s." % (_short(text), "; ".join(problems))
+        reason = "The synthesis does not match line «%s»: %s." % (_short(text), "; ".join(problems))
     return Verdict(not problems, reason, problems, st, min_ms, max_ms, syl, notes)
 
 

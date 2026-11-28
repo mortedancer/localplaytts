@@ -1,6 +1,8 @@
 """Windows Task Scheduler autostart (dry-run by default). Linux: print a unit example only."""
 from __future__ import annotations
 
+from localplaytts.i18n import t
+
 import os
 import subprocess
 import sys
@@ -45,12 +47,12 @@ def schtasks_delete() -> List[str]:
 def systemd_user_example(ctx: ManageContext) -> str:
     sh = ctx.root / "scripts" / "manage.sh"
     workdir = ctx.root
-    return """# Linux: автозапуск через schtasks не поддерживается.
-# Пример unit-файла systemd --user (НЕ устанавливается этим скриптом):
+    return """# Linux: autostart via schtasks is not supported.
+# Example systemd --user unit file (NOT installed by this script):
 #
 # ~/.config/systemd/user/localplaytts.service
 [Unit]
-Description=LocalPlayTTS (ПьесаОзвучка)
+Description=LocalPlayTTS
 After=default.target
 
 [Service]
@@ -63,7 +65,7 @@ ExecStop={sh} stop all
 [Install]
 WantedBy=default.target
 
-# Затем (сами, это не выполняется автоматически):
+# Then (run these yourself; this script does not):
 #   systemctl --user daemon-reload
 #   systemctl --user enable --now localplaytts.service
 """.format(workdir=workdir, sh=sh)
@@ -72,13 +74,13 @@ WantedBy=default.target
 def autostart_install(ctx: ManageContext, *, yes: bool = False) -> Tuple[int, List[str]]:
     lines: List[str] = []
     if not sys.platform.startswith("win"):
-        lines.append("Автозапуск через Планировщик заданий Windows на этой ОС недоступен.")
+        lines.append(t("ops.ca54cd1413"))
         lines.append(systemd_user_example(ctx))
         return 0, lines
     cmd = schtasks_create(ctx)
     shown = " ".join(_quote(c) for c in cmd)
     if not yes:
-        lines.append("[dry-run] команда не выполняется (передайте --yes для установки):")
+        lines.append(t("ops.cf1292316d"))
         lines.append("  " + shown)
         return 0, lines
     lines.append("$ " + shown)
@@ -89,20 +91,20 @@ def autostart_install(ctx: ManageContext, *, yes: bool = False) -> Tuple[int, Li
         if proc.stderr:
             lines.append(proc.stderr.strip())
         return proc.returncode, lines
-    lines.append("задача %s создана." % TASK_NAME)
+    lines.append(t("ops.03b08d215a") % TASK_NAME)
     return 0, lines
 
 
 def autostart_uninstall(ctx: ManageContext, *, yes: bool = False) -> Tuple[int, List[str]]:
     lines: List[str] = []
     if not sys.platform.startswith("win"):
-        lines.append("Автозапуск Windows на этой ОС не установлен. Пример снятия systemd --user:")
+        lines.append(t("ops.209c9bd74f"))
         lines.append("  systemctl --user disable --now localplaytts.service")
         return 0, lines
     cmd = schtasks_delete()
     shown = " ".join(_quote(c) for c in cmd)
     if not yes:
-        lines.append("[dry-run] команда не выполняется (передайте --yes для удаления):")
+        lines.append(t("ops.d40d41ced5"))
         lines.append("  " + shown)
         return 0, lines
     lines.append("$ " + shown)
@@ -113,7 +115,7 @@ def autostart_uninstall(ctx: ManageContext, *, yes: bool = False) -> Tuple[int, 
         if proc.stderr:
             lines.append(proc.stderr.strip())
         return proc.returncode, lines
-    lines.append("задача %s удалена." % TASK_NAME)
+    lines.append(t("ops.85c3c1b13a") % TASK_NAME)
     return 0, lines
 
 

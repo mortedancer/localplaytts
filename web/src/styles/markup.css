@@ -125,7 +125,7 @@
 @media (max-width: 520px) {
   .xai-ticket-card { right: 12px; left: 12px; width: auto; bottom: 64px; }
 }
-/* pc-run-fixes-10 (review): folded card = a small pill, never covers the screen bottom */
+/* pc-run-fixes-10 (review #5): folded card = a small pill, never covers the screen bottom */
 .xai-ticket-card.folded, .xai-ticket-card.folded.bad {
   width: auto; left: auto; right: 12px; padding: 6px 12px; flex-direction: row; align-items: center; gap: 8px;
   border-radius: 999px; cursor: pointer; color: inherit; font: inherit; font-size: 12px; max-width: calc(100vw - 24px);
@@ -133,7 +133,7 @@
 .xai-ticket-card.folded > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* pc9: the price dialog grew (chunks + wait) — on a short/narrow screen it must scroll, not
-   clip «Отмена» / «Подтвердить» off-screen. */
+   clip «Cancel» / «Confirm» off-screen. */
 .modal.xai-confirm { max-height: calc(100dvh - 48px); overflow-y: auto; }
 @media (max-width: 520px) {
   .modal-backdrop:has(> .modal.xai-confirm) { padding: 12px; }

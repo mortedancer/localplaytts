@@ -83,7 +83,7 @@ def test_gpu_status_without_torch_is_no_data(monkeypatch):
 
     monkeypatch.setattr(gpu_mod, "_from_nvidia_smi", lambda: None)
     snap = gpu_mod.vram_snapshot()
-    assert snap["label"] == "нет данных"
+    assert snap["label"] == "no data"
     assert snap["available"] is False
 
 
@@ -135,7 +135,7 @@ def test_unload_without_cuda_returns_no_data(monkeypatch, data_dir, xai_transpor
         res = client.post("/api/v1/system/gpu/unload")
         assert res.status_code == 200, res.text
         body = res.json()
-        assert body["label"] == "нет данных"
+        assert body["label"] == "no data"
         assert body["available"] is False
 
 
@@ -257,7 +257,7 @@ def test_cuda_oom_on_load_is_clear_error(fake_qwen, tmp_path, monkeypatch):
     tts = QwenTTS(model_size="1.7B")
     with pytest.raises(CUDAOOMError) as exc:
         tts.generate(TTSRequest(text="Привет"), tmp_path / "oom.wav")
-    assert "Освободить память GPU" in str(exc.value)
+    assert "Free GPU memory" in str(exc.value)
     assert tts._model is None  # unloaded after failure
 
 
@@ -272,7 +272,7 @@ def test_cuda_oom_on_generate_does_not_escape_as_crash(fake_qwen, tmp_path):
         tts = QwenTTS(model_size="1.7B")
         with pytest.raises(CUDAOOMError) as exc:
             tts.generate(TTSRequest(text="Привет"), tmp_path / "oom2.wav")
-        assert "Освободить память GPU" in str(exc.value)
+        assert "Free GPU memory" in str(exc.value)
     finally:
         _FakeQwenModel.generate_custom_voice = orig
 
@@ -312,7 +312,7 @@ def test_generate_endpoint_returns_oom_and_server_stays_up(data_dir, xai_transpo
                 break
             time.sleep(0.05)
         assert body.get("status") == "error"
-        assert "Освободить память GPU" in (body.get("error") or "")
+        assert "Free GPU memory" in (body.get("error") or "")
         # Server is still healthy.
         assert client.get("/api/v1/health").json()["ok"] is True
         assert client.get("/api/v1/projects/%s/lines/%s" % (pid, lid)).json()["status"] == "error"
@@ -339,7 +339,7 @@ def test_missing_local_model_path_is_clear_error(tmp_path):
     )
     with pytest.raises(QwenNotAvailable) as exc:
         tts.generate(TTSRequest(text="Привет"), tmp_path / "out.wav")
-    assert "не найден" in str(exc.value).lower() or "не найден" in str(exc.value)
+    assert "not found" in str(exc.value).lower() or "not found" in str(exc.value)
     assert tts._model is None
 
 
