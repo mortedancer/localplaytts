@@ -83,7 +83,8 @@ CREATE TABLE IF NOT EXISTS characters (
   -- additions:
   aliases TEXT NOT NULL DEFAULT '[]',
   color TEXT,
-  "order" INTEGER NOT NULL DEFAULT 0
+  "order" INTEGER NOT NULL DEFAULT 0,
+  avatar_path TEXT
 );
 
 CREATE TABLE IF NOT EXISTS lines (
@@ -302,6 +303,45 @@ def migrate_project_db(conn: sqlite3.Connection) -> None:
         ("color", "TEXT"),
     ):
         add_column_if_missing(conn, "tracks", name, decl)
+    # pc-run-fixes-6 (do_utra #6): which lines of a job failed (job status «partial»)
+    add_column_if_missing(conn, "generation_jobs", "failed_lines", "TEXT NOT NULL DEFAULT '[]'")
+    # pc-run-fixes-8: per-line state of a job (queue / Runpod queue / synth / check / ready / bad /
+    # error / not sent) and the limit stop (X of N, $ spent, the rest and its estimate)
+    add_column_if_missing(conn, "generation_jobs", "line_states", "TEXT NOT NULL DEFAULT '{}'")
+    add_column_if_missing(conn, "generation_jobs", "limit_info", "TEXT NOT NULL DEFAULT '{}'")
+    # pc-run-fixes-7 (D3): export tempo per scene / line (NULL = inherit; project level is in settings)
+    add_column_if_missing(conn, "scenes", "tempo", "REAL")
+    add_column_if_missing(conn, "lines", "tempo", "REAL")
+    # voice avatars: a role may have its own uploaded image (overrides the voice avatar)
+    add_column_if_missing(conn, "characters", "avatar_path", "TEXT")
+    # pc-run-fixes-7: clip mute (timeline bulk actions) and clip meta JSON (SFX cues: anchor to a
+    # line, placeholder, loop, ducking, credits/license)
+    add_column_if_missing(conn, "track_clips", "muted", "INTEGER NOT NULL DEFAULT 0")
+    add_column_if_missing(conn, "track_clips", "meta", "TEXT NOT NULL DEFAULT '{}'")
+    # pc-run-fixes-9: every xAI call is a persisted ticket (deferred request id, raw response on
+    # disk, chunks of a long scene, user-initiated attempts only)
+    for name, decl in (
+        ("sent_at", "TEXT"),
+        ("last_poll_at", "TEXT"),
+        ("xai_request_id", "TEXT"),
+        ("transport", "TEXT"),
+        ("chunk_index", "INTEGER"),
+        ("chunk_total", "INTEGER"),
+        ("parent_ticket_id", "TEXT"),
+        ("raw_path", "TEXT"),
+        ("request_path", "TEXT"),
+        ("usage_json", "TEXT"),
+        ("attempt", "INTEGER NOT NULL DEFAULT 1"),
+        ("retry_of", "TEXT"),
+        ("poll_count", "INTEGER NOT NULL DEFAULT 0"),
+        ("est_wait_s", "REAL"),
+        ("kind", "TEXT"),
+        # fixes-10 J1: spend of a ticket with an unknown outcome — 'possible' (counts toward the
+        # limits at the estimate), 'settled' (the user checked console.x.ai), NULL = known usage
+        ("spend_state", "TEXT"),
+        ("settled_at", "TEXT"),
+    ):
+        add_column_if_missing(conn, "xai_request_logs", name, decl)
     conn.commit()
 
 

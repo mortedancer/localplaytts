@@ -25,6 +25,8 @@ export interface XaiConfirmDialogProps {
   onConfirm: () => void;
   onChangeSkipBelow?: (tokens: number) => void;
   onChangeStyle?: (style: string) => void;
+  onChangeScope?: (scope: "scene" | "selection" | "project") => void;
+  allowScopeSelect?: boolean;
 }
 
 export default function XaiConfirmDialog({
@@ -36,6 +38,8 @@ export default function XaiConfirmDialog({
   onConfirm,
   onChangeSkipBelow,
   onChangeStyle,
+  onChangeScope,
+  allowScopeSelect = false,
 }: XaiConfirmDialogProps) {
   const [dontAsk, setDontAsk] = useState(settings.skip_confirm_below_tokens >= 2000);
   if (!open || !estimate) return null;
@@ -79,6 +83,33 @@ export default function XaiConfirmDialog({
           <ISpark size={14} />
           <span className="muted">Выбранный режим</span>
           <strong>{XAI_MODE_LABEL[usedMode]}</strong>
+        </div>
+
+        <div className="confirm-scope" data-testid="xai-confirm-scope">
+          <IDoc size={14} />
+          {allowScopeSelect && onChangeScope ? (
+            <label>
+              <span className="muted">Что отправить</span>
+              <select
+                data-testid="xai-confirm-scope-select"
+                value={estimate.scope || "scene"}
+                onChange={(e) => onChangeScope(e.target.value as "scene" | "selection" | "project")}
+              >
+                <option value="scene">текущая сцена</option>
+                <option value="selection">выбранные реплики</option>
+                <option value="project">весь проект</option>
+              </select>
+            </label>
+          ) : null}
+          <div data-testid="xai-confirm-scope-text">{scopeSummary(estimate)}</div>
+          {!!estimate.line_count && (
+            <div data-testid="xai-confirm-line-count">{scopeCountLine(estimate)}</div>
+          )}
+          {estimate.scope === "project" && (estimate.line_count || 0) > 0 && (
+            <div className="warn" data-testid="xai-confirm-project-warn">
+              Будут отправлены все {estimate.line_count} реплик во всех {estimate.scene_count ?? "—"} сценах
+            </div>
+          )}
         </div>
 
         <div className="confirm-grid">
@@ -144,6 +175,27 @@ export default function XaiConfirmDialog({
           </div>
         </div>
 
+        <div className="confirm-wait" data-testid="xai-confirm-wait">
+          {(estimate.chunks ?? 1) > 1 && (
+            <div data-testid="xai-confirm-chunks">
+              <IDoc size={14} /> Текст разбит на <b>{estimate.chunks} частей</b> по ~80 реплик; каждая отправляется и оплачивается отдельно; цена — сумма частей.
+            </div>
+          )}
+          {estimate.est_wait_s != null && (
+            <div>
+              <IClock size={14} /> Ожидание ответа: <b data-testid="xai-confirm-wait-time">{formatWait(estimate.est_wait_s)}</b>
+            </div>
+          )}
+          <div className="muted" data-testid="xai-confirm-wait-note">
+            Ответ может готовиться несколько минут. Страницу можно закрыть — ответ сохранится и появится в карточке запроса.
+          </div>
+          {(estimate.possibly_spent_usd ?? 0) > 0 && (
+            <div className="warn" data-testid="xai-confirm-maybe-spent">
+              <IWarn size={14} /> {formatUsd(estimate.possibly_spent_usd ?? 0, 2)} могли списать по прошлым запросам с неизвестным исходом — они учтены в лимитах.
+            </div>
+          )}
+        </div>
+
         {exceeds && (
           <div className="confirm-warn" data-testid="xai-budget-warn">
             <IWarn size={16} /> Запрос превысит бюджет проекта.
@@ -190,4 +242,46 @@ export default function XaiConfirmDialog({
       </div>
     </div>
   );
+}
+
+
+export function scopeSummary(est: CostEstimate): string {
+  const n = est.line_count ?? 0;
+  const titles = (est.scene_titles || []).filter(Boolean);
+  if (est.scope === "project") {
+    return `Весь проект${titles.length === 1 && titles[0] ? ` «${titles[0]}»` : ""}`;
+  }
+  if (est.scope === "selection") return n ? `Выбор, ${n} ${replicas(n)}` : "Выбор";
+  if (titles.length === 1) return titles[0];
+  if (titles.length > 1) return titles.join(", ");
+  return "Текущая сцена";
+}
+
+export function scopeCountLine(est: CostEstimate): string {
+  const n = est.line_count ?? 0;
+  const b = est.breakdown || {};
+  const bits: string[] = [];
+  if (b.dialogue) bits.push(`диалогов ${b.dialogue}`);
+  if (b.stage_direction) bits.push(`ремарок ${b.stage_direction}`);
+  if (b.sfx) bits.push(`SFX ${b.sfx}`);
+  if (b.heading) bits.push(`заголовков ${b.heading}`);
+  const extra = bits.length ? ` (${bits.join(", ")})` : "";
+  const scenes = est.scene_count && est.scope !== "scene" ? `, ${est.scene_count} сцен` : "";
+  return `${n} ${replicas(n)}${scenes}${extra}`;
+}
+
+function replicas(n: number): string {
+  const m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return "реплика";
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return "реплики";
+  return "реплик";
+}
+
+/** «~3 мин», «~40 с», «~1 ч 5 мин» */
+export function formatWait(sec: number): string {
+  const s = Math.max(1, Math.round(sec));
+  if (s < 60) return `~${s} с`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `~${m} мин`;
+  return `~${Math.floor(m / 60)} ч ${m % 60} мин`;
 }

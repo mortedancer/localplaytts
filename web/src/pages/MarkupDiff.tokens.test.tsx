@@ -12,7 +12,7 @@ vi.mock('@/api/xai-flow', () => ({
     prompt_tokens: 13939,
     completion_tokens: 2588,
     total_tokens: 17207,
-    result: { diff: [{ line_id: 'L1', original: 'Соня.', proposed: 'Со́ня.', changed: true }] },
+    result: { diff: [{ line_id: 'L1', original: 'Кира.', proposed: 'Ки́ра.', changed: true }] },
   })),
   listLogs: vi.fn(),
   acceptRequest: vi.fn(),

@@ -63,7 +63,7 @@ def test_heuristics_pass_speech_and_flag_noise_and_warble():
 
 
 def test_validator_uses_detector_only_when_enabled():
-    text = "Он был у пруда"  # 5 syllables, 1.6 s fits the length window
+    text = "Ты в час ночи"  # 5 syllables, 1.6 s fits the length window
     assert validate_utterance(text, _noise(), SR).ok
     v = validate_utterance(text, _noise(), SR, settings=ON)
     assert not v.ok and "кашу" in v.reason
@@ -84,24 +84,72 @@ def test_asr_tier_with_local_model(monkeypatch):
     monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=FakeModel))
     garble._ASR_CACHE.clear()
     cfg = dict(ON, tts_garble_asr_model="medium")
-    calls["heard"] = "С обеда. МОНОТО СОНОНОНО"
-    p = garble_problem("С обеда минут двадцать.", _speechlike(), SR, cfg)
+    calls["heard"] = "Сначала. МОНОТО СОНОНОНО"
+    p = garble_problem("С начала минут двадцать.", _speechlike(), SR, cfg)
     assert p and "распознано" in p
     assert calls["init"] == ("medium", "cpu", True)  # never downloads
-    calls["heard"] = "С обеда минут двадцать."
-    assert garble_problem("С обе́да мину́т два́дцать. <break:300ms>", _speechlike(), SR, cfg) is None
+    calls["heard"] = "Сначала минут двадцать."
+    assert garble_problem("С нача́ла мину́т два́дцать. <break:300ms>", _speechlike(), SR, cfg) is None
 
 
 def test_asr_missing_falls_back_to_heuristics(monkeypatch):
     monkeypatch.setitem(sys.modules, "faster_whisper", None)  # import fails
     cfg = dict(ON, tts_garble_asr_model="medium")
-    assert "кашу" in (garble_problem("Он был у пруда", _noise(), SR, cfg) or "")
+    assert "кашу" in (garble_problem("Ты в час ночи", _noise(), SR, cfg) or "")
+
+
+AB = Path("/workspace/drama/pc_run_2711b/ab_clone2")
+
+
+@pytest.mark.skipif(not (AB / "takes_asr.csv").is_file(), reason="PC A/B takes are only on the box")
+def test_no_false_positives_on_real_pc_takes():
+    import csv
+
+    flagged = []
+    for r in csv.DictReader(open(AB / "takes_asr.csv", encoding="utf-8-sig")):
+        if r["intelligible"] != "True":
+            continue
+        fn = AB / "wav" / ("%s_l%02d_s%s_r%s.wav" % (r["combo"], int(r["line"]), r["seed"], r["repeat"]))
+        with wave.open(str(fn)) as w:
+            data = array.array("h", w.readframes(w.getnframes()))[:: w.getnchannels()]
+            sr = w.getframerate()
+        problem, _ = heuristic_problem(data, sr)
+        if problem:
+            flagged.append((fn.name, problem))
+    assert flagged == []
+
+
+LINES_MEDIUM = Path("/workspace/drama/pc_run_2711b/asr_lines_medium.json")
+LINES_SMALL = Path("/workspace/drama/pc_run_2711b/asr_lines_2711b.json")
+
+
+@pytest.mark.skipif(not (LINES_MEDIUM.is_file() and (AB / "takes_asr.csv").is_file()), reason="PC ASR logs only on the box")
+def test_asr_similarity_rule_on_real_pc_transcripts():
+    """pc-run-fixes-3 #3 recalibration. The live-run takes are intelligible by faster-whisper
+    medium on the PC (67/71 by maintainer, the rest are digits/«эта»): the rule must flag none of
+    them and none of the intelligible A/B takes. The old «36 garbled» set came from the
+    unreliable small model (asr_lines_2711b.json) — its empty/English transcripts are still
+    flagged, which is what the rule should do with such a transcript."""
+    import csv
+
+    from localplaytts.tts.garble import similarity
+
+    limit = garble.DEFAULTS["tts_garble_asr_min_similarity"]
+    ab = list(csv.DictReader(open(AB / "takes_asr.csv", encoding="utf-8-sig")))
+    assert [r for r in ab if r["intelligible"] == "True" and similarity(r["plain"], r["asr"]) < limit] == []
+    medium = json.loads(LINES_MEDIUM.read_text(encoding="utf-8"))
+    assert len(medium) == 71
+    assert [(r["ref"], r["asr"]) for r in medium if similarity(r["ref"], r["asr"]) < limit] == []
+    if LINES_SMALL.is_file():
+        small = json.loads(LINES_SMALL.read_text(encoding="utf-8"))
+        junk = [r for r in small if not r["asr"].strip(" .,") or r["asr"].isascii()]
+        assert junk and all(similarity(r["ref"], r["asr"]) < limit for r in junk)
 
 
 def test_similarity_handles_digits_and_short_lines():
     from localplaytts.tts.garble import similarity
 
-    assert similarity("Без десяти пять.", "без 10-ти пять.") >= 0.9
-    assert similarity("С обеда минут двадцать.", "С обеда минут 20.") >= 0.6
+    assert similarity("Без десяти час.", "без 10-ти час.") >= 0.9
+    assert similarity("С начала минут двадцать.", "Сначала минут 20.") >= 0.6
     assert similarity("Эта.", "Это…") >= 0.6
-    assert similarity("С обеда минут двадцать.", "Собеда. МОНОТО СОНОНОНО") < 0.45
+    assert similarity("С начала минут двадцать.", "Сначала. МОНОТО СОНОНОНО") < 0.45

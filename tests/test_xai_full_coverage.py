@@ -103,7 +103,7 @@ def test_full_prompt_demands_every_feature(data_dir):
     calls = []
     with _client(data_dir, MockTransport(_handler(calls))) as c:
         pid = _import(c)
-        c.post("/api/v1/projects/%s/xai/requests" % pid, json={"mode": "full", "confirm": True})
+        c.post("/api/v1/projects/%s/xai/requests" % pid, json={"scope": "project", "mode": "full", "confirm": True})
     system = calls[0]["system"]
     for needle in ("EVERY dialogue line", "U+0301", "ё", "emotion tag", "<break:", "never reduces stress"):
         assert needle in system, needle
@@ -121,7 +121,7 @@ def test_sparse_full_answer_gets_visible_warning(data_dir):
     calls = []
     with _client(data_dir, MockTransport(_handler(calls))) as c:
         pid = _import(c)
-        log = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"mode": "full", "confirm": True}).json()
+        log = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"scope": "project", "mode": "full", "confirm": True}).json()
     result = log["result"]
     cov = result["coverage"]
     assert cov["lines"] >= 17
@@ -136,7 +136,7 @@ def test_auto_expand_second_pass_fills_sparse_lines(data_dir):
     calls = []
     with _client(data_dir, MockTransport(_handler(calls)), xai_full_auto_expand=True) as c:
         pid = _import(c)
-        log = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"mode": "full", "confirm": True}).json()
+        log = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"scope": "project", "mode": "full", "confirm": True}).json()
         logs = c.get("/api/v1/projects/%s/xai/logs" % pid).json()
     assert [x["mode"] for x in calls] == ["full", "expand"]
     result = log["result"]
@@ -155,7 +155,7 @@ def test_auto_expand_respects_confirmation_threshold(data_dir):
     calls = []
     with _client(data_dir, MockTransport(_handler(calls)), xai_full_auto_expand=True, xai_confirm_threshold_usd=0.0001) as c:
         pid = _import(c)
-        log = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"mode": "full", "confirm": True}).json()
+        log = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"scope": "project", "mode": "full", "confirm": True}).json()
     assert [x["mode"] for x in calls] == ["full"]
     assert "Автодорасширение не запущено" in log["result"]["coverage_warning"]
 
@@ -172,7 +172,7 @@ def test_replay_fixture_reports_coverage(data_dir, monkeypatch):
     )
     with TestClient(app) as c:
         pid = _import(c)
-        log = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"mode": "full", "confirm": True}).json()
+        log = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"scope": "project", "mode": "full", "confirm": True}).json()
     cov = log["result"]["coverage"]
     assert cov["lines"] > 0 and set(cov["pct"]) == {"stress", "yo", "emotion", "pause"}
     assert len(log["result"]["diff"]) == 20

@@ -17,6 +17,8 @@ from localplaytts.audio.wavutil import (
     write_pcm16_stereo,
 )
 from localplaytts.paths import safe_relpath
+from localplaytts.audio import tempo as tempo_mod
+from localplaytts.sfx import cues as sfx_cues
 
 FORMATS = ("wav", "flac", "mp3")
 
@@ -310,12 +312,81 @@ def effective_fades(
     return out
 
 
+def apply_tempo(playable: List[Dict[str, Any]], tempos: "tempo_mod.TempoMap",
+                stretch: "tempo_mod.StretchCache") -> None:
+    """D3: move every clip through the time warp and stretch its audio (pitch kept).
+
+    Line clips are stretched by the line's effective tempo; other clips (music / fx / extra
+    voice) follow the warp over their span, so they stay under the same lines.
+    """
+    warp = tempo_mod.build_warp(playable, tempos)
+    for c in playable:
+        cue = sfx_cues.tempo_place(c, warp)
+        if cue is not None:  # pc7: SFX cue keeps its real-time offset from the (warped) anchor line
+            c["start_time"], c["duration"] = cue
+            continue
+        s = float(c["start_time"])
+        d = float(c["duration"])
+        ns, ne = warp(s), warp(s + d)
+        if c.get("line_id"):
+            t = tempos.line_tempo(c["line_id"])
+        else:
+            t = d / (ne - ns) if ne > ns else 1.0
+        c["start_time"] = ns
+        if tempo_mod.is_identity(t) or not c.get("path"):
+            continue
+        out = stretch.get(Path(c["path"]), t, sample_rate=c["rate"])
+        mono, rate = _read_mono_float(out)
+        c["samples"] = mono
+        c["rate"] = rate
+        c["duration"] = min(d / t, len(mono) / float(rate))
+        c["fade_in_ms"] = int(round(c["fade_in_ms"] / t))
+        c["fade_out_ms"] = int(round(c["fade_out_ms"] / t))
+        c["tempo"] = t
+
+
+def tempo_timing(store: Any, project_id: str) -> Dict[str, Any]:
+    """Length of the mix at ×1 and with the export tempo (no audio processing; for the UI)."""
+    tempos = tempo_mod.TempoMap(store, project_id)
+    items: List[Dict[str, Any]] = []
+    for tr in store.list_tracks(project_id):
+        if tr.get("muted"):
+            continue
+        for clip in tr.get("clips") or store.list_clips(project_id, track_id=tr["id"]):
+            dur = clip.get("duration")
+            if dur is None:
+                path = resolve_clip_audio_path(store, project_id, clip, tr)
+                dur = duration_ms(path) / 1000.0 if path else 0.0
+            items.append({"start_time": float(clip.get("start_time") or 0), "duration": float(dur or 0),
+                          "line_id": clip.get("line_id"), "kind": tr.get("type") or "voice"})
+    if not items:
+        cursor = 0.0
+        for line in store.list_lines(project_id):
+            path = project_audio_file(store, project_id, line.get("audio_path"))
+            if path is None:
+                continue
+            d = duration_ms(path) / 1000.0
+            items.append({"start_time": cursor, "duration": d, "line_id": line["id"], "kind": "voice"})
+            cursor += d
+    end1 = max((i["start_time"] + i["duration"] for i in items), default=0.0)
+    warp = tempo_mod.build_warp(items, tempos)
+    endt = 0.0
+    for i in items:
+        s = warp(i["start_time"])
+        if i.get("line_id"):
+            e = s + i["duration"] / tempos.line_tempo(i["line_id"])
+        else:
+            e = warp(i["start_time"] + i["duration"])
+        endt = max(endt, e)
+    return {"duration_1x": round(end1, 3), "duration_tempo": round(endt, 3), "identity": tempos.all_identity}
+
+
 def _read_mono_float(path: Path) -> Tuple[List[float], int]:
     samples, rate = read_pcm16_mono(path)
     return samples_to_float(samples), rate
 
 
-def build_stereo_mix(store: Any, project_id: str) -> Tuple[List[float], List[float], int]:
+def build_stereo_mix(store: Any, project_id: str, engine: Optional[str] = "auto") -> Tuple[List[float], List[float], int]:
     """Render the mix in Python (fades, pan product, EQ, crossfade, mute/solo, ducking, master).
 
     LUFS / format / resample are applied later by ffmpeg in render_mix.
@@ -357,6 +428,8 @@ def build_stereo_mix(store: Any, project_id: str) -> Tuple[List[float], List[flo
             "line_id": None,
         }] if tr.get("audio_path") else [])
         for clip in items:
+            if clip.get("muted"):
+                continue  # pc-run-fixes-7: muted clip (timeline bulk action)
             path = resolve_clip_audio_path(store, project_id, clip, tr)
             if path is None:
                 continue
@@ -378,6 +451,9 @@ def build_stereo_mix(store: Any, project_id: str) -> Tuple[List[float], List[flo
                 "fade_in_ms": int(clip.get("fade_in_ms") or 0),
                 "fade_out_ms": int(clip.get("fade_out_ms") or 0),
                 "eq": clip_fx.get(clip.get("id") or "", {}) or {},
+                "path": path,
+                "line_id": clip.get("line_id"),
+                "meta": clip.get("meta") or {},
             })
 
     if not playable:
@@ -405,12 +481,23 @@ def build_stereo_mix(store: Any, project_id: str) -> Tuple[List[float], List[flo
                 "fade_in_ms": 0,
                 "fade_out_ms": 0,
                 "eq": {},
+                "path": path,
+                "line_id": line["id"],
             })
             cursor += duration_ms(path) / 1000.0
 
     if not playable:
         n = max(1, int(round(sample_rate * 0.2)))
         return [0.0] * n, [0.0] * n, sample_rate
+
+    tempos = tempo_mod.TempoMap(store, project_id)
+    stretch = None
+    if not tempos.all_identity:
+        stretch = tempo_mod.StretchCache(engine)
+        try:
+            apply_tempo(playable, tempos, stretch)
+        finally:
+            stretch.close()
 
     fades = effective_fades(playable, crossfade_ms)
     total = 0
@@ -425,6 +512,12 @@ def build_stereo_mix(store: Any, project_id: str) -> Tuple[List[float], List[flo
         for c in playable if (c.get("kind") or "voice") == "voice"
     ]
     duck = duck_envelope(total, sample_rate, voice_spans, duck_lin) if ducking and duck_lin < 0.999 else None
+    # pc7: SFX cues — line spans after tempo, for per-cue ducking / gain automation
+    scene_lines: Dict[str, List[str]] = {}
+    if any((c.get("meta") or {}).get("automation") for c in playable):
+        for sc in store.list_scenes(project_id):
+            scene_lines[sc["id"]] = [l["id"] for l in store.list_lines(project_id, scene_id=sc["id"])]
+    line_at = {c["line_id"]: (c["start_time"], c["start_time"] + c["duration"]) for c in playable if c.get("line_id")}
 
     for c in playable:
         fx = fades[c["id"]]
@@ -439,8 +532,18 @@ def build_stereo_mix(store: Any, project_id: str) -> Tuple[List[float], List[flo
         dur = c["duration"]
         vol = c["volume"]
         is_voice = (c.get("kind") or "voice") == "voice"
-        nsrc = min(len(processed), int(math.ceil(dur * rate)))
+        want = int(math.ceil(dur * rate))
+        meta = c.get("meta") or {}
+        if meta.get("loop") and processed and len(processed) < want:  # bed: loop the file
+            reps = want // len(processed) + 1
+            processed = (processed * reps)[:want]
+        nsrc = min(len(processed), want)
         i0 = int(round(start * rate))
+        cue_env = None
+        if meta.get("duck_under") or meta.get("automation"):
+            sid = (meta.get("anchor") or {}).get("scene_id")
+            t0 = min((line_at[l][0] for l in scene_lines.get(sid, ()) if l in line_at), default=0.0) if sid else 0.0
+            cue_env = sfx_cues.cue_envelope(meta, start, nsrc, rate, line_at, t0)
         for i in range(nsrc):
             dst = i0 + i
             if dst < 0 or dst >= total:
@@ -452,6 +555,8 @@ def build_stereo_mix(store: Any, project_id: str) -> Tuple[List[float], List[flo
             if fx["fade_in_curve"] != fx["fade_out_curve"]:
                 env = fade_gain(t, dur, fx["fade_in"], 0, fx["fade_in_curve"]) * fade_gain(t, dur, 0, fx["fade_out"], fx["fade_out_curve"])
             s = processed[i] * vol * env
+            if cue_env is not None:
+                s *= cue_env[i]
             duck_g = 1.0 if (is_voice or duck is None) else duck[dst]
             left[dst] += s * gL * duck_g
             right[dst] += s * gR * duck_g
@@ -462,7 +567,7 @@ def build_stereo_mix(store: Any, project_id: str) -> Tuple[List[float], List[flo
     return left, right, sample_rate
 
 
-def render_mix(store: Any, project_id: str, dest: Optional[Path] = None) -> Path:
+def render_mix(store: Any, project_id: str, dest: Optional[Path] = None, engine: Optional[str] = "auto") -> Path:
     """Render the current mix to a stereo file (LUFS, format, sample rate via ffmpeg)."""
     mix = _mix_row(store, project_id)
     fmt = (mix.get("format") or "wav").lower()
@@ -475,7 +580,7 @@ def render_mix(store: Any, project_id: str, dest: Optional[Path] = None) -> Path
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
 
-    left, right, native_rate = build_stereo_mix(store, project_id)
+    left, right, native_rate = build_stereo_mix(store, project_id, engine)
 
     tmp = Path(tempfile.mkdtemp(prefix="localplaytts-mix-"))
     try:
@@ -494,7 +599,10 @@ def render_mix(store: Any, project_id: str, dest: Optional[Path] = None) -> Path
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    rel = str(dest.relative_to(store.layout.project_dir(project_id))).replace("\\", "/")
+    try:
+        rel = str(dest.resolve().relative_to(store.layout.project_dir(project_id).resolve())).replace("\\", "/")
+    except ValueError:
+        return dest  # rendered outside the project (e.g. into a ZIP export): not the project's mix
     store.upsert_mix(project_id, {"output_path": rel})
     return dest
 

@@ -25,7 +25,7 @@ def _v1_dump(**over):
     data.pop("xai_full_min_yo_pct")
     data.update({
         "qwen_deterministic": True,       # c049d55 default (dumped)
-        "qwen_fast_code_predictor": True,  # the A/B winner — keep
+        "qwen_fast_code_predictor": True,  # the maintainer's A/B winner — keep
         "qwen_talker_graph": True,
         "qwen_stress_lora_enabled": True,
         "tts_backend": "qwen",

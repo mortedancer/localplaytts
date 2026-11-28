@@ -6,6 +6,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { resolveE2EPython } from './e2e-python';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,9 +14,9 @@ import { fileURLToPath } from 'node:url';
 
 const API = process.env.E2E_API_URL || 'http://127.0.0.1:4950';
 const DATA = process.env.E2E_DATA_DIR || '';
+const PY = resolveE2EPython();
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
-const PY = process.env.E2E_PYTHON || path.join(REPO, '.venv', 'bin', 'python');
 const HELPER = path.join(HERE, 'helpers', 'drama_e2e.py');
 const PLAY = path.join(HERE, 'fixtures', 'play.txt');
 const VISHNEVY = path.join(REPO, 'tests', 'fixtures', 'source_vishnevy_sad_fragment.txt');
@@ -161,7 +162,7 @@ test('S1–S7: import → xAI → voices → queue → timeline → play → edi
     expect(anna && boris).toBeTruthy();
     await page.goto(`/project/${pid}/character/${anna.id}`);
     await page.getByTestId('mode-custom_voice').click();
-    await page.getByTestId('char-speaker').fill('Vivian');
+    await page.getByTestId('char-speaker').selectOption('Vivian'); // pc-run-fixes-6: a list of ready-made voices
     await page.getByTestId('save-profile').click();
     await expect.poll(async () => (await chars()).find((c) => c.id === anna.id)?.voice_profile?.qwen_speaker).toBe('Vivian');
 

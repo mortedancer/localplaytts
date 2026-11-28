@@ -45,6 +45,27 @@ class DataLayout:
     def runpod_spend_path(self) -> Path:
         return self.root / "runpod_spend.json"
 
+    # ----- pc-run-fixes-10: RunPod paid-call tickets (SPEC_fixes10 A/D/E)
+    @property
+    def runpod_requests_db(self) -> Path:
+        return self.root / "runpod_requests.sqlite"
+
+    @property
+    def runpod_results_dir(self) -> Path:
+        return self.root / "runpod_results"
+
+    @property
+    def runpod_endpoint_path(self) -> Path:
+        return self.root / "runpod_endpoint.json"
+
+    @property
+    def runpod_billing_path(self) -> Path:
+        return self.root / "runpod_billing.json"
+
+    @property
+    def queue_journal_path(self) -> Path:
+        return self.root / "var" / "queue_journal.jsonl"
+
     @property
     def projects_dir(self) -> Path:
         return self.root / "projects"

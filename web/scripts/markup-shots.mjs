@@ -4,7 +4,7 @@ import path from 'node:path';
 
 const WEB = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:4931';
 const API = process.env.E2E_API_URL || 'http://127.0.0.1:4930';
-const OUT = process.env.SHOT_DIR || 'shots/markup';
+const OUT = process.env.SHOT_DIR || '/workspace/drama/ui_plan/after/markup';
 fs.mkdirSync(OUT, { recursive: true });
 
 const SAMPLE = `АКТ I. Вишнёвый сад

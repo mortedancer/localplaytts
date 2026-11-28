@@ -175,7 +175,7 @@ def test_queue_does_not_hang_on_a_looping_clip(pc, data_dir):
         _wait(lambda: c.get("/api/v1/system/status").json()["garble_asr"]["mode"] == "external")
         pid = c.post("/api/v1/projects", json={"name": "Loop"}).json()["id"]
         c.post("/api/v1/projects/%s/import" % pid,
-               data={"text": "Соня: Сколько сейчас времени?\nАстров: Без десяти пять.\n", "fmt": "txt"})
+               data={"text": "Кира: Сколько сейчас времени?\nФёдор: Без десяти час.\n", "fmt": "txt"})
         a, b = c.get("/api/v1/projects/%s/lines" % pid).json()
         pc["mode"].write_text("slow", encoding="utf-8")
         t0 = time.monotonic()
@@ -185,7 +185,7 @@ def test_queue_does_not_hang_on_a_looping_clip(pc, data_dir):
         assert time.monotonic() - t0 < 15
         assert any("не распознано" in x["message"] for x in _journal(c))
         pc["mode"].write_text("ok", encoding="utf-8")
-        pc["text"].write_text("Без десяти пять.", encoding="utf-8")
+        pc["text"].write_text("Без десяти час.", encoding="utf-8")
         c.post("/api/v1/projects/%s/generate" % pid, json={"scope": "line", "target_ids": [b["id"]]})
         assert _wait(lambda: st(b["id"]) == "ready")
         assert c.get("/api/v1/system/status").json()["garble_asr"]["mode"] == "external"
@@ -193,7 +193,7 @@ def test_queue_does_not_hang_on_a_looping_clip(pc, data_dir):
 
 # --- #2 similarity threshold -----------------------------------------------------------------
 
-LONG = "С обеда минут двадцать прошло."      # 5 words
+LONG = "С начала минут двадцать прошло."      # 5 words
 SHORT = "Эта?"
 
 
@@ -219,4 +219,5 @@ def test_live_line_scores_still_pass(sim):
 def test_short_lines_keep_045():
     assert garble.judge_similarity(SHORT, "Это…", 0.47) is None
     assert garble.judge_similarity(SHORT, "Ммм", 0.44) is not None
+
 

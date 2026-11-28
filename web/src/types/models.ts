@@ -35,12 +35,14 @@ export type XaiRequestStatus = 'success' | 'partial' | 'error' | 'pending';
 
 export type JobScope = 'scene' | 'line' | 'character' | 'play';
 
-export type JobStatus = 'generating' | 'queued' | 'done' | 'error' | 'cancelled';
+/** partial (pc-run-fixes-6 #6): finished, some lines failed (job.failed_lines). */
+export type JobStatus = 'generating' | 'queued' | 'done' | 'partial' | 'error' | 'cancelled';
 
 export type VoiceKind = 'preset' | 'cloned';
 
 /** Stored in character.voice_profile.mode (additive). */
-export type VoiceMode = 'custom_voice' | 'clone' | 'voice_design';
+/** fish_design: a ready Fish Drama 3 voice (description + seed), generated via runpod_fish. */
+export type VoiceMode = 'custom_voice' | 'clone' | 'voice_design' | 'fish_design';
 
 export type VoiceGender = 'female' | 'male' | 'child' | 'other';
 
@@ -109,6 +111,40 @@ export interface VoiceProfile {
   mode?: VoiceMode;
   qwen_speaker?: string | null;
   voice_description?: string | null;
+  /** pc-run-fixes-6: the user's own file name of the uploaded reference. */
+  reference_filename?: string | null;
+  /** pc-run-fixes-6: the kept original of a normalized reference (project-relative). */
+  reference_original_path?: string | null;
+  /** voices library B: Fish voice from the library (mode fish_design). */
+  fish_voice_id?: string | null;
+  voice_name?: string | null;
+  backend?: string | null;
+}
+
+/** pc-run-fixes-6: one kept take of a line (params.takes, newest first). */
+export interface LineTake {
+  audio_path: string;
+  duration_sec?: number | null;
+  seed?: number | null;
+  created_at?: string | null;
+  mode?: string | null;
+  speaker?: string | null;
+  /** pc7 D6 */
+  source?: 'generation' | 'cache' | 'previous' | 'import' | string | null;
+  engine?: string | null;
+  rate?: number | null;
+  voice_name?: string | null;
+  voice_ref?: string | null;
+  label?: string | null;
+  run?: number | null;
+  /** pc-run-fixes-10 B1: «rejected» (брак по проверке, paid — kept) / «recovered» (after an API restart) */
+  status?: 'rejected' | 'recovered' | string | null;
+  reason?: string | null;
+  asr_similarity?: number | null;
+  ticket_id?: string | null;
+  paid?: boolean | null;
+  usd?: number | null;
+  piece?: string | null;
 }
 
 export interface Character {
@@ -125,6 +161,10 @@ export interface Character {
   default_emotion: string;
   /** EXT */
   line_count: number;
+  avatar_path?: string | null;
+  has_avatar?: boolean;
+  avatar_source?: 'character' | 'voice' | null;
+  avatar_url?: string | null;
 }
 
 export interface LineParams {
@@ -176,6 +216,48 @@ export interface TrackClip {
   line_id: string | null;
   audio_path?: string | null;
   color: string;
+  /** D3 export-tempo view only (client side): the clip's audio is played stretched by this
+   *  factor (pitch kept); start_time/duration are then already in warped timeline seconds. */
+  tempo?: number | null;
+  /** pc7: muted clip (timeline bulk action); not heard in playback or export */
+  muted?: boolean;
+  /** pc7: SFX cue data (anchor to a line, placeholder, loop, ducking, credits/license) */
+  meta?: ClipMeta;
+}
+
+export interface CueAnchor {
+  type?: string;
+  edge?: 'start' | 'end' | 'scene';
+  line_id: string | null;
+  scene_id?: string;
+  line_index?: number | null;
+  character?: string | null;
+  text?: string | null;
+  offset_s: number;
+  unresolved?: boolean;
+}
+
+export interface ClipMeta {
+  kind?: 'sfx' | 'bed' | string;
+  cue_id?: string;
+  sheet?: string;
+  label?: string;
+  placeholder?: boolean;
+  missing_file?: boolean;
+  replaced_file?: string;
+  anchor?: CueAnchor | null;
+  until?: CueAnchor | null;
+  loop?: boolean;
+  duck_db?: number | null;
+  duck_under?: { line_id: string | null; text?: string; character?: string; db: number; pre_s: number; post_s: number }[];
+  attribution_required?: boolean;
+  author?: string | null;
+  gain_db?: number;
+  credits?: string | null;
+  license?: string | null;
+  source_url?: string | null;
+  file?: string | null;
+  [key: string]: unknown;
 }
 
 export interface Track {
@@ -288,6 +370,10 @@ export interface XaiSettings {
   qwen_deterministic?: boolean;
   tts_validate_enabled?: boolean;
   tts_retry_attempts?: number;
+  /** pc7 D9 */
+  tts_short_line_check?: boolean;
+  tts_short_line_context?: boolean;
+  qwen_warmup_on_start?: boolean;
   /** pc-run-fixes-5 #3: garble detector (ASR tier) — shown with a time estimate. */
   tts_garble_check_enabled?: boolean;
   tts_garble_asr_model?: string;

@@ -16,6 +16,7 @@ from localplaytts.audio.wavutil import (
     write_pcm16_mono,
 )
 from localplaytts.storage.repo import AppStore
+from localplaytts.audio import tempo as tempo_mod
 
 
 def _chars(store: AppStore, project: Dict[str, Any]) -> Dict[str, str]:
@@ -46,6 +47,7 @@ def marked_text(store: AppStore, project_id: str) -> str:
 def _timeline(store: AppStore, project_id: str) -> List[Dict[str, Any]]:
     """Build a sequential timeline from current line audio (or a text-length estimate)."""
     names = {c["id"]: c["name"] for c in store.list_characters(project_id)}
+    tempos = tempo_mod.TempoMap(store, project_id)  # D3: timings follow the export tempo
     cursor_ms = 0
     rows: List[Dict[str, Any]] = []
     root = store.layout.project_dir(project_id)
@@ -60,6 +62,9 @@ def _timeline(store: AppStore, project_id: str) -> List[Dict[str, Any]]:
             if dur <= 0:
                 text = line.get("marked_text") or line.get("original_text") or ""
                 dur = max(300, int(len(text) / 15.0 * 1000))
+            tempo = tempos.line_tempo(line["id"])
+            if not tempo_mod.is_identity(tempo):
+                dur = int(round(dur / tempo))
             start = cursor_ms
             end = cursor_ms + dur
             rows.append({
@@ -75,6 +80,7 @@ def _timeline(store: AppStore, project_id: str) -> List[Dict[str, Any]]:
                 "duration_ms": dur,
                 "audio_path": line.get("audio_path"),
                 "status": line.get("status"),
+                "tempo": tempo,
             })
             cursor_ms = end
             index += 1
@@ -94,7 +100,7 @@ def timecodes_csv(store: AppStore, project_id: str) -> str:
     buf = io.StringIO()
     fields = [
         "index", "line_id", "scene", "character", "start_ms", "end_ms",
-        "duration_ms", "text", "audio_path", "status",
+        "duration_ms", "text", "audio_path", "status", "tempo",
     ]
     writer = csv.DictWriter(buf, fieldnames=fields, extrasaction="ignore")
     writer.writeheader()
@@ -133,6 +139,16 @@ def export_text_files(store: AppStore, project_id: str) -> Dict[str, Path]:
     paths["timecodes_csv"].write_text(timecodes_csv(store, project_id), encoding="utf-8")
     paths["timecodes_json"].write_text(timecodes_json(store, project_id), encoding="utf-8")
     paths["timecodes_srt"].write_text(timecodes_srt(store, project_id), encoding="utf-8")
+    # pc-run-fixes-7: SFX licences (CC BY needs the credit line next to the mix)
+    from localplaytts.sfx.cues import credits
+    rows = credits(store, project_id)
+    if rows:
+        lines = ["Звуки (SFX / атмосферы)", ""]
+        for r in rows:
+            text = r.get("credits") or " — ".join(x for x in (r.get("label"), r.get("author"), r.get("source_url"), r.get("license")) if x)
+            lines.append("%s: %s" % (r.get("cue_id"), text))
+        paths["sfx_credits"] = out_dir / "sfx_credits.txt"
+        paths["sfx_credits"].write_text("\n".join(lines) + "\n", encoding="utf-8")
     return paths
 
 
@@ -177,13 +193,22 @@ def concat_mix(store: AppStore, project_id: str, dest: Optional[Path] = None) ->
     return dest
 
 
-def collect_line_wavs(store: AppStore, project_id: str) -> List[Path]:
+def collect_line_wavs(store: AppStore, project_id: str, engine: Optional[str] = "auto") -> List[Path]:
+    """Per-line WAVs. D3: a line with an export tempo ≠ 1 gets a stretched copy in
+    exports/lines_tempo/ (pitch kept); the original take is never changed."""
     root = store.layout.project_dir(project_id)
+    tempos = tempo_mod.TempoMap(store, project_id)
+    out_dir = store.layout.project_exports(project_id) / "lines_tempo"
     paths = []
-    for line in store.list_lines(project_id):
+    for index, line in enumerate(store.list_lines(project_id), start=1):
         if not line.get("audio_path"):
             continue
         path = root / line["audio_path"]
-        if path.is_file():
-            paths.append(path)
+        if not path.is_file():
+            continue
+        t = tempos.line_tempo(line["id"])
+        if not tempo_mod.is_identity(t):
+            dest = out_dir / ("%03d_%s_x%s.wav" % (index, line["id"][:8], ("%g" % t).replace(".", "_")))
+            path = tempo_mod.stretch_file(path, dest, t, engine)
+        paths.append(path)
     return paths

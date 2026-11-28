@@ -1,7 +1,7 @@
 """pc-run-fixes-5 #4: voice reference loudness/length check, normalization, and a hint in the
 error when a character's lines keep coming out as silence.
 
-pc_run_2711c §11.4: СОНЯ's reference was replaced by a 13.3 s clip at RMS −36.5 dBFS (peak
+pc_run_2711c §11.4: КИРА's reference was replaced by a 13.3 s clip at RMS −36.5 dBFS (peak
 −20 dBFS); the Base clone returned 0.16 s of silence (−93 dBFS) for every line, 3 attempts
 each, and the error said only «слишком короткий / почти тишина».
 """
@@ -37,15 +37,15 @@ def _speechy(seconds: float, rms_dbfs: float, peak_over_rms_db: float = 16.5):
     return [int(v * g) for v in raw]
 
 
-def _sonya_wav(path: Path) -> Path:
+def _kira_wav(path: Path) -> Path:
     write_pcm16_mono(path, _speechy(13.3, -36.5), SR)
     return path
 
 
 # --- analysis --------------------------------------------------------------------------------
 
-def test_sonya_reference_is_flagged_quiet(tmp_path):
-    chk = refcheck.check_file(_sonya_wav(tmp_path / "sonya.wav"))
+def test_kira_reference_is_flagged_quiet(tmp_path):
+    chk = refcheck.check_file(_kira_wav(tmp_path / "kira.wav"))
     assert chk["quiet"] and not chk["ok"]
     assert abs(chk["rms_dbfs"] + 36.5) < 0.2 and chk["duration_sec"] == 13.3
     assert any("тихий" in w and "-36.5" in w for w in chk["warnings"])
@@ -74,7 +74,7 @@ def test_short_and_silent_references_warn():
 # --- API: upload / check / normalize ---------------------------------------------------------
 
 class SilentCloneTTS(MockTTS):
-    """What the Base clone did with СОНЯ's quiet reference: 0.16 s of near-silence."""
+    """What the Base clone did with КИРА's quiet reference: 0.16 s of near-silence."""
 
     def generate(self, request, dest):
         if (request.voice_profile or {}).get("mode") == "clone":
@@ -91,8 +91,8 @@ def _client(data_dir, backend=None):
     return TestClient(app)
 
 
-def _project(c, text="СОНЯ: Сколько?\nСОНЯ: Времени, говорю, сколько.\nСОНЯ: Берег!\nАСТРОВ: Без десяти пять.\n"):
-    pid = c.post("/api/v1/projects", json={"name": "Дядя Ваня"}).json()["id"]
+def _project(c, text="КИРА: Сколько?\nКИРА: Времени, говорю, сколько.\nКИРА: Берег!\nФЁДОР: Без десяти час.\n"):
+    pid = c.post("/api/v1/projects", json={"name": "До утра"}).json()["id"]
     c.post("/api/v1/projects/%s/import" % pid, data={"text": text, "fmt": "txt"})
     chars = {ch["name"].upper(): ch for ch in c.get("/api/v1/projects/%s/characters" % pid).json()}
     return pid, chars
@@ -108,19 +108,19 @@ def _upload(c, pid, cid, wav: Path, **data):
 def test_upload_reports_quiet_reference(data_dir, tmp_path):
     with _client(data_dir) as c:
         pid, chars = _project(c)
-        r = _upload(c, pid, chars["СОНЯ"]["id"], _sonya_wav(tmp_path / "sonya.wav"))
+        r = _upload(c, pid, chars["КИРА"]["id"], _kira_wav(tmp_path / "kira.wav"))
         assert r.status_code == 200, r.text
         chk = r.json()["reference_check"]
         assert chk["quiet"] and chk["rms_dbfs"] < -30 and chk["warnings"]
         assert r.json()["voice_profile"]["reference_sha"]
-        again = c.get("/api/v1/projects/%s/characters/%s/reference/check" % (pid, chars["СОНЯ"]["id"])).json()
+        again = c.get("/api/v1/projects/%s/characters/%s/reference/check" % (pid, chars["КИРА"]["id"])).json()
         assert again["quiet"] and abs(again["rms_dbfs"] - chk["rms_dbfs"]) < 0.3
 
 
 def test_upload_with_normalize(data_dir, tmp_path):
     with _client(data_dir) as c:
         pid, chars = _project(c)
-        r = _upload(c, pid, chars["СОНЯ"]["id"], _sonya_wav(tmp_path / "sonya.wav"), normalize="true")
+        r = _upload(c, pid, chars["КИРА"]["id"], _kira_wav(tmp_path / "kira.wav"), normalize="true")
         chk = r.json()["reference_check"]
         assert chk["normalized"] and chk["rms_dbfs"] >= -21.5 and not chk["quiet"]
         assert chk["rms_dbfs_before"] < -30
@@ -129,8 +129,8 @@ def test_upload_with_normalize(data_dir, tmp_path):
 def test_normalize_existing_reference_keeps_original(data_dir, tmp_path):
     with _client(data_dir) as c:
         pid, chars = _project(c)
-        cid = chars["СОНЯ"]["id"]
-        sha0 = _upload(c, pid, cid, _sonya_wav(tmp_path / "sonya.wav")).json()["voice_profile"]["reference_sha"]
+        cid = chars["КИРА"]["id"]
+        sha0 = _upload(c, pid, cid, _kira_wav(tmp_path / "kira.wav")).json()["voice_profile"]["reference_sha"]
         r = c.post("/api/v1/projects/%s/characters/%s/reference/normalize" % (pid, cid))
         assert r.status_code == 200, r.text
         res = r.json()
@@ -138,11 +138,12 @@ def test_normalize_existing_reference_keeps_original(data_dir, tmp_path):
         ref_dir = data_dir / "projects" / pid / "audio" / "reference"
         if not ref_dir.exists():  # layout differs? find it
             ref_dir = next(data_dir.rglob("%s.wav" % cid)).parent
-        orig = ref_dir / ("%s.orig.wav" % cid)
+        # pc-run-fixes-6 #1: the backup is named by the content of the upload it keeps
+        orig = ref_dir / ("%s.orig.%s.wav" % (cid, sha0))
         assert orig.is_file() and refcheck.check_file(orig)["quiet"]
         ch = c.get("/api/v1/projects/%s/characters/%s" % (pid, cid)).json()
         assert ch["voice_profile"]["reference_sha"] != sha0   # cached takes are not reused
-        assert c.get("/api/v1/projects/%s/characters/%s/reference/check" % (pid, chars["АСТРОВ"]["id"])).status_code == 404
+        assert c.get("/api/v1/projects/%s/characters/%s/reference/check" % (pid, chars["ФЁДОР"]["id"])).status_code == 404
 
 
 # --- queue hint ------------------------------------------------------------------------------
@@ -166,14 +167,14 @@ def _errors(c, pid, name):
 def test_quiet_reference_every_line_silent_error_points_to_reference(data_dir, tmp_path):
     with _client(data_dir, SilentCloneTTS()) as c:
         pid, chars = _project(c)
-        sonya = chars["СОНЯ"]["id"]
-        _upload(c, pid, sonya, _sonya_wav(tmp_path / "sonya.wav"))
-        _run(c, pid, "character", [sonya])
-        errs = _errors(c, pid, sonya)
+        kira = chars["КИРА"]["id"]
+        _upload(c, pid, kira, _kira_wav(tmp_path / "kira.wav"))
+        _run(c, pid, "character", [kira])
+        errs = _errors(c, pid, kira)
         assert len(errs) == 3
         for e in errs:
             assert "почти тишина" in e or "слишком короткий" in e
-            assert "Проверьте референс голоса" in e and "тихий" in e and "СОНЯ" in e.upper()
+            assert "Проверьте референс голоса" in e and "тихий" in e and "КИРА" in e.upper()
         assert "Уже 3 реплик" in errs[-1] or "Уже 3 реплик" in "".join(errs)
         logs = c.get("/api/v1/queue/state").json()["logs"]
         assert any(x["level"] == "WARN" and "референс" in x["message"] for x in logs)
@@ -184,12 +185,16 @@ def test_loud_reference_silent_lines_streak_hint(data_dir, tmp_path):
     write_pcm16_mono(loud, _speechy(6.0, -20.0), SR)
     with _client(data_dir, SilentCloneTTS()) as c:
         pid, chars = _project(c)
-        sonya = chars["СОНЯ"]["id"]
-        assert not _upload(c, pid, sonya, loud).json()["reference_check"]["warnings"]
-        _run(c, pid, "character", [sonya])
-        errs = _errors(c, pid, sonya)
+        kira = chars["КИРА"]["id"]
+        assert not _upload(c, pid, kira, loud).json()["reference_check"]["warnings"]
+        _run(c, pid, "character", [kira])
+        errs = _errors(c, pid, kira)
         assert len(errs) == 3
-        assert any("Если так у всех реплик" in e for e in errs)
+        # pc-run-fixes-6 (do_utra #3): the reference passed the check → not «Проверьте референс»
+        # first; the first advice is to voice again (a new seed), the streak is still told.
+        assert not any(e.startswith("Проверьте референс") for e in errs)
+        assert all(e.startswith(("Короткая реплика", "Озвучьте реплику ещё раз")) for e in errs)
+        assert all("новый seed" in e for e in errs)
         assert any("Уже 2 реплик" in e for e in errs) and any("Уже 3 реплик" in e for e in errs)
 
 
@@ -202,7 +207,7 @@ def test_no_reference_hint_for_ordinary_quality_errors(data_dir):
                              cache_hit=False, meta={})
 
     with _client(data_dir, LongTTS()) as c:
-        pid, chars = _project(c, "СОНЯ: Сколько?\n")
-        _run(c, pid, "character", [chars["СОНЯ"]["id"]])
-        errs = _errors(c, pid, chars["СОНЯ"]["id"])
+        pid, chars = _project(c, "КИРА: Сколько?\n")
+        _run(c, pid, "character", [chars["КИРА"]["id"]])
+        errs = _errors(c, pid, chars["КИРА"]["id"])
         assert errs and all("референс" not in e for e in errs)

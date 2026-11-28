@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { rangeSelect } from '@/lib/rangeSelect';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LogoMark, IXmark, ICheck, IGrid, IEye, IList, ISettings, IHelp, ISearch } from '@/components/Icons';
 import { formatUsd, formatTokens } from '@/lib/format';
@@ -67,10 +68,19 @@ export default function MarkupDiff() {
   function setAccepted(lineId: string, v: boolean) {
     setRows((rs) => rs.map((r) => (r.line_id === lineId ? { ...r, accepted: v } : r)));
   }
+  // pc8: Shift+click on a checkbox accepts / un-accepts the range from the last clicked row
+  const acceptAnchor = useRef<string | null>(null);
+  function clickAccepted(lineId: string, v: boolean, shift: boolean, order: string[]) {
+    const marks = rangeSelect(order, {}, acceptAnchor.current, lineId, v, shift);
+    setRows((rs) => rs.map((r) => (r.line_id in marks ? { ...r, accepted: v } : r)));
+    acceptAnchor.current = lineId;
+  }
 
   const acceptedCount = rows.filter((r) => r.accepted === true).length;
   const rejectedCount = rows.filter((r) => r.accepted === false).length;
   const changedCount = rows.filter((r) => r.changed).length;
+  const protectedCount = rows.filter((r) => r.protected).length;
+  const commentDropped = rows.filter((r) => !r.protected && r.changed && /instruct\s*:/i.test(r.original || '') && !/instruct\s*:/i.test(r.proposed || '')).length;
   const filtered = useMemo(
     () => rows.filter((r) => {
       if (onlyChanged && !r.changed) return false;
@@ -133,6 +143,7 @@ export default function MarkupDiff() {
     <div style={{ height: '100%', display: 'grid', gridTemplateRows: '56px 1fr 36px' }} data-screen="diff" className="markup-diff">
       <header className="app-header">
         <Link to={`/project/${id}`} className="brand"><LogoMark /><div className="title">LocalPlayTTS</div></Link>
+        <Link to={`/project/${id}`} className="btn sm ghost" data-testid="diff-back-project">← К репликам</Link>
         <span className="chip">{modeLabel}</span>
         <div className="diff-title">Изменения авторазметки</div>
         <div className="muted diff-cost">
@@ -165,6 +176,11 @@ export default function MarkupDiff() {
               <input type="checkbox" checked={onlyChanged} onChange={(e) => setOnlyChanged(e.target.checked)} />
               Только изменённые
             </label>
+            <span className="muted" data-testid="diff-scope-stats">
+              {rows.length} реплик · изменены {changedCount} · отклонены {rows.filter((r) => r.rejected || r.text_changed).length}
+              {protectedCount ? ` · SFX/ремарки сохранены ${protectedCount}` : ''}
+              {commentDropped ? ` · комментариев снято ${commentDropped}` : ''}
+            </span>
           </div>
           {error && <div className="err" role="alert" style={{ margin: '8px 0' }}>{error}</div>}
           {done && (
@@ -197,6 +213,7 @@ export default function MarkupDiff() {
                     <XaiMarkupLauncher
                       projectId={id}
                       lineIds={log.result.coverage.sparse_line_ids}
+                      scope="selection"
                       mode="expand"
                       label={`Дорасширить слабые строки (${log.result.coverage.sparse_line_ids.length})`}
                       className="btn sm"
@@ -209,15 +226,16 @@ export default function MarkupDiff() {
           <table className="diff-table">
             <tbody>
               {filtered.map((r, i) => (
-                <tr key={r.line_id} data-line-id={r.line_id} className={r.changed ? 'changed' : ''}>
+                <tr key={r.line_id} data-line-id={r.line_id} className={r.protected ? 'protected' : (r.changed ? 'changed' : '')} data-protected={r.protected ? '1' : undefined}>
                   <td className="ln">{i + 1}</td>
                   {view === 'split' && (
                     <td className="muted">
-                      <DiffSide text={r.original || ''} side="left" other={r.proposed || ''} />
+                      <DiffSide text={r.original || ''} side="left" other={r.protected ? (r.original || '') : (r.proposed || '')} />
                     </td>
                   )}
                   <td>
-                    <DiffSide text={r.proposed || ''} side="right" other={r.original || ''} markup />
+                    <DiffSide text={r.protected ? (r.original || r.proposed || '') : (r.proposed || '')} side="right" other={r.protected ? (r.original || '') : (r.original || '')} markup={!r.protected} />
+                    {r.protected && <div className="tag" data-testid={`diff-protected-${r.line_id}`} style={{ marginTop: 4 }}>сохранено (SFX / ремарка)</div>}
                     {r.character_changed && <div className="tag" style={{ marginTop: 4 }}>смена персонажа</div>}
                     {r.proposed_character && !r.character_changed ? <div className="muted" style={{ marginTop: 4 }}>{r.proposed_character}</div> : null}
                     {(r.rejected || r.text_changed) && <div className="err" style={{ marginTop: 4 }}>строка отклонена: изменены слова</div>}
@@ -236,7 +254,10 @@ export default function MarkupDiff() {
               <input
                 type="checkbox"
                 checked={r.accepted === true}
-                onChange={(e) => setAccepted(r.line_id, e.target.checked)}
+                onChange={() => { /* onClick (needs shiftKey) */ }}
+                onClick={(e) => clickAccepted(r.line_id, (e.currentTarget as HTMLInputElement).checked, e.shiftKey, filtered.map((x) => x.line_id))}
+                data-testid={`diff-accept-${r.line_id}`}
+                title="Shift+щелчок — диапазон"
                 aria-label={`Выбрать строку ${i + 1}`}
               />
               <span className="muted">{i + 1}</span>

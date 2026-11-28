@@ -1,7 +1,7 @@
 /**
  * pc-run-fixes-5 #3: what the garble detector's ASR tier costs in time.
  * Measured on the PC (pc_run_2711c §10/§11.5): faster-whisper medium int8 on CPU,
- * 12.55–12.65 s per line on a 71-line test scene (clips ~2.9 s) ⇒ +~15 min per scene.
+ * 12.55–12.65 s per line on «До утра» сцена 1 (71 lines, clips ~2.9 s) ⇒ +~15 min per scene.
  */
 export const ASR_CPU_SEC_PER_LINE = 12.5;
 

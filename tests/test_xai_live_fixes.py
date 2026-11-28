@@ -97,7 +97,7 @@ def test_failed_confirm_moves_log_to_error(data_dir):
         pid, _ = _import_source(client)
         created = client.post(
             "/api/v1/projects/%s/xai/requests" % pid,
-            json={"mode": "full", "confirm": False},
+            json={"scope": "project", "mode": "full", "confirm": False},
         )
         assert created.status_code == 409, created.text
         log = created.json()["request"]
@@ -105,12 +105,14 @@ def test_failed_confirm_moves_log_to_error(data_dir):
         confirmed = client.post("/api/v1/xai/requests/%s/confirm" % log["id"])
         assert confirmed.status_code == 200, confirmed.text
         body = confirmed.json()
-        assert body["status"] == "error"
+        # pc-run-fixes-9: a broken connection before any request id is not «error» but
+        # «transport_error_unknown» (may have been paid; counted as possibly spent, no resend)
+        assert body["status"] == "transport_error_unknown"
         assert body.get("error")
         assert "timed out" in body["error"].lower() or "timeouterror" in body["error"].lower()
         listed = client.get("/api/v1/projects/%s/xai/logs" % pid).json()
         row = next(item for item in listed if item["id"] == log["id"])
-        assert row["status"] == "error"
+        assert row["status"] == "transport_error_unknown"
         assert row["status"] != "estimated"
 
 
@@ -212,7 +214,7 @@ def test_system_prompt_and_schema_enforce_app_markup(data_dir):
         pid, _ = _import_source(client)
         client.post(
             "/api/v1/projects/%s/xai/requests" % pid,
-            json={"mode": "full", "confirm": True},
+            json={"scope": "project", "mode": "full", "confirm": True},
         )
     system = seen["body"]["messages"][0]["content"]
     assert "id" in system.lower()
@@ -307,13 +309,13 @@ def test_accept_creates_missing_character(data_dir):
         )
         sent = client.post(
             "/api/v1/projects/%s/xai/requests" % pid,
-            json={"mode": "full", "confirm": True},
+            json={"scope": "project", "mode": "full", "confirm": True},
         )
         assert sent.status_code == 200, sent.text
         log_id = sent.json()["id"]
         accepted = client.post(
             "/api/v1/xai/requests/%s/accept" % log_id,
-            json={"mode": "all"},
+            json={"scope": "project", "mode": "all"},
         )
         assert accepted.status_code == 200, accepted.text
         chars = client.get("/api/v1/projects/%s/characters" % pid).json()
@@ -361,7 +363,7 @@ def test_replay_vishnevy_sad_fixture(data_dir, monkeypatch):
 
         sent = client.post(
             "/api/v1/projects/%s/xai/requests" % pid,
-            json={"mode": "full", "confirm": True},
+            json={"scope": "project", "mode": "full", "confirm": True},
         )
         assert sent.status_code == 200, sent.text
         log = sent.json()
@@ -382,7 +384,7 @@ def test_replay_vishnevy_sad_fixture(data_dir, monkeypatch):
 
         accepted = client.post(
             "/api/v1/xai/requests/%s/accept" % log["id"],
-            json={"mode": "all"},
+            json={"scope": "project", "mode": "all"},
         )
         assert accepted.status_code == 200, accepted.text
         stored = client.get("/api/v1/projects/%s/lines" % pid).json()

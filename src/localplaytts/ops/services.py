@@ -22,6 +22,7 @@ from localplaytts.ops.ports import (
     port_listener_pid,
     process_cmdline,
     process_exists,
+    process_tree,
     refuse_forbidden,
 )
 
@@ -71,11 +72,26 @@ def managed_pid(ctx: ManageContext, name: str) -> Optional[int]:
         return None
     meta = read_meta(ctx, name)
     hint = str(meta.get("hint") or name)
-    if process_exists(pid) and belongs_to_project(pid, ctx.root, expected_hint=hint):
+    if process_exists(pid) and owned_tree(ctx, pid, hint):
         return pid
     # Stale pid file (dead or reused by a foreign process) — do not kill, just drop.
     _forget(ctx, name)
     return None
+
+
+def owned_tree(ctx: ManageContext, pid: int, hint: str = "") -> List[int]:
+    """D2: ``pid`` and its descendants if it, or a process under it, is our api / vite.
+
+    On Windows ``npm.cmd run preview`` runs as ``cmd.exe /c npm.cmd …`` → node → vite; the wrapper's
+    command line has no project path, so the wrapper alone is not proof — its node/vite child is.
+    Returns [] for a foreign process tree (never killed).
+    """
+    if not process_exists(pid):
+        return []
+    tree = process_tree(pid)
+    if any(belongs_to_project(p, ctx.root, expected_hint=hint) for p in tree):
+        return tree
+    return []
 
 
 def _forget(ctx: ManageContext, name: str) -> None:
@@ -380,6 +396,17 @@ def start_service(
             return 1
         out.append("%s pid=%s слушает, но health-проверка не прошла за отведённое время. См. %s" % (name, pid, ctx.log_path(name)))
         return 1
+    if name != "api":
+        # D2: npm (Windows: cmd.exe /c npm.cmd) is only a wrapper; store the real node/vite pid
+        # that holds the port and keep the wrapper + tree in the meta, so stop can kill it all.
+        listener = port_listener_pid(port, host=host)
+        if listener and listener != pid and belongs_to_project(listener, ctx.root, expected_hint=hint):
+            write_pid(ctx.pid_path(name), listener)
+            meta = read_meta(ctx, name)
+            meta.update({"pid": listener, "wrapper_pid": pid, "tree": process_tree(pid)})
+            write_meta(ctx, name, meta)
+            out.append("%s запущен pid=%s (обёртка npm pid=%s) на %s" % (name, listener, pid, url))
+            return 0
     out.append("%s запущен pid=%s на %s" % (name, pid, url))
     return 0
 
@@ -459,7 +486,8 @@ def stop_service(
         if found is not None:
             found["port"] = own_port
         return _stop_pid(ctx, name, own, out, port=own_port, host=host)
-    if not belongs_to_project(pid, ctx.root, expected_hint=name):
+    hint = str(read_meta(ctx, name).get("hint") or name)
+    if not owned_tree(ctx, pid, hint):
         out.append(
             "Отказ: pid %s из файла %s не принадлежит этому проекту (командная строка: %s). "
             "Чужие процессы не останавливаю."
@@ -470,17 +498,37 @@ def stop_service(
     return _stop_pid(ctx, name, pid, out)
 
 
+def _kill_set(ctx: ManageContext, name: str, pid: int) -> List[int]:
+    """D2: what to stop — the recorded npm wrapper (if it still parents our process) and the whole tree."""
+    meta = read_meta(ctx, name)
+    root = pid
+    wrapper = meta.get("wrapper_pid")
+    if wrapper and int(wrapper) != pid and process_exists(int(wrapper)):
+        wtree = process_tree(int(wrapper))
+        if pid in wtree:
+            root = int(wrapper)
+    return process_tree(root)
+
+
 def _stop_pid(ctx: ManageContext, name: str, pid: int, out: List[str],
               port: Optional[int] = None, host: str = "") -> int:
-    _terminate(pid)
+    pids = _kill_set(ctx, name, pid) or [pid]
+    if os.name == "nt":
+        _terminate(pids[0])  # taskkill /T on the root takes the tree
+    else:
+        for p in pids:
+            _terminate(p)
     deadline = time.time() + 8
-    while time.time() < deadline and process_exists(pid):
+    while time.time() < deadline and any(process_exists(p) for p in pids):
         time.sleep(0.15)
-    if process_exists(pid):
-        _kill_hard(pid)
+    for p in pids:
+        if process_exists(p):
+            _kill_hard(p)
+    if any(process_exists(p) for p in pids):
         time.sleep(0.3)
-    if process_exists(pid):
-        out.append("не удалось остановить %s pid=%s" % (name, pid))
+    alive = [p for p in pids if process_exists(p)]
+    if alive:
+        out.append("не удалось остановить %s pid=%s" % (name, ", ".join(str(p) for p in alive)))
         return 1
     _forget(ctx, name)
     if port:
@@ -488,7 +536,8 @@ def _stop_pid(ctx: ManageContext, name: str, pid: int, out: List[str],
         deadline = time.time() + 5
         while time.time() < deadline and port_listener_pid(port, host=host) is not None:
             time.sleep(0.15)
-    out.append("%s остановлен (был pid=%s)" % (name, pid))
+    extra = [p for p in pids if p != pid]
+    out.append("%s остановлен (был pid=%s%s)" % (name, pid, ("; дерево: %s" % ", ".join(str(p) for p in extra)) if extra else ""))
     return 0
 
 

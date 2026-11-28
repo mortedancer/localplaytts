@@ -13,6 +13,9 @@ def load_dotenv(path: str = ".env") -> None:
             lines = fh.read().splitlines()
     except OSError:
         return
+    from localplaytts.tts.runpod_guard import is_runpod_env_key, offline as _offline
+
+    offline = _offline()
     for raw in lines:
         line = raw.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -22,6 +25,8 @@ def load_dotenv(path: str = ".env") -> None:
         if key.startswith("export "):
             key = key[7:].strip()
         value = value.strip().strip('"').strip("'")
+        if offline and is_runpod_env_key(key):
+            continue  # hard guard: tests/e2e never pick up a Runpod key/endpoint from .env
         if key and value and key not in os.environ:
             os.environ[key] = value
 

@@ -17,14 +17,14 @@ similarity >= --threshold (0.6, as in the 27.11 PC run).
 Determinism: the same (combination, line, seed) repeated --repeat times must give the
 same WAV hash (or at least RMS within 0.1 dB); the share of such groups is reported.
 
-Default text: ЯВЛЕНИЕ I of Chekhov's «Медведь» (examples/chekhov_medved.txt, public
-domain), first 18 dialogue lines.  Never downloads anything: Qwen weights load with
+Default text: СЦЕНА 1 of «До утра» (tests/fixtures/do_utra_LocalPlayTTS.txt), first
+18 dialogue lines.  Never downloads anything: Qwen weights load with
 local_files_only=True; ASR models are used only from the local cache unless
 --allow-asr-download is given (the script prints the size first).
 
 Examples (PC, PowerShell, from the repo root):
   .venv\\Scripts\\python scripts\\ab_qwen.py --out data\\ab_qwen
-  .venv\\Scripts\\python scripts\\ab_qwen.py --mode clone --ref D:\\refs\\my_voice.wav --ref-text "..." --seeds 12345,777
+  .venv\\Scripts\\python scripts\\ab_qwen.py --mode clone --ref F:\\refs\\kira.wav --ref-text "..." --seeds 12345,777
   .venv\\Scripts\\python scripts\\ab_qwen.py --backend mock --max-lines 3 --asr off   # dry run, no GPU
 Outputs: <out>/takes.csv, <out>/summary.csv, <out>/report.md, <out>/wav/*.wav
 """
@@ -227,7 +227,7 @@ def synth_line(backend, line, args, seed: int, dest: Path) -> Dict[str, Any]:
 
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--script", default=str(DEFAULT_SCRIPT), help="txt-пьеса (по умолчанию «Медведь» Чехова)")
+    ap.add_argument("--script", default=str(DEFAULT_SCRIPT), help="txt-пьеса (по умолчанию «До утра»)")
     ap.add_argument("--scene", type=int, default=1, help="номер сцены (по умолчанию 1)")
     ap.add_argument("--max-lines", type=int, default=18, help="сколько реплик сцены (0 = все)")
     ap.add_argument("--seeds", default="12345", help="через запятую")

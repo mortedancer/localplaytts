@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClipPlayerApi } from './types';
+import { applyRate, usePlaybackRate } from '@/lib/playback-rate';
 
 interface ActiveHandle {
   stop: () => void;
@@ -28,6 +29,10 @@ export function useClipPlayer(src: string | null): ClipPlayerApi {
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const rafRef = useRef<number | null>(null);
+  const rate = usePlaybackRate();
+  const rateRef = useRef(rate);
+  rateRef.current = rate;
+  useEffect(() => { applyRate(audioRef.current, rate); }, [rate]);
 
   const stopRaf = () => {
     if (rafRef.current != null) {
@@ -104,6 +109,7 @@ export function useClipPlayer(src: string | null): ClipPlayerApi {
     try { el.currentTime = 0; } catch { /* not seekable before load: load() resets it anyway */ }
     el.src = src;
     el.load();
+    applyRate(el, rateRef.current); // D3: listening speed, pitch kept (load() resets the rate)
     return () => {
       el.removeEventListener('loadedmetadata', onMeta);
       el.removeEventListener('ended', onEnded);
@@ -119,6 +125,7 @@ export function useClipPlayer(src: string | null): ClipPlayerApi {
       return;
     }
     if (handleRef.current) takeSlot(handleRef.current);
+    applyRate(el, rateRef.current);
     const p = el.play();
     if (p && typeof p.then === 'function') {
       p.then(() => {

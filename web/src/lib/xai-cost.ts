@@ -2,7 +2,7 @@
  * xAI cost estimate and confirm-dialog logic.
  *
  * Rates from https://docs.x.ai/developers/pricing, retrieved 2026-11-27,
- * for grok-4.3 / grok-4.3-latest (verified to match the reviewed figures):
+ * for grok-4.3 / grok-4.3-latest (verified to match the maintainer's figures):
  *   prompt < 200k:  $1.25 / $0.20 / $2.50 per 1M (input / cached / output)
  *   prompt ≥ 200k:  the WHOLE request is billed at $2.50 / $0.40 / $5.00
  *   Batch API: −20%. Reasoning tokens billed at the output rate.
@@ -74,6 +74,18 @@ export interface CostEstimate {
   project_budget_usd: number;
   session_spent_usd: number;
   daily_budget_usd: number;
+  /** pc-run-fixes-9: a long `full` scene is split into this many paid parts (1 = no split) */
+  chunks?: number;
+  /** expected wait, seconds (output tokens at ~60 tok/s) */
+  est_wait_s?: number;
+  /** fixes-10 J1: tickets with an unknown outcome (maybe charged) */
+  possibly_spent_usd?: number;
+  /** xai_markup_scope: what will be sent, and how many lines */
+  scope?: 'scene' | 'selection' | 'project';
+  line_count?: number;
+  scene_count?: number;
+  scene_titles?: string[];
+  breakdown?: { dialogue?: number; stage_direction?: number; sfx?: number; heading?: number; other?: number };
 }
 
 export interface ConfirmDecision {

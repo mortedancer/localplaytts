@@ -72,7 +72,7 @@ def test_validator_table(text, samples, ok, needle):
 
 
 def test_syllables_ignore_markup_and_stress():
-    assert count_syllables("[встревоженно] Со\u0301ня. <break:300ms> Ты в поря\u0301дке?") == 6
+    assert count_syllables("[встревоженно] Ки\u0301ра. <break:300ms> Ты в поря\u0301дке?") == 6
     assert count_syllables("Ёлка") == 2
 
 
@@ -161,9 +161,10 @@ def test_persistent_silence_is_an_error_never_ready(tmp_path):
         tmp_path, backend, "Лопахин: Слушаю.\nЛопахин: Вот садовник прислал, говорит, в столовой поставить.\n",
         {"tts_retry_attempts": 3},
     )
-    assert job["status"] == "error"
+    assert job["status"] == "partial"  # pc-run-fixes-6: the second line is fine
     assert "Брак синтеза" in job["error"] and "почти тишина" in job["error"]
     bad, good = lines
+    assert job["failed_lines"] == [dict(job["failed_lines"][0], line_id=bad["id"], kind="quality")]
     assert bad["status"] == "error"
     assert not bad.get("audio_path")
     assert "Попыток: 4" in bad["params"]["tts_error"]
@@ -255,8 +256,8 @@ def test_safe_defaults_and_lora_switch(tmp_path, monkeypatch):
     assert d["qwen_deterministic"] is False  # pc-run-fixes-2 #1
     lora = tmp_path / "lora"
     lora.mkdir()
-    on = build_backend({"tts_backend": "qwen", "qwen_stress_lora_path": str(lora), "qwen_base_path": "D:/base"})
-    off = build_backend({"tts_backend": "qwen", "qwen_stress_lora_path": str(lora), "qwen_base_path": "D:/base",
+    on = build_backend({"tts_backend": "qwen", "qwen_stress_lora_path": str(lora), "qwen_base_path": "F:/base"})
+    off = build_backend({"tts_backend": "qwen", "qwen_stress_lora_path": str(lora), "qwen_base_path": "F:/base",
                          "qwen_stress_lora_enabled": False})
     assert on.fast_code_predictor is False and on.talker_graph is False
     assert "+lora:" in on.resolved_model_id("clone")

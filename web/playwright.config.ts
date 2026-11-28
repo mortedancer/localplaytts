@@ -4,9 +4,23 @@ import { fileURLToPath } from 'node:url';
 
 const webRoot = path.dirname(fileURLToPath(import.meta.url));
 const dramaRoot = path.resolve(webRoot, '..');
-const PORT = 4174; // 4173 is a foreign vite on the PC (forbidden)
+// pc-run-fixes-10 (review): the default config used to start/attach to 4120/4174 with
+// reuseExistingServer — on the PC that silently attached to the LIVE stack. Now: own ports
+// (E2E_API_PORT / E2E_WEB_PORT, default 5180/5181), reserved ports refused, and an existing
+// server is reused only when the caller points at it explicitly (E2E_API_URL + PLAYWRIGHT_BASE_URL,
+// as the box runner does) or sets PW_REUSE_SERVERS=1.
+const RESERVED = [8787, 4173, 5090, 3181, 3182, 3183, 4100, 4120, 4174, 4290, 8890];
+const API_PORT = Number(process.env.E2E_API_PORT || 5180);
+const PORT = Number(process.env.E2E_WEB_PORT || 5181);
 const BASE = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${PORT}`;
-const API = process.env.E2E_API_URL || 'http://127.0.0.1:4120';
+const API = process.env.E2E_API_URL || `http://127.0.0.1:${API_PORT}`;
+for (const u of [BASE, API]) {
+  const p = Number(new URL(u).port);
+  if (RESERVED.includes(p)) throw new Error(`playwright.config: port ${p} is reserved (live stack) — set E2E_API_PORT/E2E_WEB_PORT`);
+}
+const REUSE = process.env.PW_REUSE_SERVERS === '1' || !!(process.env.E2E_API_URL && process.env.PLAYWRIGHT_BASE_URL);
+const WIN = process.platform === 'win32';
+const PY = process.env.E2E_PYTHON || path.join(dramaRoot, '.venv', WIN ? 'Scripts' : 'bin', WIN ? 'python.exe' : 'python');
 const dataDir = path.join(dramaRoot, 'data', 'e2e-runtime');
 
 export default defineConfig({
@@ -30,27 +44,34 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `${dramaRoot}/.venv/bin/python -m localplaytts --host 127.0.0.1 --port 4120 --data-dir ${dataDir}`,
+      command: `"${PY}" -m localplaytts --host 127.0.0.1 --port ${API_PORT} --data-dir "${dataDir}"`,
       cwd: dramaRoot,
       url: `${API}/api/v1/health`,
-      reuseExistingServer: true,
+      reuseExistingServer: REUSE,
       timeout: 60_000,
       stdout: 'pipe',
       stderr: 'pipe',
       env: {
         ...process.env,
         LOCALPLAYTTS_TTS_BACKEND: 'mock',
+        LOCALPLAYTTS_RUNPOD_TRANSPORT: 'mock',
+        // HARD GUARD: offline Runpod (mock transport, localhost api_base, *.runpod.ai blocked in-process)
+        LOCALPLAYTTS_RUNPOD_OFFLINE: '1',
+        LOCALPLAYTTS_XAI_OFFLINE: '1', // pc9: *.x.ai blocked in-process
+        RUNPOD_API_KEY: '',
+        LOCALPLAYTTS_RUNPOD_ENDPOINT_ID: '',
         LOCALPLAYTTS_DATA_DIR: dataDir,
         LOCALPLAYTTS_HOST: '127.0.0.1',
-        LOCALPLAYTTS_PORT: '4120',
+        LOCALPLAYTTS_PORT: String(API_PORT),
         PYTHONPATH: path.join(dramaRoot, 'src'),
       },
     },
     {
-      command: 'npm run preview',
+      command: `npx vite preview --port ${PORT} --strictPort --host 127.0.0.1`,
       cwd: webRoot,
       url: BASE,
-      reuseExistingServer: true,
+      reuseExistingServer: REUSE,
+      env: { ...process.env, LOCALPLAYTTS_WEB_PORT: String(PORT), LOCALPLAYTTS_API_PORT: String(API_PORT) },
       timeout: 60_000,
     },
   ],

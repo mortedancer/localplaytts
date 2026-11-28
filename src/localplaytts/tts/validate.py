@@ -153,6 +153,14 @@ def validate_utterance(text: str, samples: Sequence[float], sample_rate: int,
         problems.append("почти тишина: звук в %d%% длительности (%.2f с), нужно хотя бы %d%%"
                         % (round(st.voiced_ratio * 100), voiced_ms / 1000,
                            round(float(setting(settings, "tts_min_voiced_ratio")) * 100)))
+    if not problems and int16:
+        # pc7 D9: one-word lines that are empty or cut («Кир.», «Да.», «М.»)
+        from localplaytts.tts.short_lines import short_problem
+
+        sp = short_problem(text, samples, sample_rate, settings, syllables=syl,
+                           voiced_dbfs=float(setting(settings, "tts_voiced_threshold_dbfs")))
+        if sp:
+            problems.append(sp)
     if not problems:
         # pc-run-fixes-2 #8: optional «каша» detector (OFF by default).
         from localplaytts.tts.garble import garble_check
@@ -172,6 +180,16 @@ def validate_utterance(text: str, samples: Sequence[float], sample_rate: int,
 def _short(text: str, limit: int = 40) -> str:
     plain = re.sub(r"\s+", " ", _TAG_RE.sub(" ", text or "")).strip()
     return plain if len(plain) <= limit else plain[: limit - 1] + "…"
+
+
+def revoice_seed(base: int, run: int) -> int:
+    """pc-run-fixes-6: base seed of the ``run``-th synthesis of a line (run 0 = the line's own
+    deterministic seed). Far from the retry offsets (attempt * 7919), so a re-voice never
+    replays an earlier attempt."""
+    run = int(run or 0)
+    if run <= 0:
+        return int(base) & 0x7FFFFFFF
+    return (int(base) + run * 1000003 + ((run * 0x9E3779B1) & 0x7FFFFF)) & 0x7FFFFFFF
 
 
 def retry_seed(base: int, attempt: int) -> int:

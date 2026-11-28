@@ -7,6 +7,7 @@ import type { CostEstimate } from '@/lib/xai-cost';
 import type { XaiMode, VoiceMode } from '@/types/models';
 
 export interface XaiDiffItem {
+  protected?: boolean;
   line_id: string;
   original: string | null;
   proposed: string | null;
@@ -36,6 +37,24 @@ export interface XaiRequestLog {
   actual_cost?: number | null;
   error?: string | null;
   warning?: string | null;
+  /** pc-run-fixes-9 ticket fields */
+  active?: boolean;
+  status_text?: string;
+  elapsed_s?: number | null;
+  xai_request_id?: string | null;
+  transport?: string | null;
+  chunk_index?: number | null;
+  chunk_total?: number | null;
+  chunks_done?: number;
+  chunks_failed?: number;
+  attempt?: number;
+  retry_of?: string | null;
+  raw_saved?: boolean;
+  possibly_spent_usd?: number;
+  spend_state?: string | null;
+  est_wait_s?: number | null;
+  console_url?: string | null;
+  kind?: string | null;
   result?: {
     diff?: XaiDiffItem[];
     raw_text?: string;
@@ -46,6 +65,7 @@ export interface XaiRequestLog {
     coverage_before_expand?: XaiCoverage;
     coverage_warning?: string | null;
     expand_log_id?: string;
+    expand_pending_id?: string;
     expand_merged?: number;
   };
 }
@@ -70,6 +90,7 @@ export interface CreateRequestInput {
   mode: XaiMode | string;
   text?: string;
   line_ids?: string[];
+  scope?: 'scene' | 'selection' | 'project';
   confirm?: boolean;
 }
 
@@ -83,7 +104,7 @@ export async function estimate(
 ): Promise<CostEstimate> {
   const raw = await apiJson<Record<string, unknown>>(`/api/v1/projects/${projectId}/xai/estimate`, {
     method: 'POST',
-    body: JSON.stringify({ mode: input.mode, text: input.text, line_ids: input.line_ids }),
+    body: JSON.stringify({ mode: input.mode, text: input.text, line_ids: input.line_ids, scope: input.scope }),
   });
   return toCostEstimate(raw, input.mode);
 }
@@ -135,6 +156,14 @@ export function toCostEstimate(raw: Record<string, unknown>, mode: XaiMode | str
     session_spent_usd: Number(spent.session?.cost ?? 0),
     daily_budget_usd: Number(raw.daily_budget_usd ?? 0),
     reasoning_effort: raw.reasoning_effort as CostEstimate['reasoning_effort'],
+    chunks: raw.chunks != null ? Number(raw.chunks) : 1,
+    est_wait_s: raw.est_wait_s != null ? Number(raw.est_wait_s) : undefined,
+    possibly_spent_usd: Number((raw.spent as Record<string, unknown> | undefined)?.possibly_spent_usd ?? 0),
+    scope: (raw.scope as CostEstimate['scope']) || undefined,
+    line_count: raw.line_count != null ? Number(raw.line_count) : undefined,
+    scene_count: raw.scene_count != null ? Number(raw.scene_count) : undefined,
+    scene_titles: Array.isArray(raw.scene_titles) ? (raw.scene_titles as string[]) : undefined,
+    breakdown: raw.breakdown && typeof raw.breakdown === 'object' ? raw.breakdown as CostEstimate['breakdown'] : undefined,
   };
 }
 
@@ -149,12 +178,15 @@ export async function createRequest(
       mode: input.mode,
       text: input.text,
       line_ids: input.line_ids,
+      scope: input.scope,
       confirm: Boolean(input.confirm),
     }),
   });
   const text = await res.text();
   const body = text ? JSON.parse(text) : undefined;
   if (res.status === 409) {
+    // fixes-10 J2: the same request is still in flight → follow that ticket, no second send
+    if (body?.in_flight) return { log: body.in_flight as XaiRequestLog, needsConfirm: false };
     const log = (body?.request || body) as XaiRequestLog;
     return { log, needsConfirm: true };
   }
@@ -195,24 +227,83 @@ export function usage(projectId: string): Promise<Record<string, unknown>> {
   return apiJson(`/api/v1/projects/${projectId}/xai/usage`);
 }
 
-const TERMINAL = new Set(['sent', 'cached', 'error', 'accepted', 'partial', 'rejected']);
+/** pc-run-fixes-9: a ticket in one of these statuses is still being worked on by the server. */
+export const ACTIVE_STATUSES = new Set(['queued', 'sending', 'submitted', 'waiting', 'received']);
+const TERMINAL = new Set(['sent', 'cached', 'error', 'accepted', 'partial', 'rejected', 'parse_error', 'transport_error_unknown', 'expired']);
 
+export function isActive(log: XaiRequestLog | null | undefined): boolean {
+  return Boolean(log && ACTIVE_STATUSES.has(log.status));
+}
+
+/** Poll a ticket every `intervalMs` (2.5 s) while it is not terminal — WITHOUT a time limit
+ *  (pc-run-fixes-9: the old 60 s «Истекло время ожидания» hid paid answers). A failed poll is
+ *  retried; `signal` stops the loop (component unmount). */
 export async function waitForResult(
   requestId: string,
-  opts: { intervalMs?: number; timeoutMs?: number } = {},
+  opts: { intervalMs?: number; onUpdate?: (log: XaiRequestLog) => void; signal?: AbortSignal } = {},
 ): Promise<XaiRequestLog> {
-  const interval = opts.intervalMs ?? 400;
-  const timeout = opts.timeoutMs ?? 60_000;
-  const start = Date.now();
-  let last = await getRequest(requestId);
-  while (!TERMINAL.has(last.status)) {
-    if (Date.now() - start > timeout) {
-      throw new Error('Истекло время ожидания ответа xAI');
+  const interval = opts.intervalMs ?? 2500;
+  let last: XaiRequestLog | null = null;
+  for (;;) {
+    if (opts.signal?.aborted) throw new DOMException('aborted', 'AbortError');
+    try {
+      last = await getRequest(requestId);
+      opts.onUpdate?.(last);
+      if (TERMINAL.has(last.status)) return last;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) throw e;
+      /* network hiccup: the ticket lives on the server — keep polling */
     }
     await new Promise((r) => setTimeout(r, interval));
-    last = await getRequest(requestId);
   }
-  return last;
+}
+
+export function listTickets(projectId: string, active = true): Promise<XaiRequestLog[]> {
+  return apiJson<XaiRequestLog[]>(`/api/v1/projects/${projectId}/xai/tickets${active ? '?active=1' : ''}`);
+}
+
+export function reparseTicket(id: string): Promise<XaiRequestLog> {
+  return apiJson<XaiRequestLog>(`/api/v1/xai/requests/${id}/reparse`, { method: 'POST' });
+}
+
+export function checkTicket(id: string): Promise<XaiRequestLog> {
+  return apiJson<XaiRequestLog>(`/api/v1/xai/requests/${id}/check`, { method: 'POST' });
+}
+
+export function settleTicket(id: string, chargedUsd: number): Promise<XaiRequestLog> {
+  return apiJson<XaiRequestLog>(`/api/v1/xai/requests/${id}/settle`, {
+    method: 'POST',
+    body: JSON.stringify({ charged_usd: chargedUsd }),
+  });
+}
+
+/** «Повторить»: a NEW ticket (attempt+1). Without confirm the server answers 409 + the estimate. */
+export async function retryTicket(id: string, confirm: boolean): Promise<{ log: XaiRequestLog; needsConfirm: boolean }> {
+  const res = await fetch(API_BASE + `/api/v1/xai/requests/${id}/retry`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirm }),
+  });
+  const text = await res.text();
+  const body = text ? JSON.parse(text) : undefined;
+  if (res.status === 409) {
+    if (body?.in_flight) return { log: body.in_flight as XaiRequestLog, needsConfirm: false };
+    return { log: (body?.request || body) as XaiRequestLog, needsConfirm: true };
+  }
+  if (!res.ok) throw new ApiError(res.status, (body && (body.detail as string)) || res.statusText, body);
+  return { log: body as XaiRequestLog, needsConfirm: false };
+}
+
+/** Russian text for an xAI failure — never a raw «ReadTimeout». */
+export function ticketErrorText(log: XaiRequestLog): string {
+  if (log.status === 'transport_error_unknown') {
+    return 'Связь с xAI оборвалась. Запрос мог быть принят и оплачен. Ответ сохранить не удалось.';
+  }
+  if (log.status === 'expired') return 'xAI больше не отдаёт этот ответ (прошло 24 ч). Запрос мог быть оплачен.';
+  if (log.status === 'parse_error') return 'Ответ xAI сохранён, но не разобрался — «Разобрать заново» бесплатно.';
+  const raw = log.error || '';
+  if (/timeout|timed out/i.test(raw)) return 'xAI не ответил вовремя. Ответ мог быть оплачен — проверьте карточку запроса.';
+  return raw || 'xAI вернул ошибку';
 }
 
 /** estimate → (optional) 409 confirm → poll until a terminal status. */
@@ -248,16 +339,27 @@ export async function parsePreview(input: {
   return apiJson<ParsePreviewResult>(path, { method: 'POST', body });
 }
 
+export interface AppendResult {
+  mode: 'append'; after_scene_id: string | null; scenes_added: string[]; lines_added: number;
+  characters_added: string[]; characters_matched: string[];
+}
+
+/** pc7 D8: mode «append» adds scenes (end / after a scene, speakers mapped to existing characters);
+ * «replace» over voiced takes needs confirmReplace (else 409 replace_needs_confirm). */
 export async function importScript(
   projectId: string,
   input: { text?: string; file?: File; fmt?: string },
-): Promise<ParsePreviewResult> {
+  opts: { mode?: 'replace' | 'append'; afterSceneId?: string | null; confirmReplace?: boolean } = {},
+): Promise<ParsePreviewResult & { mode?: string; appended?: AppendResult | null }> {
   const fmt = input.fmt || extFmt(input.file?.name) || 'txt';
   const body = new FormData();
   body.set('fmt', fmt);
   if (input.file) body.set('file', input.file, input.file.name);
   if (input.text != null) body.set('text', input.text);
-  return apiJson<ParsePreviewResult>(`/api/v1/projects/${projectId}/import`, { method: 'POST', body });
+  if (opts.mode) body.set('mode', opts.mode);
+  if (opts.afterSceneId) body.set('after_scene_id', opts.afterSceneId);
+  if (opts.confirmReplace) body.set('confirm_replace', '1');
+  return apiJson(`/api/v1/projects/${projectId}/import`, { method: 'POST', body });
 }
 
 export function extFmt(name?: string): string | undefined {

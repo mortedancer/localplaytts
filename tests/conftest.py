@@ -12,9 +12,49 @@ src = ROOT / "src"
 if str(src) not in sys.path:
     sys.path.insert(0, str(src))
 
+# --- HARD GUARD: no live Runpod call from tests, ever ------------------------------------------
+# Clear every RUNPOD_* / endpoint variable, force the offline mode (mock transport, localhost
+# api_base) and block *.runpod.ai|io in this process for any HTTP client. A test that even
+# tried fails (see _no_runpod_calls).
+import os  # noqa: E402
+
+for _k in list(os.environ):
+    if _k.startswith("RUNPOD_") or _k.startswith("LOCALPLAYTTS_RUNPOD_"):
+        del os.environ[_k]
+os.environ["LOCALPLAYTTS_RUNPOD_OFFLINE"] = "1"
+os.environ["LOCALPLAYTTS_RUNPOD_TRANSPORT"] = "mock"
+# pc-run-fixes-9: the same for xAI — mock transport by default, *.x.ai blocked for any client,
+# a test that tried fails (see _no_runpod_calls).
+os.environ["LOCALPLAYTTS_XAI_OFFLINE"] = "1"
+os.environ["LOCALPLAYTTS_XAI_TRANSPORT"] = "mock"
+
+from localplaytts.tts import runpod_guard  # noqa: E402
+
+runpod_guard.install_socket_guard()
+
 from localplaytts.api.app import create_app
 from localplaytts.tts.mock import MockTTS
 from localplaytts.xai.transport import MockTransport
+
+
+@pytest.fixture(autouse=True)
+def _no_runpod_calls(request):
+    before = len(runpod_guard.attempts)
+    xbefore = len(runpod_guard.xai_attempts)
+    assert os.environ.get("LOCALPLAYTTS_XAI_OFFLINE") == "1"
+    yield
+    new = runpod_guard.attempts[before:]
+    if new and not request.node.get_closest_marker("runpod_guard_probe"):
+        pytest.fail("outbound Runpod call attempted from a test: %s" % ", ".join(new[:3]))
+    del runpod_guard.attempts[before:]
+    xnew = runpod_guard.xai_attempts[xbefore:]
+    if xnew and not request.node.get_closest_marker("runpod_guard_probe"):
+        pytest.fail("outbound xAI call attempted from a test: %s" % ", ".join(xnew[:3]))
+    del runpod_guard.xai_attempts[xbefore:]
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "runpod_guard_probe: the test triggers the Runpod guard on purpose")
 
 
 @pytest.fixture

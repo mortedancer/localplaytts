@@ -36,7 +36,7 @@ export const SYSTEM_STATUS: SystemStatus = {
   disk_total_gb: 12,
 };
 
-/** Demo hardware matches the mockups. Live values come from the backend on the target PC. */
+/** Demo hardware matches the mockups. Live values come from the backend on the maintainer's PC. */
 export const QUEUE_STATUS = {
   vram_used_gb: 9.2,
   vram_total_gb: 12,

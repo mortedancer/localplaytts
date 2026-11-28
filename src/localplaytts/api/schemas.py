@@ -29,6 +29,7 @@ class SceneOut(_Extra):
     order: int
     act_id: Optional[str] = None
     heading_raw: Optional[str] = None
+    tempo: Optional[float] = Field(None, description="export tempo of the scene (None = project tempo)")
 
 
 class CharacterOut(_Extra):
@@ -40,6 +41,10 @@ class CharacterOut(_Extra):
     aliases: Optional[List[str]] = None
     color: Optional[str] = None
     order: Optional[int] = None
+    avatar_path: Optional[str] = None
+    has_avatar: Optional[bool] = None
+    avatar_source: Optional[str] = None
+    avatar_url: Optional[str] = None
 
 
 class LineOut(_Extra):
@@ -55,6 +60,7 @@ class LineOut(_Extra):
     markup_source: str = Field("manual", description="manual | local | xai")
     line_type: Optional[str] = None
     order: Optional[int] = None
+    tempo: Optional[float] = Field(None, description="export tempo of the line (None = scene/project tempo)")
 
 
 class TrackClipOut(_Extra):
@@ -72,6 +78,8 @@ class TrackClipOut(_Extra):
     audio_path: Optional[str] = None
     color: Optional[str] = None
     order: Optional[int] = None
+    muted: bool = False
+    meta: Dict[str, Any] = Field(default_factory=dict)
 
 
 class TrackOut(_Extra):

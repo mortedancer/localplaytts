@@ -197,6 +197,60 @@ def xai_has_key(ctx: ManageContext) -> Tuple[bool, str]:
         return False, "не удалось проверить ключ (%s)" % exc
 
 
+def _doctor_settings(ctx: ManageContext) -> Dict[str, Any]:
+    try:
+        from localplaytts.config import Settings, _default_settings
+        if (ctx.data_dir / "settings.json").is_file():
+            return Settings(ctx.data_dir, migrate_on_disk=False).as_dict()  # read-only
+        return _default_settings()
+    except Exception:
+        return {}
+
+
+def mask_id(value: str) -> str:
+    v = (value or "").strip()
+    if len(v) <= 6:
+        return "*" * len(v)
+    return "%s…%s" % (v[:3], v[-2:])
+
+
+def runpod_lines(ctx: ManageContext) -> List[Tuple[str, str, str]]:
+    """pc7 D7: Runpod status for doctor — key presence, endpoint (masked), mode. Never calls Runpod."""
+    out: List[Tuple[str, str, str]] = []
+    data = _doctor_settings(ctx)
+    try:
+        from localplaytts.paths import DataLayout
+        from localplaytts.secret_store import SecretStore, runpod_key_status_payload
+        payload = runpod_key_status_payload(SecretStore(DataLayout(ctx.data_dir)))
+        has = bool(payload.get("has_key"))
+        out.append((OK if has else WARN, "ключ Runpod",
+                    "has_key=%s, %s (значение не печатается)" % ("yes" if has else "no", payload.get("label") or "")))
+    except Exception as exc:
+        has = False
+        out.append((WARN, "ключ Runpod", "не удалось проверить (%s)" % exc))
+    ep = str(data.get("runpod_fish_endpoint_id") or "").strip()
+    if not ep:
+        out.append((WARN, "Runpod endpoint", "не задан (Настройки → Общие → Runpod · Fish Audio Drama 3)"))
+    else:
+        from localplaytts.tts.runpod_fish import ENDPOINT_ID_RE
+        ok = bool(ENDPOINT_ID_RE.match(ep))
+        out.append((OK if ok else WARN, "Runpod endpoint", "%s%s" % (mask_id(ep), "" if ok else " — формат неверный")))
+    from localplaytts.tts import runpod_guard
+    transport = (os.environ.get("LOCALPLAYTTS_RUNPOD_TRANSPORT") or "").strip().lower()
+    if runpod_guard.offline():
+        mode = "offline (LOCALPLAYTTS_RUNPOD_OFFLINE=1): сетевые запросы к Runpod запрещены"
+    elif transport == "mock":
+        mode = "mock-транспорт (LOCALPLAYTTS_RUNPOD_TRANSPORT=mock)"
+    else:
+        mode = "боевой; связь doctor не проверяет (без запросов и без расходов)"
+    ready = has and bool(ep)
+    out.append((OK, "Runpod режим", "%s; %s" % (mode, "готов к работе" if ready else "не настроен")))
+    warm = bool(data.get("qwen_warmup_on_start", False))
+    out.append((OK, "прогрев Qwen при старте",
+                "вкл. — API сразу займёт видеопамять" if warm else "выкл. (модель загрузится при первой реплике Qwen)"))
+    return out
+
+
 def model_path_sources(ctx: ManageContext) -> Tuple[str, Dict[str, str], List[str]]:
     """Return (source_label, mapping, warnings). Values may come from PATHS.txt, else env/settings."""
     warnings: List[str] = []
@@ -382,6 +436,9 @@ def run_doctor(ctx: ManageContext, ports: Optional[Dict[str, int]] = None, host:
 
     has, label = xai_has_key(ctx)
     add(OK, "ключ xAI", "has_key=%s, %s (значение не печатается)" % ("yes" if has else "no", label))
+
+    for st, title, detail in runpod_lines(ctx):
+        add(st, title, detail)
 
     st, detail = _hf_offline_line()
     add(st, "HF_HUB_OFFLINE", detail)

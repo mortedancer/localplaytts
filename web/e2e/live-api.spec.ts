@@ -81,14 +81,15 @@ test.describe('live API with MockTTS', () => {
   test('character profile exposes three voice modes', async ({ page }) => {
     const ids = readIds();
     await page.goto(`/project/${ids.projectId}/character/${ids.characterId}`, { waitUntil: 'networkidle' });
-    await expect(page.getByRole('button', { name: 'CustomVoice' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Base clone' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'VoiceDesign' })).toBeVisible();
-    await page.getByRole('button', { name: 'Base clone' }).click();
+    // pc-run-fixes-6: the modes are a radio group with Russian names; the engine name stays as a caption.
+    await expect(page.getByRole('radio', { name: /Готовый голос.*CustomVoice/ })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Голос по образцу.*Base clone/ })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Голос по описанию.*VoiceDesign/ })).toBeVisible();
+    await page.getByRole('radio', { name: /Base clone/ }).click();
     // ui-production replaced the free-text «Референсное аудио (путь)» field with an upload
     // button + the reference transcript (pc-run-fixes-5 #7: the test still expected the old field).
     await expect(page.getByTestId('char-ref-pick')).toBeVisible();
-    await expect(page.getByText('Текст референса')).toBeVisible();
+    await expect(page.getByText('Текст записи')).toBeVisible(); // pc-run-fixes-6: plain wording
   });
 
   test('timeline duration comes from clips and playhead starts at 0', async ({ page }) => {

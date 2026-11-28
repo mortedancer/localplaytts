@@ -123,7 +123,7 @@ def test_regression_real_worker_transcribes_despite_import_queue(pc):
     assert res is not None, "ASR tier silently failed — heuristics only"
     assert res[0] is None and res[1] > 0.9
     pc["heard.txt"].write_text("МОНОТО СОНОНОНО", encoding="utf-8")
-    res = garble.asr_problem("С обеда минут двадцать.", _tone(), SR, pc["cfg"])
+    res = garble.asr_problem("С начала минут двадцать.", _tone(), SR, pc["cfg"])
     assert res is not None and res[0] and "распознано" in res[0]
 
 
@@ -228,7 +228,7 @@ def test_queue_journal_warn_and_status_error_on_asr_failure(pc, data_dir):
     pc["mode.txt"].write_text("fail", encoding="utf-8")
     with TestClient(_app(data_dir, pc["cfg"])) as c:
         pid = c.post("/api/v1/projects", json={"name": "ASR"}).json()["id"]
-        c.post("/api/v1/projects/%s/import" % pid, data={"text": "Соня: Сколько сейчас времени?\n", "fmt": "txt"})
+        c.post("/api/v1/projects/%s/import" % pid, data={"text": "Кира: Сколько сейчас времени?\n", "fmt": "txt"})
         line = c.get("/api/v1/projects/%s/lines" % pid).json()[0]
         assert c.post("/api/v1/projects/%s/generate" % pid,
                       json={"scope": "line", "target_ids": [line["id"]]}).status_code == 200

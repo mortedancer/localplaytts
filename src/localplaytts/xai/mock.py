@@ -239,5 +239,10 @@ def transport_from_env() -> Optional[Transport]:
     # unless the caller asked for http/live explicitly.
     import httpx
     from localplaytts.xai.transport import HttpxTransport
-    timeout = float(os.environ.get("LOCALPLAYTTS_XAI_TIMEOUT") or 120)
-    return HttpxTransport(httpx.Client(timeout=timeout))
+    # pc-run-fixes-9: no short timeout (incident 28.11: a paid 950-line answer lost after 120 s).
+    # Every call passes its own httpx.Timeout (submit/poll read 600 s, SSE 900 s between chunks);
+    # LOCALPLAYTTS_XAI_TIMEOUT can only raise the client default, never below 600 s.
+    from localplaytts.xai.transport import SUBMIT_TIMEOUTS
+    read = max(600.0, float(os.environ.get("LOCALPLAYTTS_XAI_TIMEOUT") or 600))
+    return HttpxTransport(httpx.Client(timeout=httpx.Timeout(connect=SUBMIT_TIMEOUTS["connect"], read=read,
+                                                             write=SUBMIT_TIMEOUTS["write"], pool=SUBMIT_TIMEOUTS["pool"])))

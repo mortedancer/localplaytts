@@ -95,9 +95,25 @@ def main():
                 out.write(json.dumps({"ok": True, "loaded": True}) + "\n")
                 continue
             opts, dropped = _decode_opts(models[key].transcribe, req.get("opts") or {})
+            # pc-run-fixes-6 #3: soft per-clip deadline. faster_whisper decodes lazily, segment by
+            # segment; past the deadline we stop asking for more and answer «timeout» ourselves,
+            # so the parent does not have to kill this worker (and reload the model, ~21 s).
+            # A single segment that never ends is still caught by the parent's hard timeout.
+            import time as _time
+            deadline = float(req.get("deadline_s") or 0)
+            t0 = _time.monotonic()
             segments, _ = models[key].transcribe(req["wav"], language="ru", beam_size=1, **opts)
-            text = " ".join(s.text for s in segments)
-            out.write(json.dumps({"ok": True, "text": text, "dropped": dropped}, ensure_ascii=False) + "\n")
+            parts, over = [], False
+            for seg in segments:
+                parts.append(seg.text)
+                if deadline and _time.monotonic() - t0 > deadline:
+                    over = True
+                    break
+            resp = {"ok": True, "text": " ".join(parts), "dropped": dropped}
+            if over:
+                resp = {"ok": False, "timeout": True, "soft": True, "dropped": dropped,
+                        "error": "ASR не уложился в %d с" % round(deadline)}
+            out.write(json.dumps(resp, ensure_ascii=False) + "\n")
         except Exception as exc:  # noqa: BLE001
             _err(traceback.format_exc())
             out.write(json.dumps({"ok": False, "error": ("%s: %s" % (type(exc).__name__, exc))[:300]},

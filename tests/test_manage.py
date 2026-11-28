@@ -128,7 +128,7 @@ def test_paths_txt_parser_is_tolerant():
 
 export LOCALPLAYTTS_QWEN_CUSTOMVOICE="D:\\\\models\\\\Qwen3-TTS\\\\Qwen3-TTS-12Hz-1.7B-CustomVoice"
 qwen_base_path = D:\\models\\Qwen3-TTS\\Qwen3-TTS-12Hz-1.7B-Base
-LOCALPLAYTTS_QWEN_VOICEDESIGN: D:/models/Qwen3-TTS/Qwen3-TTS-12Hz-1.7B-VoiceDesign
+LOCALPLAYTTS_QWEN_VOICEDESIGN: F:/GitHub/Qwen3-TTS/Qwen3-TTS-12Hz-1.7B-VoiceDesign
 STRESS_LORA=D:\\models\\lora\\qwen3-tts-12hz-1.7b-ru-stress-cf\\lora  # trailing comment
 ruaccent_workdir='D:\\models\\ruaccent'
 this line is junk

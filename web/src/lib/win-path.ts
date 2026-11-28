@@ -1,4 +1,4 @@
-/** Collapse JSON-escaped backslashes in Windows paths: D:\\models → D:\models. */
+/** Collapse JSON-escaped backslashes in Windows paths: F:\\GitHub → F:\GitHub. */
 export function displayWinPath(path: string): string {
   if (!path) return path;
   let prev = '';

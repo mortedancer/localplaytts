@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAppState } from '@/store/AppState';
 import {
-  deleteRunpodKey, formatRunpodUsd, getRunpodStatus, saveRunpodKey, type RunpodStatus,
+  deleteRunpodKey, formatRunpodUsd, getRunpodStatus, reconcileRunpod, saveRunpodKey, settleRunpodTicket, type RunpodStatus,
 } from '@/api/runpod';
 
 /** runpod-fish: endpoint, key (never shown), price, hard per-job limit and money spent so far. */
@@ -112,6 +112,34 @@ export default function RunpodPanel() {
           </>
         )}
       </div>
+      {st && (
+        <div data-testid="runpod-billing" style={{ marginTop: 6 }}>
+          За сутки: по оценке <b>{formatRunpodUsd(st.app_usd_24h ?? 0)}</b>
+          {' · '}по данным RunPod <b data-testid="runpod-provider-24h">{st.provider_usd_24h != null ? formatRunpodUsd(st.provider_usd_24h) : '—'}</b>
+          {' '}<button type="button" className="btn ghost sm" data-testid="runpod-reconcile"
+            onClick={() => void (async () => {
+              try { const r = await reconcileRunpod(); setMsg(r.error ? `Сверка с RunPod: ${r.error}` : 'Сверено с биллингом RunPod'); } catch (e) { setMsg(e instanceof Error ? e.message : 'сверка не удалась'); }
+              await reload();
+            })()}>Сверить с RunPod</button>
+          {st.provider_error && <div className="muted" data-testid="runpod-provider-error">Биллинг RunPod: {st.provider_error}</div>}
+          {st.billing_warning && <div data-testid="runpod-billing-warning" style={{ color: 'var(--amber)' }}>{st.billing_warning}</div>}
+          <div className="muted" data-testid="runpod-idle">Простой воркера после задания: {st.idle_timeout_s ?? '—'} с ({st.idle_source === 'runpod' ? 'по данным RunPod' : 'по настройке'})</div>
+        </div>
+      )}
+      {!!st?.possibly_spent_usd && (
+        <div data-testid="runpod-possibly" style={{ marginTop: 6, color: 'var(--amber)' }}>
+          Могли списать (исход неизвестен, учитывается в лимите): <b>{formatRunpodUsd(st.possibly_spent_usd)}</b> — проверьте в консоли RunPod.
+          <ul style={{ margin: '4px 0 0 16px', padding: 0 }}>
+            {(st.tickets_unknown || []).slice(0, 10).map((t) => (
+              <li key={t.id} data-testid={`runpod-unknown-${t.id}`}>
+                #{t.id.slice(0, 8)} ≈{formatRunpodUsd(t.est_usd ?? 0)}{' '}
+                <button type="button" className="btn ghost sm" onClick={() => void settleRunpodTicket(t.id, 0).then(reload)}>не списано</button>{' '}
+                <button type="button" className="btn ghost sm" onClick={() => void settleRunpodTicket(t.id, Number(t.est_usd || 0)).then(reload)}>списано ≈{formatRunpodUsd(t.est_usd ?? 0)}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {st?.problem && settings.tts_backend === 'runpod_fish' && (
         <div data-testid="runpod-problem" style={{ marginTop: 6, color: 'var(--amber)' }}>{st.problem}</div>
       )}

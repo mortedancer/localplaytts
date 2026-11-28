@@ -1,14 +1,14 @@
 """Optional detector of garbled speech at normal length and volume (pc-run-fixes-2 #8).
 
 The base validator (tts/validate.py) catches silence, clipping-short and overlong takes,
-but a real PC run also had «каша»: right duration, right loudness, no words.  This module
+but the maintainer's PC run also had «каша»: right duration, right loudness, no words.  This module
 is OFF by default (setting ``tts_garble_check_enabled``) and works in two tiers:
 
 1. ASR (only if ``tts_garble_asr_model`` names a faster-whisper model — a folder or a
    name like "medium" already in the local HF cache — and the package imports; always
    ``local_files_only=True``, never downloads): the transcript must resemble the
    expected text (character similarity ≥ ``tts_garble_asr_min_similarity``).
-   Measured on real PC takes: Qwen «каша» is usually VOICED babble («МОНОТО СОНОНОНО»),
+   Measured on the maintainer's PC takes: Qwen «каша» is usually VOICED babble («МОНОТО СОНОНОНО»),
    which only ASR catches.
 2. Spectral/pitch heuristics, pure Python (fallback): on 40 ms frames resampled to 4 kHz, real
    speech has many periodic (voiced) frames whose pitch moves smoothly.  Noise-like mush
@@ -219,9 +219,17 @@ _WORD_RE = re.compile(r"[^\W\d_]+")
 class AsrClipTimeout(RuntimeError):
     """Transcription of ONE clip took longer than its timeout (whisper looping on gibberish)."""
 
-    def __init__(self, seconds: float):
+    def __init__(self, seconds: float, killed: bool = True):
         super().__init__("ASR не уложился в %d с" % round(seconds))
         self.seconds = seconds
+        # pc-run-fixes-6 #3: False when the worker stopped itself at the soft deadline (alive,
+        # model still loaded); True when the parent's hard timeout had to kill it.
+        self.killed = killed
+
+
+def hard_timeout(clip_limit_s: float) -> float:
+    """The parent's backstop over the worker's own (soft) per-clip deadline."""
+    return clip_limit_s + max(2.0, 0.5 * clip_limit_s)
 
 
 def clip_timeout(clip_seconds: float, settings: Optional[Dict[str, Any]] = None) -> float:
@@ -516,7 +524,9 @@ class _ExternalASR:
     def transcribe(self, wav_path: str, model: str, device: str, timeout: float = 300.0,
                    opts: Optional[Dict[str, Any]] = None, load_timeout: Optional[float] = None) -> str:
         """Model loading (first use) gets ``load_timeout``; the clip itself gets ``timeout`` and
-        raises AsrClipTimeout when it runs over (the worker is killed by then)."""
+        raises AsrClipTimeout when it runs over: the worker stops itself between segments
+        (soft deadline, stays alive) or, if one segment never ends, the parent kills it after
+        hard_timeout()."""
         with self.lock:
             key = (model, device)
             if key not in self.loaded:
@@ -525,13 +535,13 @@ class _ExternalASR:
                 if not res.get("ok"):
                     raise RuntimeError(res.get("error") or "ASR-модель не загрузилась")
                 self.loaded.add(key)
-            req = {"wav": wav_path, "model": model, "device": device}
+            req = {"wav": wav_path, "model": model, "device": device, "deadline_s": timeout}
             if opts:
                 req["opts"] = opts
-            res = self._ask(req, timeout)
+            res = self._ask(req, hard_timeout(timeout))
         if not res.get("ok"):
             if res.get("timeout"):
-                raise AsrClipTimeout(timeout)
+                raise AsrClipTimeout(timeout, killed=not res.get("soft"))
             raise RuntimeError(res.get("error") or "ошибка ASR")
         return str(res.get("text") or "")
 
@@ -602,8 +612,8 @@ def _transcribe_external(py: str, model: str, device: str, samples: Sequence[flo
                 return worker.transcribe(path, model, device,
                                          clip_timeout_s if clip_timeout_s is not None else timeout,
                                          opts=opts, load_timeout=timeout)
-            except AsrClipTimeout:
-                if worker is not None:
+            except AsrClipTimeout as exc:
+                if worker is not None and exc.killed:
                     _drop_worker(py, worker)  # already killed; never retried — it is a verdict
                 raise
             except Exception:
@@ -659,8 +669,8 @@ def asr_check(text: str, samples: Sequence[float], sample_rate: int,
                                          clip_timeout_s=limit_s, opts=opts)
         except AsrClipTimeout as exc:
             # pc-run-fixes-5 #1: whisper loops on gibberish — that IS the verdict, not an ASR error.
-            _log.warning("Детектор каши: клип %.1f с не распознан за %d с — брак, воркер перезапущен",
-                         clip_s, round(exc.seconds))
+            _log.warning("Детектор каши: клип %.1f с не распознан за %d с — брак%s",
+                         clip_s, round(exc.seconds), ", воркер перезапущен" if exc.killed else "")
             return (("не распознано: ASR не уложился в %d с на клип %.1f с (так бывает на «каше»)"
                      % (round(exc.seconds), clip_s)), 0.0), None
         except Exception as exc:  # noqa: BLE001

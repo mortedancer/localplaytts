@@ -3,11 +3,46 @@ import { formatClock, linearToDb } from '@/lib/format';
 import type { Track, TrackClip } from '@/types/models';
 import type { ClipEq } from '@/store/mixer';
 import EqControl from './EqControl';
+
+/** line text as the reader sees it: markup tags such as <emphasis> are not shown */
+const plain = (t?: string | null) => (t ?? '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 import FadeControl from './FadeControl';
 
+function CueBlock({ clip, onCueFile }: { clip: TrackClip; onCueFile?: (file: File) => void }) {
+  const m = clip.meta!;
+  const a = m.anchor;
+  const where = !a ? '—'
+    : a.edge === 'scene' || a.type === 'scene_start' ? 'от начала сцены'
+    : `${a.edge === 'end' ? 'после реплики' : 'от начала реплики'} ${a.character ?? ''} «${plain(a.text)}»`;
+  const off = a?.offset_s ?? 0;
+  const placeholder = !clip.audio_path;
+  return (
+    <div className="cue-block" data-testid="cue-block">
+      <div className="kv"><span className="muted">Метка</span><b data-testid="cue-id">{m.cue_id}</b></div>
+      <div className="small">{m.label}</div>
+      <div className="small" data-testid="cue-anchor">Привязка: {where} {off >= 0 ? '+' : '−'}{Math.abs(off).toFixed(2)} с{a?.unresolved ? ' (реплика не найдена)' : ''}</div>
+      {m.until && <div className="small">До: {m.until.character ?? ''} «{plain(m.until.text)}» +{(m.until.offset_s ?? 0).toFixed(1)} с</div>}
+      {m.loop && <div className="small">Петля: да</div>}
+      {(m.duck_under?.length ?? 0) > 0 && <div className="small" data-testid="cue-duck">Приглушение {m.duck_db} дБ под: {m.duck_under!.map((d) => `${d.character ?? ''} «${plain(d.text)}»`).join(', ')}</div>}
+      <div className="small" data-testid="cue-license">Лицензия: {m.license || '—'}{m.author ? ` · ${m.author}` : ''}</div>
+      {m.credits && <div className="small muted" data-testid="cue-credits">{m.credits}</div>}
+      {m.source_url && <a className="small" href={m.source_url} target="_blank" rel="noreferrer">Источник</a>}
+      {placeholder && <div className="warn small" data-testid="cue-placeholder-note">Заглушка{m.missing_file ? ' (файл из разметки не найден)' : ''}{m.record_note ? ` — ${String(m.record_note)}` : ''}</div>}
+      {onCueFile && (
+        <label className="btn sm" style={{ marginTop: 6 }} data-testid="cue-replace-file">
+          {placeholder ? 'Подставить файл…' : 'Заменить файл…'}
+          <input type="file" accept=".wav,.mp3,.flac,.aiff,.aif,.ogg,audio/*" hidden data-testid="cue-file-input"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) onCueFile(f); e.target.value = ''; }} />
+        </label>
+      )}
+    </div>
+  );
+}
+
 export default function Inspector({
-  title, clip, track, eq, onClose, onStart, onVolume, onPan, onEq, onFade, onReset,
+  title, clip, track, eq, onClose, onStart, onVolume, onPan, onEq, onFade, onReset, onCueFile,
 }: {
+  onCueFile?: (file: File) => void;
   title: string;
   clip: TrackClip;
   track: Track;
@@ -29,6 +64,7 @@ export default function Inspector({
       </div>
       <h3 title={title}>{title}</h3>
       <div className="muted">{track.name}</div>
+      {clip.meta?.cue_id && <CueBlock clip={clip} onCueFile={onCueFile} />}
       <div className="muted" style={{ marginTop: 12 }}>Основные параметры</div>
       <label className="field">Начало
         <input data-testid="clip-start" type="number" step={0.001} min={0} value={Number(clip.start_time.toFixed(3))} onChange={(e) => onStart(Math.max(0, +e.target.value))} />

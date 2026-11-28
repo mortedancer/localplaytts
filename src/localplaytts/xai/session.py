@@ -33,6 +33,8 @@ def parse_ts(raw: Any) -> Optional[datetime]:
 
 
 def log_cost(log: Dict[str, Any]) -> float:
+    if log.get("transport") == "chunks":
+        return 0.0  # pc9: a chunked parent — its children carry the cost
     actual = log.get("actual_cost")
     if actual is not None:
         try:

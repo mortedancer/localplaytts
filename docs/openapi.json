@@ -347,6 +347,327 @@
         }
       }
     },
+    "/api/v1/runpod/tickets": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Runpod Tickets",
+        "description": "pc-run-fixes-10: RunPod paid-call tickets (no key, no audio).",
+        "operationId": "runpod_tickets_api_v1_runpod_tickets_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "line_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Line Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Active"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 200,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Runpod Tickets Api V1 Runpod Tickets Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runpod/tickets/{ticket_id}": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Runpod Ticket",
+        "operationId": "runpod_ticket_api_v1_runpod_tickets__ticket_id__get",
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Runpod Ticket Api V1 Runpod Tickets  Ticket Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runpod/tickets/{ticket_id}/reprocess": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Runpod Reprocess",
+        "description": "A4: «Обработать заново» — decode/apply the SAVED raw answer again; no network, no money.",
+        "operationId": "runpod_reprocess_api_v1_runpod_tickets__ticket_id__reprocess_post",
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Runpod Reprocess Api V1 Runpod Tickets  Ticket Id  Reprocess Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runpod/tickets/{ticket_id}/settle": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Runpod Settle",
+        "description": "An unknown outcome checked by the user in the RunPod console: «не списано» / «списано $Z».",
+        "operationId": "runpod_settle_api_v1_runpod_tickets__ticket_id__settle_post",
+        "parameters": [
+          {
+            "name": "ticket_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunpodSettleBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Runpod Settle Api V1 Runpod Tickets  Ticket Id  Settle Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runpod/reconcile": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Runpod Reconcile",
+        "description": "D3: RunPod billing by hour (free GET rest.runpod.io) → data/runpod_billing.json.",
+        "operationId": "runpod_reconcile_api_v1_runpod_reconcile_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Runpod Reconcile Api V1 Runpod Reconcile Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runpod/results": {
+      "delete": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Runpod Clear Results",
+        "description": "A4: raw RunPod answers are kept ≥ 30 days and removed only by hand.",
+        "operationId": "runpod_clear_results_api_v1_runpod_results_delete",
+        "parameters": [
+          {
+            "name": "older_than_days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 30.0,
+              "title": "Older Than Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Runpod Clear Results Api V1 Runpod Results Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tts/capabilities": {
       "get": {
         "tags": [
@@ -787,6 +1108,104 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/tempo": {
+      "get": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Get Tempo",
+        "operationId": "get_tempo_api_v1_projects__project_id__tempo_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Tempo Api V1 Projects  Project Id  Tempo Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Put Tempo",
+        "operationId": "put_tempo_api_v1_projects__project_id__tempo_put",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Put Tempo Api V1 Projects  Project Id  Tempo Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/import": {
       "post": {
         "tags": [
@@ -932,6 +1351,7 @@
           "import"
         ],
         "summary": "Import Script",
+        "description": "Import a script. ``mode=replace`` (default) replaces the whole structure; when voiced\ntakes would be lost it needs ``confirm_replace=1`` (409 with what is there otherwise).\n``mode=append`` (pc7 D8) adds the scenes at the end or after ``after_scene_id`` and maps\nspeakers to existing characters; nothing that exists is touched.",
         "operationId": "import_script_api_v1_projects__project_id__import_post",
         "parameters": [
           {
@@ -1539,6 +1959,49 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Delete Character",
+        "description": "pc-run-fixes-6: remove a character WITHOUT lines (voice setup «Убрать»); 409 otherwise.",
+        "operationId": "delete_character_api_v1_projects__project_id__characters__character_id__delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "character_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Character Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/projects/{project_id}/characters/{character_id}/reference": {
@@ -1711,7 +2174,7 @@
           "characters"
         ],
         "summary": "Normalize Character Reference",
-        "description": "pc-run-fixes-5 #4: raise a quiet reference to ≈ −20 dBFS RMS (peak ≤ −1 dBFS).\nThe first original is kept next to it as <id>.orig.wav.",
+        "description": "pc-run-fixes-5 #4: raise a quiet reference to ≈ −20 dBFS RMS (peak ≤ −1 dBFS).",
         "operationId": "normalize_character_reference_api_v1_projects__project_id__characters__character_id__reference_normalize_post",
         "parameters": [
           {
@@ -1742,6 +2205,339 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Normalize Character Reference Api V1 Projects  Project Id  Characters  Character Id  Reference Normalize Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/characters/{character_id}/reference/denoise": {
+      "post": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Denoise Character Reference",
+        "description": "pc-run-fixes-6 (do_utra #2): «Очистить от шума» — highpass 80 Hz + afftdn (ffmpeg,\nalready required for uploads; pure-Python noise gate if it fails) + normalization.\nThe upload is kept as .orig (restore-original puts it back).",
+        "operationId": "denoise_character_reference_api_v1_projects__project_id__characters__character_id__reference_denoise_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "character_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Character Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Denoise Character Reference Api V1 Projects  Project Id  Characters  Character Id  Reference Denoise Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/characters/{character_id}/reference/restore-original": {
+      "post": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Restore Character Reference",
+        "description": "pc-run-fixes-6 #1: put back the original kept by the last normalization (the backup\nfile stays). Returns the check of the restored reference.",
+        "operationId": "restore_character_reference_api_v1_projects__project_id__characters__character_id__reference_restore_original_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "character_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Character Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Restore Character Reference Api V1 Projects  Project Id  Characters  Character Id  Reference Restore Original Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/characters/{character_id}/reference/copy-from": {
+      "post": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Copy Character Reference",
+        "description": "pc-run-fixes-6 (manual §11 #8): «Назначить» a cloned voice to another character copies\nthe reference file and its transcript into the target project. §13.6 #6: the target's\nprevious reference is backed up (restore-original).",
+        "operationId": "copy_character_reference_api_v1_projects__project_id__characters__character_id__reference_copy_from_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "character_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Character Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyReferenceBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Copy Character Reference Api V1 Projects  Project Id  Characters  Character Id  Reference Copy From Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/characters/{character_id}/avatar": {
+      "get": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Get Character Avatar",
+        "operationId": "get_character_avatar_api_v1_projects__project_id__characters__character_id__avatar_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "character_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Character Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Set Character Avatar",
+        "operationId": "set_character_avatar_api_v1_projects__project_id__characters__character_id__avatar_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "character_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Character Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_set_character_avatar_api_v1_projects__project_id__characters__character_id__avatar_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Set Character Avatar Api V1 Projects  Project Id  Characters  Character Id  Avatar Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Delete Character Avatar",
+        "operationId": "delete_character_avatar_api_v1_projects__project_id__characters__character_id__avatar_delete",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "character_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Character Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Delete Character Avatar Api V1 Projects  Project Id  Characters  Character Id  Avatar Delete"
                 }
               }
             }
@@ -2912,6 +3708,168 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/sfx/import": {
+      "post": {
+        "tags": [
+          "tracks"
+        ],
+        "summary": "Import Sfx Cues",
+        "operationId": "import_sfx_cues_api_v1_projects__project_id__sfx_import_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_sfx_cues_api_v1_projects__project_id__sfx_import_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Import Sfx Cues Api V1 Projects  Project Id  Sfx Import Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/clips/{clip_id}/cue-file": {
+      "post": {
+        "tags": [
+          "tracks"
+        ],
+        "summary": "Replace Cue File",
+        "operationId": "replace_cue_file_api_v1_projects__project_id__clips__clip_id__cue_file_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "clip_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clip Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_replace_cue_file_api_v1_projects__project_id__clips__clip_id__cue_file_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackClipOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/sfx/credits": {
+      "get": {
+        "tags": [
+          "tracks"
+        ],
+        "summary": "Sfx Credits",
+        "operationId": "sfx_credits_api_v1_projects__project_id__sfx_credits_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Sfx Credits Api V1 Projects  Project Id  Sfx Credits Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/tracks/relayout": {
       "post": {
         "tags": [
@@ -3072,6 +4030,61 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/generate/estimate": {
+      "post": {
+        "tags": [
+          "tts"
+        ],
+        "summary": "Generate Estimate",
+        "description": "pc7: price before «Всю сцену» / re-voice: paid (runpod_fish) jobs + ledger cost; a paid\nbatch gets a single-use confirm_token for POST /generate. Nothing is sent.",
+        "operationId": "generate_estimate_api_v1_projects__project_id__generate_estimate_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Generate Estimate Api V1 Projects  Project Id  Generate Estimate Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projects/{project_id}/generate": {
       "post": {
         "tags": [
@@ -3110,6 +4123,241 @@
                   "additionalProperties": true,
                   "title": "Response Generate Api V1 Projects  Project Id  Generate Post"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/voice-check": {
+      "get": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Voice Check",
+        "description": "pc-run-fixes-6: which characters have no usable voice yet (and why).",
+        "operationId": "voice_check_api_v1_projects__project_id__voice_check_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Voice Check Api V1 Projects  Project Id  Voice Check Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/lines/{line_id}/takes/select": {
+      "post": {
+        "tags": [
+          "tts"
+        ],
+        "summary": "Select Take",
+        "description": "pc-run-fixes-6: make one of the line's kept takes (params.takes) the current audio.",
+        "operationId": "select_take_api_v1_projects__project_id__lines__line_id__takes_select_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Line Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectTakeBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Select Take Api V1 Projects  Project Id  Lines  Line Id  Takes Select Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/lines/{line_id}/takes": {
+      "patch": {
+        "tags": [
+          "tts"
+        ],
+        "summary": "Label Take",
+        "description": "pc7 D6: give a kept take a label («Fish ×1.5, тише» …); empty label removes it.",
+        "operationId": "label_take_api_v1_projects__project_id__lines__line_id__takes_patch",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Line Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeLabelBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Label Take Api V1 Projects  Project Id  Lines  Line Id  Takes Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/lines/{line_id}/takes/audio": {
+      "get": {
+        "tags": [
+          "tts"
+        ],
+        "summary": "Take Audio",
+        "description": "pc-run-fixes-6: play one kept take (only paths listed in the line's params.takes).",
+        "operationId": "take_audio_api_v1_projects__project_id__lines__line_id__takes_audio_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Line Id"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -3311,19 +4559,123 @@
           "tts"
         ],
         "summary": "List All Jobs",
+        "description": "``active=1`` (G): only jobs still queued/running/cancelling — the editor and the\ntimeline re-attach to them after a page reload.",
         "operationId": "list_all_jobs_api_v1_jobs_get",
+        "parameters": [
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Active"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
                   "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
                   "title": "Response List All Jobs Api V1 Jobs Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/queue/journal": {
+      "get": {
+        "tags": [
+          "tts"
+        ],
+        "summary": "Queue Journal",
+        "description": "E: the queue journal from var/queue_journal.jsonl (survives restarts; rotated 10 MB × 5).",
+        "operationId": "queue_journal_api_v1_queue_journal_get",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 2000,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Queue Journal Api V1 Queue Journal Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -3406,6 +4758,7 @@
           "tts"
         ],
         "summary": "Tts Preview",
+        "description": "A short phrase in a voice, before any line is generated.\n\nWithout project/character/mode: a ready-made speaker (legacy, file named by speaker).\npc-run-fixes-6: any mode — custom_voice + speaker, voice_design + description, clone with\nthe character's reference — and Fish voices (``backend=runpod_fish`` / ``fish_voice_id`` /\na character pinned to runpod_fish). §13.6 #4: cached by a hash of what is synthesized\n(backend, model, mode, voice, text, seed, sampling) with an LRU cap; ``cached: true`` when\nserved from disk.",
         "operationId": "tts_preview_api_v1_tts_preview_post",
         "requestBody": {
           "content": {
@@ -3443,21 +4796,22 @@
         }
       }
     },
-    "/api/v1/tts/preview/{speaker}": {
+    "/api/v1/tts/preview/{name}": {
       "get": {
         "tags": [
           "tts"
         ],
         "summary": "Tts Preview File",
-        "operationId": "tts_preview_file_api_v1_tts_preview__speaker__get",
+        "description": "§13.6 #5: only plain names (``[A-Za-z0-9_-]``) inside data/previews — no traversal.",
+        "operationId": "tts_preview_file_api_v1_tts_preview__name__get",
         "parameters": [
           {
-            "name": "speaker",
+            "name": "name",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Speaker"
+              "title": "Name"
             }
           }
         ],
@@ -3467,6 +4821,1605 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tts/previews/stats": {
+      "get": {
+        "tags": [
+          "tts"
+        ],
+        "summary": "Preview Stats",
+        "operationId": "preview_stats_api_v1_tts_previews_stats_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Preview Stats Api V1 Tts Previews Stats Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tts/previews": {
+      "delete": {
+        "tags": [
+          "tts"
+        ],
+        "summary": "Clear Previews",
+        "description": "«Очистить кэш прослушиваний»: free previews (re-made on demand); paid Fish previews only\nwith ``include_paid=1`` («и платные (N файлов, ≈$X)») — pc-run-fixes-10 F.",
+        "operationId": "clear_previews_api_v1_tts_previews_delete",
+        "parameters": [
+          {
+            "name": "include_paid",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Include Paid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Clear Previews Api V1 Tts Previews Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tts/engine": {
+      "get": {
+        "tags": [
+          "tts"
+        ],
+        "summary": "Tts Engine",
+        "description": "state idle|loading|ready|error, the mode being loaded and elapsed seconds.",
+        "operationId": "tts_engine_api_v1_tts_engine_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Tts Engine Api V1 Tts Engine Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tts/warmup": {
+      "post": {
+        "tags": [
+          "tts"
+        ],
+        "summary": "Tts Warmup",
+        "description": "Load the model for a mode in the background (the voices library calls it on open).",
+        "operationId": "tts_warmup_api_v1_tts_warmup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/WarmupBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Tts Warmup Api V1 Tts Warmup Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/voices": {
+      "get": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve List",
+        "operationId": "ve_list_api_v1_voice_editor_voices_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ve List Api V1 Voice Editor Voices Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Create",
+        "description": "New voice; with ``anchor`` {draft|preview} a picked variant becomes its anchor right away\n(«Сохранить как голос»); the variant's seed becomes the voice's seed.",
+        "operationId": "ve_create_api_v1_voice_editor_voices_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ve Create Api V1 Voice Editor Voices Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/voices/{voice_id}": {
+      "get": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Get",
+        "operationId": "ve_get_api_v1_voice_editor_voices__voice_id__get",
+        "parameters": [
+          {
+            "name": "voice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Voice Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ve Get Api V1 Voice Editor Voices  Voice Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Save",
+        "description": "Save = a new version (v1, v2, …). ``anchor``: omitted → keep; null → «снять якорь»;\n{\"preview\": name, \"text\": …} → a compare-strip take becomes the anchor.",
+        "operationId": "ve_save_api_v1_voice_editor_voices__voice_id__put",
+        "parameters": [
+          {
+            "name": "voice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Voice Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ve Save Api V1 Voice Editor Voices  Voice Id  Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Delete",
+        "operationId": "ve_delete_api_v1_voice_editor_voices__voice_id__delete",
+        "parameters": [
+          {
+            "name": "voice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Voice Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ve Delete Api V1 Voice Editor Voices  Voice Id  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/voices/{voice_id}/rollback": {
+      "post": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Rollback",
+        "operationId": "ve_rollback_api_v1_voice_editor_voices__voice_id__rollback_post",
+        "parameters": [
+          {
+            "name": "voice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Voice Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ve Rollback Api V1 Voice Editor Voices  Voice Id  Rollback Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/voices/{voice_id}/duplicate": {
+      "post": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Duplicate",
+        "operationId": "ve_duplicate_api_v1_voice_editor_voices__voice_id__duplicate_post",
+        "parameters": [
+          {
+            "name": "voice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Voice Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ve Duplicate Api V1 Voice Editor Voices  Voice Id  Duplicate Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/estimate": {
+      "post": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Estimate",
+        "description": "Price before a paid action: N Fish jobs for a phrase (no request is sent).\n``kind`` variants|stability → a single-use confirm_token for that batch.",
+        "operationId": "ve_estimate_api_v1_voice_editor_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object",
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Ve Estimate Api V1 Voice Editor Estimate Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/batches/estimate": {
+      "post": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Batch Estimate",
+        "description": "One total (jobs + price) for the whole batch and ONE confirm token for it. The random\nseeds are fixed by ``rng_seed`` (returned) — send it back with the start so the confirmed\nbatch is exactly the one that runs.",
+        "operationId": "ve_batch_estimate_api_v1_voice_editor_batches_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object",
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Ve Batch Estimate Api V1 Voice Editor Batches Estimate Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/batches": {
+      "post": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Batch Start",
+        "description": "Start a batch. Paid → needs the confirm_token from /batches/estimate (else 428 + estimate).\n``sync`` (tests) runs it inline.",
+        "operationId": "ve_batch_start_api_v1_voice_editor_batches_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ve Batch Start Api V1 Voice Editor Batches Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Batches",
+        "operationId": "ve_batches_api_v1_voice_editor_batches_get",
+        "parameters": [
+          {
+            "name": "voice_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Voice Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Ve Batches Api V1 Voice Editor Batches Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/batches/{batch_id}": {
+      "get": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Batch",
+        "operationId": "ve_batch_api_v1_voice_editor_batches__batch_id__get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Batch Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ve Batch Api V1 Voice Editor Batches  Batch Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/batches/{batch_id}/cancel": {
+      "post": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Batch Cancel",
+        "operationId": "ve_batch_cancel_api_v1_voice_editor_batches__batch_id__cancel_post",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Batch Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ve Batch Cancel Api V1 Voice Editor Batches  Batch Id  Cancel Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/drafts": {
+      "get": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Drafts",
+        "operationId": "ve_drafts_api_v1_voice_editor_drafts_get",
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Batch Id"
+            }
+          },
+          {
+            "name": "voice_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Voice Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Ve Drafts Api V1 Voice Editor Drafts Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/drafts/{draft_id}/audio": {
+      "get": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Draft Audio",
+        "operationId": "ve_draft_audio_api_v1_voice_editor_drafts__draft_id__audio_get",
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/drafts/delete": {
+      "post": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Drafts Delete",
+        "description": "Manual delete only (selected drafts, or the unpicked drafts of one batch).",
+        "operationId": "ve_drafts_delete_api_v1_voice_editor_drafts_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object",
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Ve Drafts Delete Api V1 Voice Editor Drafts Delete Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/voices/{voice_id}/assign": {
+      "post": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Assign",
+        "description": "«Назначить…»: the voice (current version) to several characters. Already voiced takes are\nNOT touched — they show «сделано старой версией голоса» (voice_ref differs).",
+        "operationId": "ve_assign_api_v1_voice_editor_voices__voice_id__assign_post",
+        "parameters": [
+          {
+            "name": "voice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Voice Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ve Assign Api V1 Voice Editor Voices  Voice Id  Assign Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/voices/{voice_id}/anchor": {
+      "get": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Anchor",
+        "operationId": "ve_anchor_api_v1_voice_editor_voices__voice_id__anchor_get",
+        "parameters": [
+          {
+            "name": "voice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Voice Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/voices/{voice_id}/avatar": {
+      "get": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Get Avatar",
+        "operationId": "ve_get_avatar_api_v1_voice_editor_voices__voice_id__avatar_get",
+        "parameters": [
+          {
+            "name": "voice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Voice Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Set Avatar",
+        "operationId": "ve_set_avatar_api_v1_voice_editor_voices__voice_id__avatar_post",
+        "parameters": [
+          {
+            "name": "voice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Voice Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_ve_set_avatar_api_v1_voice_editor_voices__voice_id__avatar_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ve Set Avatar Api V1 Voice Editor Voices  Voice Id  Avatar Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Delete Avatar",
+        "operationId": "ve_delete_avatar_api_v1_voice_editor_voices__voice_id__avatar_delete",
+        "parameters": [
+          {
+            "name": "voice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Voice Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ve Delete Avatar Api V1 Voice Editor Voices  Voice Id  Avatar Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/voices/{voice_id}/export": {
+      "get": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Export",
+        "operationId": "ve_export_api_v1_voice_editor_voices__voice_id__export_get",
+        "parameters": [
+          {
+            "name": "voice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Voice Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voice-editor/import": {
+      "post": {
+        "tags": [
+          "voice-editor"
+        ],
+        "summary": "Ve Import",
+        "operationId": "ve_import_api_v1_voice_editor_import_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_ve_import_api_v1_voice_editor_import_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Ve Import Api V1 Voice Editor Import Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voices/fish": {
+      "get": {
+        "tags": [
+          "voices"
+        ],
+        "summary": "List Fish Voices",
+        "description": "Ready-made Fish Drama 3 voices (docs/voices_fish.md): anchored (tag + seed + pinned take)\nand design (tag + seed).",
+        "operationId": "list_fish_voices_api_v1_voices_fish_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response List Fish Voices Api V1 Voices Fish Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voices/fish/{voice_id}/sample": {
+      "get": {
+        "tags": [
+          "voices"
+        ],
+        "summary": "Fish Voice Sample",
+        "description": "The free listening sample shipped with the voice (no synthesis, no Runpod).",
+        "operationId": "fish_voice_sample_api_v1_voices_fish__voice_id__sample_get",
+        "parameters": [
+          {
+            "name": "voice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Voice Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/voices/fish/import": {
+      "post": {
+        "tags": [
+          "voices"
+        ],
+        "summary": "Import Fish Voices",
+        "description": "Import voices from a folder (Set A candidates.json, Set B voices.json, or generic\nfiles); without ``folder`` — all configured folders. Idempotent.",
+        "operationId": "import_fish_voices_api_v1_voices_fish_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FishImportBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Import Fish Voices Api V1 Voices Fish Import Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/characters/{character_id}/fish-voice": {
+      "post": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Assign Fish Voice",
+        "description": "One click: the character speaks with this library voice through runpod_fish.\nAnchored voice → its pinned take is copied in as the reference (the previous one is\nbacked up) and the character becomes a clone on runpod_fish; design voice → tag + seed.\nOther voice fields (ready speaker, …) are kept for switching back.",
+        "operationId": "assign_fish_voice_api_v1_projects__project_id__characters__character_id__fish_voice_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "character_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Character Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FishAssignBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/recheck": {
+      "post": {
+        "tags": [
+          "generation"
+        ],
+        "summary": "Recheck Quality",
+        "description": "«Перепроверить» a voiced scene: the same check as during generation, on the audio as it is.\nA failing line keeps its audio and status; it gets params.garble_suspect (shown as «брак?»).",
+        "operationId": "recheck_quality_api_v1_projects__project_id__recheck_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecheckBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Recheck Quality Api V1 Projects  Project Id  Recheck Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "generation"
+        ],
+        "summary": "Recheck Status",
+        "operationId": "recheck_status_api_v1_projects__project_id__recheck_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Recheck Status Api V1 Projects  Project Id  Recheck Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project_id}/characters/{character_id}/pin-take": {
+      "post": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Pin Take",
+        "description": "«Закрепить дубль как голос» (the maintainer's recipe: [description] + seed → take A → take A is\nthe reference of every other line). Pins a previewed (``preview``) or generated\n(``line_id`` [+ ``audio_path``]) take as reference_audio + reference_text, backs up the\nprevious reference (restore-original), and switches the character to a clone on runpod_fish.",
+        "operationId": "pin_take_api_v1_projects__project_id__characters__character_id__pin_take_post",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "character_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Character Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinTakeBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterOut"
+                }
               }
             }
           },
@@ -3531,6 +6484,22 @@
               "type": "string",
               "title": "Line Id"
             }
+          },
+          {
+            "name": "tempo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tempo"
+            }
           }
         ],
         "responses": {
@@ -3580,6 +6549,22 @@
             "schema": {
               "type": "string",
               "title": "Clip Id"
+            }
+          },
+          {
+            "name": "tempo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tempo"
             }
           }
         ],
@@ -3797,6 +6782,66 @@
         }
       }
     },
+    "/api/v1/projects/{project_id}/xai/tickets": {
+      "get": {
+        "tags": [
+          "xai"
+        ],
+        "summary": "Xai Tickets",
+        "description": "pc-run-fixes-9: the project's tickets, newest first; ``active=1`` → unfinished ones and\nthose with an unknown outcome the user has not settled yet. Children of a chunked\nticket are listed inside their parent.",
+        "operationId": "xai_tickets_api_v1_projects__project_id__xai_tickets_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "1 = only unfinished tickets (top level)",
+              "default": 0,
+              "title": "Active"
+            },
+            "description": "1 = only unfinished tickets (top level)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Xai Tickets Api V1 Projects  Project Id  Xai Tickets Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/xai/requests/{request_id}/confirm": {
       "post": {
         "tags": [
@@ -3821,7 +6866,205 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/XAIRequestLogOut"
+                  "title": "Response Xai Confirm Api V1 Xai Requests  Request Id  Confirm Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/xai/requests/{request_id}/reparse": {
+      "post": {
+        "tags": [
+          "xai"
+        ],
+        "summary": "Xai Reparse",
+        "description": "Re-run parsing / diff / coverage from the saved raw.json — zero network calls, free.",
+        "operationId": "xai_reparse_api_v1_xai_requests__request_id__reparse_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Xai Reparse Api V1 Xai Requests  Request Id  Reparse Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/xai/requests/{request_id}/check": {
+      "post": {
+        "tags": [
+          "xai"
+        ],
+        "summary": "Xai Check",
+        "description": "«Проверить ответ»: poll again (free) if xAI gave a request id; else console.x.ai.",
+        "operationId": "xai_check_api_v1_xai_requests__request_id__check_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Xai Check Api V1 Xai Requests  Request Id  Check Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/xai/requests/{request_id}/retry": {
+      "post": {
+        "tags": [
+          "xai"
+        ],
+        "summary": "Xai Retry",
+        "description": "«Повторить (≈$X)»: a NEW ticket (attempt+1). Without ``confirm`` → 409 + the estimate.",
+        "operationId": "xai_retry_api_v1_xai_requests__request_id__retry_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/XAIRetryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Xai Retry Api V1 Xai Requests  Request Id  Retry Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/xai/requests/{request_id}/settle": {
+      "post": {
+        "tags": [
+          "xai"
+        ],
+        "summary": "Xai Settle",
+        "description": "fixes-10 J1: «проверено в console.x.ai: списано $Z» (0 = не списано).",
+        "operationId": "xai_settle_api_v1_xai_requests__request_id__settle_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/XAISettleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Xai Settle Api V1 Xai Requests  Request Id  Settle Post"
                 }
               }
             }
@@ -4328,10 +7571,73 @@
               }
             ],
             "title": "File"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode",
+            "default": "replace"
+          },
+          "after_scene_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Scene Id"
+          },
+          "confirm_replace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm Replace"
           }
         },
         "type": "object",
         "title": "Body_import_script_api_v1_projects__project_id__import_post"
+      },
+      "Body_import_sfx_cues_api_v1_projects__project_id__sfx_import_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          },
+          "scene_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Id"
+          },
+          "files_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files Dir"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_sfx_cues_api_v1_projects__project_id__sfx_import_post"
       },
       "Body_parse_preview_api_v1_projects__project_id__parse_preview_post": {
         "properties": {
@@ -4401,6 +7707,34 @@
         "type": "object",
         "title": "Body_parse_preview_standalone_api_v1_parse_preview_post"
       },
+      "Body_replace_cue_file_api_v1_projects__project_id__clips__clip_id__cue_file_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_replace_cue_file_api_v1_projects__project_id__clips__clip_id__cue_file_post"
+      },
+      "Body_set_character_avatar_api_v1_projects__project_id__characters__character_id__avatar_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_set_character_avatar_api_v1_projects__project_id__characters__character_id__avatar_post"
+      },
       "Body_upload_character_reference_api_v1_projects__project_id__characters__character_id__reference_post": {
         "properties": {
           "file": {
@@ -4429,6 +7763,40 @@
               }
             ],
             "title": "Normalize",
+            "default": false
+          },
+          "trim_start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trim Start"
+          },
+          "trim_end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trim End"
+          },
+          "trim_auto": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trim Auto",
             "default": false
           }
         },
@@ -4462,6 +7830,34 @@
           "file"
         ],
         "title": "Body_upload_track_clip_api_v1_projects__project_id__tracks__track_id__clips_upload_post"
+      },
+      "Body_ve_import_api_v1_voice_editor_import_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_ve_import_api_v1_voice_editor_import_post"
+      },
+      "Body_ve_set_avatar_api_v1_voice_editor_voices__voice_id__avatar_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_ve_set_avatar_api_v1_voice_editor_voices__voice_id__avatar_post"
       },
       "CharacterCreate": {
         "properties": {
@@ -4596,6 +7992,50 @@
               }
             ],
             "title": "Order"
+          },
+          "avatar_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Path"
+          },
+          "has_avatar": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Avatar"
+          },
+          "avatar_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Source"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
           }
         },
         "additionalProperties": true,
@@ -4924,10 +8364,82 @@
               }
             ],
             "title": "Order"
+          },
+          "muted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muted"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meta"
           }
         },
         "type": "object",
         "title": "ClipPatch"
+      },
+      "CopyReferenceBody": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "character_id": {
+            "type": "string",
+            "title": "Character Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "character_id"
+        ],
+        "title": "CopyReferenceBody",
+        "description": "pc-run-fixes-6: source character whose clone reference is copied."
+      },
+      "FishAssignBody": {
+        "properties": {
+          "voice_id": {
+            "type": "string",
+            "title": "Voice Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "voice_id"
+        ],
+        "title": "FishAssignBody"
+      },
+      "FishImportBody": {
+        "properties": {
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder"
+          }
+        },
+        "type": "object",
+        "title": "FishImportBody"
       },
       "GenerateRequest": {
         "properties": {
@@ -4948,6 +8460,24 @@
             "type": "boolean",
             "title": "Force",
             "default": false
+          },
+          "require_voice": {
+            "type": "boolean",
+            "title": "Require Voice",
+            "description": "pc-run-fixes-6: refuse (409) when a character in scope has no voice (no speaker / no reference / no description) instead of a default voice",
+            "default": false
+          },
+          "confirm_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm Token",
+            "description": "pc-run-fixes-7: a paid batch (2+ lines on runpod_fish) needs the token from POST /generate/estimate; without it → 428 with the estimate"
           }
         },
         "type": "object",
@@ -5182,6 +8712,18 @@
               }
             ],
             "title": "Order"
+          },
+          "tempo": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tempo",
+            "description": "export tempo of the line (None = scene/project tempo)"
           }
         },
         "additionalProperties": true,
@@ -5583,6 +9125,57 @@
         "type": "object",
         "title": "MixPatch"
       },
+      "PinTakeBody": {
+        "properties": {
+          "preview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview"
+          },
+          "line_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Id"
+          },
+          "audio_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Path"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "title": "PinTakeBody",
+        "description": "«Закрепить дубль как голос»: a preview (by name) or a line's take."
+      },
       "PreviewBody": {
         "properties": {
           "speaker": {
@@ -5639,6 +9232,83 @@
               }
             ],
             "title": "Seed"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "voice_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Description"
+          },
+          "instruct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruct"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "character_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "backend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backend"
+          },
+          "fish_voice_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fish Voice Id"
           }
         },
         "type": "object",
@@ -5753,6 +9423,38 @@
         "type": "object",
         "title": "ProjectPatch"
       },
+      "RecheckBody": {
+        "properties": {
+          "scene_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Id"
+          },
+          "line_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Ids"
+          }
+        },
+        "type": "object",
+        "title": "RecheckBody",
+        "description": "Yuzi #2: re-run the quality check (garble ASR + heuristics) on lines that are already voiced."
+      },
       "RelayoutBody": {
         "properties": {
           "gap_sec": {
@@ -5765,6 +9467,18 @@
         },
         "type": "object",
         "title": "RelayoutBody"
+      },
+      "RunpodSettleBody": {
+        "properties": {
+          "charged_usd": {
+            "type": "number",
+            "title": "Charged Usd",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "title": "RunpodSettleBody",
+        "description": "«Проверил в консоли RunPod»: what an unknown-outcome request really cost (0 = not billed)."
       },
       "SceneCreate": {
         "properties": {
@@ -5853,6 +9567,18 @@
               }
             ],
             "title": "Heading Raw"
+          },
+          "tempo": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tempo",
+            "description": "export tempo of the scene (None = project tempo)"
           }
         },
         "additionalProperties": true,
@@ -5914,6 +9640,43 @@
         },
         "type": "object",
         "title": "ScenePatch"
+      },
+      "SelectTakeBody": {
+        "properties": {
+          "audio_path": {
+            "type": "string",
+            "title": "Audio Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "audio_path"
+        ],
+        "title": "SelectTakeBody"
+      },
+      "TakeLabelBody": {
+        "properties": {
+          "audio_path": {
+            "type": "string",
+            "title": "Audio Path"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "audio_path"
+        ],
+        "title": "TakeLabelBody"
       },
       "TrackClipOut": {
         "properties": {
@@ -6019,6 +9782,16 @@
               }
             ],
             "title": "Order"
+          },
+          "muted": {
+            "type": "boolean",
+            "title": "Muted",
+            "default": false
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
           }
         },
         "additionalProperties": true,
@@ -6503,6 +10276,23 @@
         ],
         "title": "ValidationError"
       },
+      "WarmupBody": {
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          }
+        },
+        "type": "object",
+        "title": "WarmupBody"
+      },
       "XAIAcceptRequest": {
         "properties": {
           "mode": {
@@ -6560,6 +10350,18 @@
               }
             ],
             "title": "Line Ids"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope",
+            "description": "scene | selection | project; empty line_ids requires scope=project"
           },
           "confirm": {
             "type": "boolean",
@@ -6682,6 +10484,30 @@
           "status"
         ],
         "title": "XAIRequestLogOut"
+      },
+      "XAIRetryRequest": {
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "title": "Confirm",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "XAIRetryRequest"
+      },
+      "XAISettleRequest": {
+        "properties": {
+          "charged_usd": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Charged Usd",
+            "description": "0 = не списано; иначе списанная сумма из console.x.ai",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "title": "XAISettleRequest"
       }
     }
   }

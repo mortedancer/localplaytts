@@ -98,3 +98,53 @@
 .markup-settings .limits label {
   min-width: 0;
 }
+
+/* pc-run-fixes-9: xAI ticket card (fixed, above the editor; the ticket lives on the server) */
+.xai-ticket-card {
+  position: fixed; right: 16px; bottom: 76px; z-index: 60;
+  width: min(380px, calc(100vw - 24px)); box-sizing: border-box;
+  background: var(--panel, #171a21); border: 1px solid var(--line, #2c313c); border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.45); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+  font-size: 13px; line-height: 1.35; white-space: normal;
+}
+.xai-ticket-card.bad { border-color: var(--warn, #d9a441); }
+.xai-ticket-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.xai-ticket-head .icon-btn { margin-left: auto; }
+.xai-ticket-head .mono { font-family: ui-monospace, monospace; font-size: 12px; }
+.xai-ticket-status { display: flex; gap: 8px; align-items: flex-start; overflow-wrap: anywhere; }
+.xai-ticket-facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
+.xai-ticket-facts dt { color: var(--muted, #8b93a3); }
+.xai-ticket-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.xai-ticket-maybe { display: flex; flex-direction: column; gap: 6px; overflow-wrap: anywhere; }
+.xai-ticket-settle, .xai-ticket-actions, .xai-ticket-retry-confirm > span:last-child { display: flex; flex-wrap: wrap; gap: 6px; }
+.xai-ticket-retry-confirm { display: flex; flex-direction: column; gap: 6px; }
+.spin-dot { width: 10px; height: 10px; margin-top: 3px; flex: none; border-radius: 50%;
+  border: 2px solid var(--accent, #7c6cf2); border-right-color: transparent; animation: xai-spin .9s linear infinite; }
+@keyframes xai-spin { to { transform: rotate(360deg); } }
+.confirm-wait { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin: 8px 0; }
+@media (max-width: 520px) {
+  .xai-ticket-card { right: 12px; left: 12px; width: auto; bottom: 64px; }
+}
+/* pc-run-fixes-10 (review): folded card = a small pill, never covers the screen bottom */
+.xai-ticket-card.folded, .xai-ticket-card.folded.bad {
+  width: auto; left: auto; right: 12px; padding: 6px 12px; flex-direction: row; align-items: center; gap: 8px;
+  border-radius: 999px; cursor: pointer; color: inherit; font: inherit; font-size: 12px; max-width: calc(100vw - 24px);
+}
+.xai-ticket-card.folded > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* pc9: the price dialog grew (chunks + wait) — on a short/narrow screen it must scroll, not
+   clip «Отмена» / «Подтвердить» off-screen. */
+.modal.xai-confirm { max-height: calc(100dvh - 48px); overflow-y: auto; }
+@media (max-width: 520px) {
+  .modal-backdrop:has(> .modal.xai-confirm) { padding: 12px; }
+  .modal.xai-confirm { max-height: calc(100dvh - 24px); padding: 14px 14px 12px; }
+}
+
+/* xai_markup_scope: SFX / remarks are frozen — never show a strikethrough on them */
+.markup-diff tr.protected .diff-del,
+.markup-diff tr[data-protected="1"] .diff-del {
+  text-decoration: none;
+  background: transparent;
+  color: inherit;
+}
+.markup-diff tr.protected td { opacity: 0.95; }

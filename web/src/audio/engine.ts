@@ -4,7 +4,7 @@
  * is accepted for tests (fake AudioContext / fetch) and is backward compatible.
  */
 import { clipAudioUrl } from '@/api/audio';
-import type { Track } from '@/types/models';
+import type { Track, TrackClip } from '@/types/models';
 import { clickFadeSeconds, resolveDeps, type AudioContextLike, type AudioEngineDeps } from './context';
 import { dbToLin, fadeCurveSamples, type EffectiveFades } from './fades';
 import { computePeaks } from './peaks';
@@ -70,6 +70,11 @@ export class WebAudioEngine implements AudioEngine {
   private ducking = false;
   private duckingDb = -9;
   private snap: EngineSnapshot = { status: 'idle', position: 0, duration: 0, loop: null, missing: [], error: null };
+  // What React's useSyncExternalStore may read. Updated only in setSnap / the
+  // animation frame — never just because getSnapshot was called. A live
+  // getSnapshot() that allocates a new object whenever currentTime moves
+  // causes minified React error #185 (maximum update depth exceeded).
+  private published: EngineSnapshot = this.snap;
   private listeners = new Set<() => void>();
   private rafId: number | null = null;
   private origin = 0; // timeline position at the moment ctxClockOrigin was set
@@ -83,6 +88,8 @@ export class WebAudioEngine implements AudioEngine {
   private meterBufL: Float32Array | null = null;
   private meterBufR: Float32Array | null = null;
   private loadToken = 0;
+  /** D3: playback rate (pitch kept: stretched copies from the server) */
+  private rate = 1;
 
   constructor(deps?: AudioEngineDeps) {
     this.deps = resolveDeps(deps);
@@ -94,11 +101,19 @@ export class WebAudioEngine implements AudioEngine {
 
   private setSnap(patch: Partial<EngineSnapshot>) {
     this.snap = { ...this.snap, ...patch };
+    this.published = this.snap;
     this.emit();
   }
 
-  private cacheKey(clipId: string, audioPath: string | null | undefined): string {
-    return `${clipId}\0${audioPath ?? ''}`;
+  private cacheKey(clipId: string, audioPath: string | null | undefined, factor = 1): string {
+    const base = `${clipId}\0${audioPath ?? ''}`;
+    return Math.abs(factor - 1) < 1e-6 ? base : `${base}\0x${factor.toFixed(4)}`;
+  }
+
+  /** how much the clip's audio is stretched: its own export tempo (tempo view) × playback rate */
+  private stretchOf(c: { tempo?: number | null }): number {
+    const t = c.tempo && c.tempo > 0 ? c.tempo : 1;
+    return t * this.rate;
   }
 
   private ensureContext(): AudioContextLike {
@@ -165,7 +180,7 @@ export class WebAudioEngine implements AudioEngine {
       for (const c of tr.clips) {
         const cur = this.fx.get(c.id);
         this.fx.set(c.id, {
-          volume: c.volume ?? 1,
+          volume: c.muted ? 0 : (c.volume ?? 1),
           pan: c.pan ?? 0,
           fade_in_ms: c.fade_in_ms ?? 0,
           fade_out_ms: c.fade_out_ms ?? 0,
@@ -182,14 +197,17 @@ export class WebAudioEngine implements AudioEngine {
     const jobs: Promise<void>[] = [];
     for (const tr of this.tracks) {
       for (const c of tr.clips) {
-        const key = this.cacheKey(c.id, c.audio_path);
+        if (!c.audio_path && c.meta?.cue_id) continue; // pc7: SFX placeholder — an empty labelled block
+        const factor = this.stretchOf(c);
+        const key = this.cacheKey(c.id, c.audio_path, factor);
         wanted.add(key);
         const existing = this.cache.get(key);
         if (existing) {
           this.byClipId.set(c.id, existing);
           continue;
         }
-        const url = clipAudioUrl(project.projectId, c.id, c.audio_path ?? undefined);
+        let url = clipAudioUrl(project.projectId, c.id, c.audio_path ?? undefined);
+        if (Math.abs(factor - 1) >= 1e-6) url += `${url.includes('?') ? '&' : '?'}tempo=${factor.toFixed(4)}`;
         jobs.push(this.fetchClip(c.id, key, url, missing));
       }
     }
@@ -203,6 +221,23 @@ export class WebAudioEngine implements AudioEngine {
     const status: EngineStatus = this.playing ? 'playing' : 'ready';
     this.setSnap({ status, duration, missing: [...new Set(missing)], error: null });
     if (this.playing) this.reschedule(this.currentPosition(), true);
+  }
+
+  private clipById(clipId: string): TrackClip | undefined {
+    for (const t of this.tracks) {
+      const c = t.clips.find((x) => x.id === clipId);
+      if (c) return c;
+    }
+    return undefined;
+  }
+
+  private isPlaceholder(clipId: string): boolean {
+    const c = this.clipById(clipId);
+    return !!c && !c.audio_path && !!c.meta?.cue_id;
+  }
+
+  private isLoop(clipId: string): boolean {
+    return !!this.clipById(clipId)?.meta?.loop;
   }
 
   private async fetchClip(clipId: string, key: string, url: string, missing: string[]): Promise<void> {
@@ -261,7 +296,7 @@ export class WebAudioEngine implements AudioEngine {
       if (!entry.buffer || !this.project) continue;
       for (const tr of this.project.tracks) {
         const c = (tr.clips ?? []).find((x) => x.id === clipId);
-        if (c) d = Math.max(d, c.start_time + Math.max(c.duration, entry.buffer.duration));
+        if (c) d = Math.max(d, c.start_time + Math.max(c.duration, entry.buffer.duration * this.rate));
       }
     }
     return d;
@@ -269,7 +304,7 @@ export class WebAudioEngine implements AudioEngine {
 
   private currentPosition(): number {
     if (!this.ctx || !this.playing) return this.snap.position;
-    const pos = this.origin + (this.ctx.currentTime - this.ctxClockOrigin);
+    const pos = this.origin + (this.ctx.currentTime - this.ctxClockOrigin) * this.rate;
     return Math.max(0, pos);
   }
 
@@ -323,6 +358,7 @@ export class WebAudioEngine implements AudioEngine {
     const missing = new Set(this.snap.missing);
     for (const plan of planned) {
       if (missing.has(plan.clipId)) continue;
+      if (this.isPlaceholder(plan.clipId)) continue;
       const entry = this.byClipId.get(plan.clipId);
       if (!entry?.buffer) {
         missing.add(plan.clipId);
@@ -330,7 +366,10 @@ export class WebAudioEngine implements AudioEngine {
       }
       const track = this.tracks.find((t) => t.id === plan.trackId);
       if (!track) continue;
-      this.startPlanned(ctx, plan, entry.buffer, track, now + (soft ? fade : 0), plan.fades);
+      const r = this.rate;
+      const scaled = r === 1 ? plan : { ...plan, when: plan.when / r, offset: plan.offset / r, playDuration: plan.playDuration / r, duration: plan.duration / r };
+      const fades = r === 1 ? plan.fades : { ...plan.fades, fadeIn: plan.fades.fadeIn / r, fadeOut: plan.fades.fadeOut / r };
+      this.startPlanned(ctx, scaled, entry.buffer, track, now + (soft ? fade : 0), fades);
     }
     if (missing.size !== this.snap.missing.length) this.setSnap({ missing: [...missing] });
     this.scheduleDucking(ctx, from, now + (soft ? fade : 0));
@@ -386,8 +425,10 @@ export class WebAudioEngine implements AudioEngine {
     panner.connect(tnodes.gain);
 
     const maxOff = Math.max(0, buffer.duration - 1e-4);
-    const offset = Math.min(plan.offset, maxOff);
-    const dur = Math.min(plan.playDuration, Math.max(0, buffer.duration - offset));
+    const looping = this.isLoop(plan.clipId) && buffer.duration > 0.05;
+    if (looping) { source.loop = true; source.loopStart = 0; source.loopEnd = buffer.duration; }
+    const offset = looping ? plan.offset % buffer.duration : Math.min(plan.offset, maxOff);
+    const dur = looping ? plan.playDuration : Math.min(plan.playDuration, Math.max(0, buffer.duration - offset));
     try {
       source.start(when, offset, dur);
     } catch {
@@ -482,7 +523,7 @@ export class WebAudioEngine implements AudioEngine {
       for (let t = from; t <= end; t += step) {
         const val = this.currentDuck(t, spans, duckLin);
         if (last < 0 || Math.abs(val - last) > 0.002) {
-          g.linearRampToValueAtTime(val, now + (t - from));
+          g.linearRampToValueAtTime(val, now + (t - from) / this.rate);
           last = val;
         }
       }
@@ -552,6 +593,28 @@ export class WebAudioEngine implements AudioEngine {
     } else {
       this.setSnap({ position: s });
     }
+  }
+
+  getRate(): number {
+    return this.rate;
+  }
+
+  async setRate(rate: number): Promise<void> {
+    const r = Math.min(4, Math.max(0.25, Number(rate) || 1));
+    if (Math.abs(r - this.rate) < 1e-6) return;
+    const pos = this.currentPosition();
+    const wasPlaying = this.playing;
+    if (wasPlaying) {
+      // keep going from the same timeline point; the stretched buffers are fetched first
+      this.playing = false;
+      this.stopRaf();
+      this.stopSources();
+      this.snap = { ...this.snap, position: pos };
+    }
+    this.rate = r;
+    if (this.project) await this.load(this.project);
+    if (wasPlaying) await this.play(pos);
+    this.emit();
   }
 
   setLoop(range: { start: number; end: number } | null): void {
@@ -667,10 +730,19 @@ export class WebAudioEngine implements AudioEngine {
     return { l: peak(this.analyserL, this.meterBufL), r: peak(this.analyserR, this.meterBufR) };
   }
 
+  /** Imperative / tests: may refresh the clock. Not safe as a useSyncExternalStore getSnapshot. */
   getSnapshot(): EngineSnapshot {
-    // Must be referentially stable when nothing changed — useSyncExternalStore
-    // will loop if we allocate a new object on every call.
-    if (!this.playing) return this.snap;
+    this.refreshClock();
+    return this.snap;
+  }
+
+  /** Referentially stable between published frames — use this from React. */
+  getPublishedSnapshot(): EngineSnapshot {
+    return this.published;
+  }
+
+  private refreshClock(): void {
+    if (!this.playing) return;
     const pos = this.currentPosition();
     const loop = this.snap.loop;
     const end = loop ? loop.end : this.snap.duration;
@@ -689,10 +761,9 @@ export class WebAudioEngine implements AudioEngine {
         this.stopSources();
         this.snap = { ...this.snap, position: this.snap.duration, status: 'ready' };
       }
-      return this.snap;
+      return;
     }
     if (this.snap.position !== pos) this.snap = { ...this.snap, position: pos };
-    return this.snap;
   }
 
   subscribe(listener: () => void): () => void {
@@ -719,9 +790,12 @@ export class WebAudioEngine implements AudioEngine {
     const tick = () => {
       this.rafId = null;
       if (!this.playing) return;
-      this.getSnapshot();
-      this.emit();
-      this.rafId = this.deps.raf(tick);
+      this.refreshClock();
+      if (this.published !== this.snap) {
+        this.published = this.snap;
+        this.emit();
+      }
+      if (this.playing) this.rafId = this.deps.raf(tick);
     };
     this.rafId = this.deps.raf(tick);
   }

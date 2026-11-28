@@ -68,6 +68,10 @@ class SecretStore:
         return self._read(self.layout.runpod_key_path)
 
     def env_runpod_key(self) -> Optional[str]:
+        from localplaytts.tts.runpod_guard import offline
+
+        if offline():  # tests/e2e: an env key is never used
+            return None
         return (os.environ.get("RUNPOD_API_KEY") or "").strip() or None
 
     def get_runpod_key_source(self) -> Optional[str]:

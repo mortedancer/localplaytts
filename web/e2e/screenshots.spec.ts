@@ -83,7 +83,7 @@ test.describe('desktop 1440x900 screenshots', () => {
     await page.getByRole('button', { name: /Экспорт/ }).click();
     await expect(page.getByTestId('export-dialog')).toBeVisible();
     await expect(page.getByText('Включить аудио в ZIP')).toBeVisible();
-    await expect(page.getByText('Включить журнал xAI в ZIP')).toBeVisible();
+    await expect(page.getByText('Положить служебный журнал разметки')).toBeVisible();
     await snap(page, 'export.png');
   });
 

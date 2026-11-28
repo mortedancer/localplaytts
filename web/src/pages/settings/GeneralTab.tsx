@@ -100,11 +100,23 @@ export default function GeneralTab() {
           Детерминированный режим torch (по умолчанию выкл.; на torch 2.11 ломает клон — тогда реплика повторяется без него). Применяется сразу, без перезапуска API
         </label>
         <label className="check" style={{ marginTop: 6 }}>
+          <input type="checkbox" data-testid="qwen-warmup-on-start" checked={!!settings.qwen_warmup_on_start} onChange={(e) => void patchSettings({ qwen_warmup_on_start: e.target.checked })} />
+          Прогревать Qwen при запуске API (сразу занимает видеопамять; по умолчанию выкл. — модель загрузится при первой реплике Qwen)
+        </label>
+        <label className="check" style={{ marginTop: 6 }}>
           <input type="checkbox" data-testid="tts-validate-enabled" checked={settings.tts_validate_enabled !== false} onChange={(e) => void patchSettings({ tts_validate_enabled: e.target.checked })} />
           Проверять результат: слишком короткий, тихий или почти тишина → повтор, затем ошибка
         </label>
         <label style={{ display: 'block', marginTop: 6 }}>Повторов при браке
           <input className="field" type="number" min={0} max={5} data-testid="tts-retry-attempts" value={settings.tts_retry_attempts ?? 2} onChange={(e) => void patchSettings({ tts_retry_attempts: Math.max(0, Math.min(5, Number(e.target.value) || 0)) })} style={{ width: 80, marginLeft: 8 }} />
+        </label>
+        <label className="check" style={{ marginTop: 6 }}>
+          <input type="checkbox" data-testid="tts-short-line-check" checked={settings.tts_short_line_check !== false} onChange={(e) => void patchSettings({ tts_short_line_check: e.target.checked })} />
+          Короткие реплики («Да.», «Кир.», «М.»): пустая или обрезанная → повтор с другим seed
+        </label>
+        <label className="check" style={{ marginTop: 6 }}>
+          <input type="checkbox" data-testid="tts-short-line-context" checked={!!settings.tts_short_line_context} onChange={(e) => void patchSettings({ tts_short_line_context: e.target.checked })} />
+          Если не вышло — озвучить вместе с соседней фразой и вырезать своё слово (по словам распознавания, иначе по паузе). Дороже: синтез длиннее
         </label>
       </div>
 
@@ -112,13 +124,14 @@ export default function GeneralTab() {
         <b>Детектор «каши» (распознавание речи)</b>
         <label className="check" style={{ marginTop: 8 }}>
           <input type="checkbox" data-testid="garble-enabled" checked={Boolean(settings.tts_garble_check_enabled)} onChange={(e) => void patchSettings({ tts_garble_check_enabled: e.target.checked })} />
-          Проверять каждую реплику распознаванием (faster-whisper): «каша» → повтор, затем брак
+          Проверять, не испортилась ли озвучка — распознавать каждую реплику (faster-whisper): «каша» → повтор, затем отметка «брак?»
         </label>
+        <div className="muted" style={{ fontSize: 12, marginTop: 4 }} data-testid="garble-recheck-hint">Уже озвученную сцену можно проверить заново: редактор → «Перепроверить сцену».</div>
         {settings.tts_garble_check_enabled && (
           <>
             <div className={settings.tts_garble_asr_model ? 'warn' : 'err'} data-testid="garble-asr-estimate" style={{ marginTop: 6 }}>
               {settings.tts_garble_asr_model
-                ? `Время: ${garbleAsrEstimate(71, settings.tts_garble_asr_device || 'cpu')} (сцена на 71 реплику). Первая реплика после старта API ждёт загрузку модели (~20 с).`
+                ? `Время: ${garbleAsrEstimate(71, settings.tts_garble_asr_device || 'cpu')} (сцена 1 «До утра»). Первая реплика после старта API ждёт загрузку модели (~20 с).`
                 : 'Модель ASR не задана — работают только эвристики, озвученную «кашу» они не ловят. Укажите модель (например medium).'}
             </div>
             <label style={{ display: 'block', marginTop: 6 }}>Модель ASR

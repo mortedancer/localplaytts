@@ -1,6 +1,6 @@
 """Python 3.10 compatibility helpers.
 
-The development box may run 3.13, but the target PC is Python 3.10.11.
+The development box may run 3.13, but the maintainer's PC is Python 3.10.11.
 This package avoids 3.11+ stdlib APIs (tomllib, datetime.UTC, asyncio.timeout,
 enum.StrEnum, typing.Self, ExceptionGroup, typing.NotRequired).
 """

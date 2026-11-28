@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import XaiConfirmDialog from './XaiConfirmDialog';
+import XaiConfirmDialog, { scopeCountLine, scopeSummary } from './XaiConfirmDialog';
 import { estimateRequest } from '@/lib/xai-cost';
 import type { XaiSettings } from '@/types/models';
 
@@ -56,5 +56,54 @@ describe('XaiConfirmDialog', () => {
       />,
     );
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('xai_markup_scope: confirm dialog counts', () => {
+  it('shows the exact line count, scene title, and does not call a multi-part job a «сцена»', () => {
+    const estimate = {
+      ...estimateRequest({ chars: 12_450, mode: 'full', project_spent_usd: 0.42, project_budget_usd: 5, session_spent_usd: 0.07 }),
+      scope: 'scene' as const,
+      line_count: 119,
+      scene_count: 1,
+      scene_titles: ['Сцена 1 ПУДРА'],
+      breakdown: { dialogue: 90, stage_direction: 28, heading: 1 },
+      chunks: 2,
+    };
+    render(
+      <XaiConfirmDialog open estimate={estimate} settings={settings} onClose={() => undefined} onConfirm={() => undefined} />,
+    );
+    expect(screen.getByTestId('xai-confirm-scope-text')).toHaveTextContent('Сцена 1 ПУДРА');
+    expect(screen.getByTestId('xai-confirm-line-count').textContent).toMatch(/119 реплик/);
+    expect(screen.getByTestId('xai-confirm-line-count').textContent).toMatch(/диалогов 90/);
+    expect(screen.queryByTestId('xai-confirm-project-warn')).toBeNull();
+    expect(screen.getByText(/Текст разбит на/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Сцена длинная/);
+  });
+
+  it('warns that the whole project will be sent, with exact counts', () => {
+    const estimate = {
+      ...estimateRequest({ chars: 50_000, mode: 'full', project_spent_usd: 0, project_budget_usd: 5, session_spent_usd: 0 }),
+      scope: 'project' as const,
+      line_count: 950,
+      scene_count: 8,
+      scene_titles: ['До утра'],
+      breakdown: { dialogue: 746, stage_direction: 203, heading: 1 },
+      chunks: 12,
+    };
+    render(
+      <XaiConfirmDialog open estimate={estimate} settings={settings} onClose={() => undefined} onConfirm={() => undefined} />,
+    );
+    expect(screen.getByTestId('xai-confirm-scope-text').textContent).toMatch(/Весь проект/);
+    expect(screen.getByTestId('xai-confirm-line-count').textContent).toMatch(/950 реплик/);
+    expect(screen.getByTestId('xai-confirm-project-warn').textContent).toBe(
+      'Будут отправлены все 950 реплик во всех 8 сценах',
+    );
+  });
+
+  it('scopeSummary / scopeCountLine use Russian plurals', () => {
+    expect(scopeSummary({ scope: 'selection', line_count: 3 } as never)).toBe('Выбор, 3 реплики');
+    expect(scopeSummary({ scope: 'selection', line_count: 1 } as never)).toBe('Выбор, 1 реплика');
+    expect(scopeCountLine({ scope: 'project', line_count: 5, scene_count: 2 } as never)).toMatch(/5 реплик, 2 сцен/);
   });
 });

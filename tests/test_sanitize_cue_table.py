@@ -101,7 +101,7 @@ def test_diff_keeps_first_word_end_to_end(data_dir):
     with TestClient(app) as client:
         pid = client.post("/api/v1/projects", json={"name": "Отстань"}).json()["id"]
         client.post("/api/v1/projects/%s/import" % pid, data={"text": "Лопахин: Отстань. Надоел.\nДуняша: Слушаю. Иду.\n", "fmt": "txt"})
-        log = client.post("/api/v1/projects/%s/xai/requests" % pid, json={"mode": "full", "confirm": True}).json()
+        log = client.post("/api/v1/projects/%s/xai/requests" % pid, json={"scope": "project", "mode": "full", "confirm": True}).json()
         diff = log["result"]["diff"]
     by_text = {d["proposed"]: d for d in diff}
     assert "Отстань. Надоел." in by_text, diff

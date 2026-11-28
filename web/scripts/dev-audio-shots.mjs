@@ -3,7 +3,7 @@ import fs from 'node:fs';
 
 const WEB = process.env.WEB || 'http://127.0.0.1:4911';
 const API = process.env.API || 'http://127.0.0.1:4910';
-const OUT = process.env.OUT || 'shots/audio';
+const OUT = process.env.OUT || '/workspace/drama/ui_plan/after/audio';
 fs.mkdirSync(OUT, { recursive: true });
 
 const j = async (r) => { const t = await r.text(); if (!r.ok) throw new Error(r.status + ' ' + t); return JSON.parse(t); };

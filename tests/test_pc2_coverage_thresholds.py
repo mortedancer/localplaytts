@@ -35,14 +35,14 @@ def test_thresholds_include_pause_and_yo():
 
 def test_line_features_need_and_have():
     assert line_features("Без десяти́ час.")["stress"] is True
-    assert line_features("[тихо] Без десяти пять.")["stress"] is False
-    assert missing_features("[тихо] Без десяти пять.") == {"missing": ["stress"], "unstressed_words": ["десяти"]}
+    assert line_features("[тихо] Без десяти час.")["stress"] is False
+    assert missing_features("[тихо] Без десяти час.") == {"missing": ["stress"], "unstressed_words": ["десяти"]}
     f = line_features("[устало] Ещё не вре́мя... <break:500ms> Пойдём.")
     assert f["yo"] and f["pause"] and f["yo_needed"] and f["pause_needed"]
     m = missing_features("[устало] Еще не вре́мя... Пойдем.")
     assert set(m["missing"]) >= {"yo", "pause"} and m["yo_words"] == ["еще", "пойдем"]
     # No pause point / no ё-word -> nothing demanded.
-    one = line_features("[тихо] Соня́.")
+    one = line_features("[тихо] Кира́.")
     assert not one["pause_needed"] and not one["yo_needed"]
     # An ellipsis at the very end is not a pause point.
     assert not line_features("Что ты, Дуняша, такая...")["pause_needed"]
@@ -98,7 +98,7 @@ def test_full_prompt_demands_pauses_yo_and_every_word(data_dir):
     with _client(data_dir, MockTransport(_sparse_full_handler(calls))) as c:
         pid = c.post("/api/v1/projects", json={"name": "П"}).json()["id"]
         c.post("/api/v1/projects/%s/import" % pid, data={"text": SOURCE, "fmt": "txt"})
-        log = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"mode": "full", "confirm": True}).json()
+        log = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"scope": "project", "mode": "full", "confirm": True}).json()
     system = calls[0]["system"]
     for needle in ("EVERY word", "Без десяти́ час", "never е instead of ё", "Pauses are REQUIRED", "<break:300ms>"):
         assert needle in system, needle
@@ -115,7 +115,7 @@ def test_manual_expand_sends_todo_and_reaches_thresholds(data_dir):
     with _client(data_dir, MockTransport(_sparse_full_handler(calls))) as c:
         pid = c.post("/api/v1/projects", json={"name": "П"}).json()["id"]
         c.post("/api/v1/projects/%s/import" % pid, data={"text": SOURCE, "fmt": "txt"})
-        full = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"mode": "full", "confirm": True}).json()
+        full = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"scope": "project", "mode": "full", "confirm": True}).json()
         sparse = full["result"]["coverage"]["sparse_line_ids"]
         c.post("/api/v1/xai/requests/%s/accept" % full["id"], json={})
         exp = c.post("/api/v1/projects/%s/xai/requests" % pid,
@@ -138,7 +138,7 @@ def test_auto_expand_reaches_pause_and_yo_thresholds(data_dir):
     with _client(data_dir, MockTransport(_sparse_full_handler(calls)), xai_full_auto_expand=True) as c:
         pid = c.post("/api/v1/projects", json={"name": "П"}).json()["id"]
         c.post("/api/v1/projects/%s/import" % pid, data={"text": SOURCE, "fmt": "txt"})
-        log = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"mode": "full", "confirm": True}).json()
+        log = c.post("/api/v1/projects/%s/xai/requests" % pid, json={"scope": "project", "mode": "full", "confirm": True}).json()
     assert [x["mode"] for x in calls] == ["full", "expand"]
     res = log["result"]
     assert res["coverage_before_expand"]["pct"]["pause"] < DEFAULT_THRESHOLDS["pause"]

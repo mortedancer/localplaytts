@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { LINE_STATE_LABEL, readyCount, type LineState } from '@/api/production';
+import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import {
   cancelJob,
@@ -13,8 +15,13 @@ import {
   type EnrichedJob,
   type QueueState,
 } from '@/api/production';
+import { usePaidGenerate } from '@/lib/usePaidGenerate';
 import type { QueueLogEntry } from '@/types/models';
 import { AppShell, DefaultActions, EngineSideFooter } from '@/components/Chrome';
+import { formatRuTime } from '@/lib/dates';
+
+// pc-run-fixes-6: scope names in Russian (were line / scene / project)
+const SCOPE_RU: Record<string, string> = { line: 'реплика', scene: 'сцена', character: 'персонаж', project: 'вся пьеса' };
 import { IClock, IPlay, ICheck, IChip, IXmark, IRefresh, IPause } from '@/components/Icons';
 import { useAppState } from '@/store/AppState';
 import { formatRunpodUsd, getRunpodStatus, type RunpodStatus } from '@/api/runpod';
@@ -25,12 +32,24 @@ function jobProgressPct(j: EnrichedJob): number {
 }
 
 export default function Queue() {
+  const paidGen = usePaidGenerate();
   const { status } = useAppState();
   const [jobs, setJobs] = useState<EnrichedJob[]>([]);
   const [logs, setLogs] = useState<QueueLogEntry[]>([]);
   const [state, setState] = useState<QueueState>({ paused: false, active: 0, queued: 0 });
   const [level, setLevel] = useState('all');
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
+  const [openFailed, setOpenFailed] = useState<string | null>(null);
+
+  // do_utra #6: «готово 82 из 94, 12 с ошибкой» → re-voice only those 12
+  async function revoiceFailed(j: EnrichedJob) {
+    const ids = (j.failed_lines ?? []).map((f) => f.line_id);
+    if (!ids.length || !j.project_id) return;
+    const job = await paidGen.run(j.project_id, 'line', ids, true, true, `Переозвучить ${ids.length} реплик с ошибкой`);
+    if (!job) return;
+    setOpenFailed(null);
+    await reload();
+  }
   const [busy, setBusy] = useState<string | null>(null);
   const [runpod, setRunpod] = useState<RunpodStatus | null>(null);
 
@@ -49,13 +68,13 @@ export default function Queue() {
     setRunpod(rp && (rp.backend_active || rp.requests > 0) ? rp : null);
     setState(qs);
     const synthesized: QueueLogEntry[] = (qs.logs ?? []).map((l) => ({
-      time: String(l.time ?? '').slice(11, 19) || String(l.time ?? ''),
+      time: l.time ? formatRuTime(String(l.time)) : '—',
       level: (l.level as QueueLogEntry['level']) || 'INFO',
       message: String(l.message ?? ''),
     }));
     for (const j of rows) {
-      if (j.error) synthesized.push({ time: (j.finished_at || '').slice(11, 19) || '—', level: 'ERROR', message: `${j.id}: ${j.error}` });
-      else if (j.message) synthesized.push({ time: (j.finished_at || j.started_at || '').slice(11, 19) || '—', level: 'INFO', message: `${j.id}: ${j.message}` });
+      if (j.error) synthesized.push({ time: j.finished_at ? formatRuTime(j.finished_at) : '—', level: 'ERROR', message: `${j.id}: ${j.error}` });
+      else if (j.message) synthesized.push({ time: (j.finished_at || j.started_at) ? formatRuTime(String(j.finished_at || j.started_at)) : '—', level: 'INFO', message: `${j.id}: ${j.message}` });
     }
     setLogs(synthesized);
     void sys;
@@ -109,6 +128,7 @@ export default function Queue() {
       }
     >
       <div className="page" data-testid="queue-page">
+        {paidGen.dialog}
         <h1 style={{ marginBottom: 14 }}>Очередь генерации</h1>
         <div className="kpi-row">
           <div className="kpi" data-testid="kpi-active"><div className="muted"><IPlay size={13} /> Активных:</div><div className="n">{state.active}</div></div>
@@ -147,11 +167,35 @@ export default function Queue() {
                 : (j.started_at && j.finished_at
                   ? formatEta((Date.parse(j.finished_at) - Date.parse(j.started_at)) / 1000)
                   : null);
-              return (
+              return [
                 <tr key={j.id} className={st === 'generating' ? 'active-row' : ''} data-testid={`job-${j.id}`} data-status={st}>
                   <td>#{j.id.slice(0, 8)}</td>
                   <td>{j.project_name || j.project_id}</td>
-                  <td><span className="tag">{j.scope}</span>{typeof j.done_count === 'number' && <span className="muted"> {j.done_count}/{j.total_count}</span>}</td>
+                  <td>
+                    <span className="tag" title={j.scope}>{SCOPE_RU[String(j.scope)] ?? j.scope}</span>{typeof j.done_count === 'number' && <span className="muted"> {j.done_count}/{j.total_count}</span>}
+                    {j.line_states && Object.keys(j.line_states).length > 0 && (() => {
+                      // pc8: «N из M готово» + how many lines are in each state right now
+                      const rc = readyCount(j.line_states);
+                      const counts: Partial<Record<LineState, number>> = {};
+                      for (const v of Object.values(j.line_states)) counts[v] = (counts[v] || 0) + 1;
+                      return (
+                        <div className="job-line-states" data-testid={`job-states-${j.id}`}>
+                          <b>{rc.ready} из {rc.total} готово</b>
+                          {(Object.keys(counts) as LineState[]).filter((k) => k !== 'ready').map((k) => (
+                            <span key={k} className={`line-state-badge st-${k}`}>{LINE_STATE_LABEL[k]}: {counts[k]}</span>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                    {(j.failed_lines?.length ?? 0) > 0 && !jobIsActive(j.status) && (
+                      <div className="job-failed-sum" data-testid={`job-failed-sum-${j.id}`}>
+                        готово {Math.max(0, (j.total_count ?? 0) - j.failed_lines!.length)} из {j.total_count ?? '?'}, {j.failed_lines!.length} с ошибкой{' '}
+                        <button type="button" className="link-btn" onClick={() => setOpenFailed((o) => (o === j.id ? null : j.id))} data-testid={`job-failed-toggle-${j.id}`}>
+                          {openFailed === j.id ? 'скрыть' : 'какие?'}
+                        </button>
+                      </div>
+                    )}
+                  </td>
                   <td style={{ minWidth: 120 }}>
                     <div className={'progress ' + (st === 'generating' ? 'busy' : '')}><i style={{ width: `${progress}%` }} /></div>
                     <span className="muted">{progress}%</span>
@@ -167,9 +211,29 @@ export default function Queue() {
                     {j.error && (
                       <button className="btn sm" type="button" data-testid={`job-error-${j.id}`} onClick={() => setErrorDetail(j.error)}>Детали ошибки</button>
                     )}
+                    {(j.failed_lines?.length ?? 0) > 0 && !jobIsActive(j.status) && (
+                      <button className="btn sm primary" type="button" data-testid={`job-revoice-failed-${j.id}`} onClick={() => void revoiceFailed(j)} title="Озвучить заново только реплики с ошибкой (каждый повтор берёт новый seed)">
+                        <IRefresh size={12} /> Переозвучить неудачные ({j.failed_lines!.length})
+                      </button>
+                    )}
                   </td>
-                </tr>
-              );
+                </tr>,
+                openFailed === j.id && (j.failed_lines?.length ?? 0) > 0 ? (
+                  <tr key={j.id + '-failed'} className="job-failed-row" data-testid={`job-failed-list-${j.id}`}>
+                    <td colSpan={7}>
+                      <ul className="job-failed-list">
+                        {j.failed_lines!.map((f) => (
+                          <li key={f.line_id}>
+                            <span className={'badge ' + (f.kind === 'quality' ? 'warn' : 'err')}>{f.kind === 'quality' ? 'брак' : 'ошибка'}</span>{' '}
+                            <Link to={`/project/${j.project_id}?line=${f.line_id}`} data-testid={`job-failed-line-${f.line_id}`}>реплика {f.line_id.slice(0, 8)}</Link>
+                            <span className="muted"> — {f.message.split('\n')[0].slice(0, 160)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
+                  </tr>
+                ) : null,
+              ];
             })}
             {jobs.length === 0 && (
               <tr><td colSpan={7} className="muted">Очередь пуста</td></tr>
@@ -232,6 +296,7 @@ function Status({ s }: { s: string }) {
     generating: ['Генерация', 'badge busy'],
     queued: ['В очереди', 'badge'],
     done: ['Готово', 'badge ok'],
+    partial: ['Частично', 'badge warn'],
     error: ['Ошибка', 'badge'],
     cancelled: ['Отменено', 'badge'],
   };

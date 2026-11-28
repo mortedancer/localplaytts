@@ -26,6 +26,7 @@ from localplaytts.tts.runpod_fish import (
     MockRunpodTransport, RunpodFatalError, RunpodFishError, RunpodFishTTS, RunpodSpendLimitError,
     SpendLedger, UrllibTransport, transport_from_env,
 )
+from paidgen import confirmed_generate  # pc8: paid runs are confirmed (estimate → token)
 
 KEY = "rp_TEST_KEY_never_shown_123"
 
@@ -80,9 +81,9 @@ def test_pause_tags(ms, tag):
 
 
 def test_split_mode_gives_exact_silence():
-    p = to_drama3("Соня. Ты в порядке? <break:1500ms> Отвечай! <break:200ms> Ну?", break_mode="split")
+    p = to_drama3("Кира. Ты в порядке? <break:1500ms> Отвечай! <break:200ms> Ну?", break_mode="split")
     assert [x["silence_after_ms"] for x in p] == [1500, 0]
-    assert p[0]["text"] == "Соня. Ты в порядке?"          # the vocative stays
+    assert p[0]["text"] == "Кира. Ты в порядке?"          # the vocative stays
     assert p[1]["text"] == "Отвечай! [short pause] Ну?"
 
 
@@ -134,25 +135,30 @@ def test_generate_payload_cost_and_audio(tmp_path):
     be = _backend(tmp_path, tr, runpod_fish_boot_overhead_s=15)
     ref = _wav(tmp_path / "ref.wav")
     be.begin_job("p1", "job1")
-    res = be.generate(TTSRequest(text="[тихо] Соня. Ты в порядке?", seed=42, temperature=1.7, top_p=0.9,
+    res = be.generate(TTSRequest(text="[тихо] Кира. Ты в порядке?", seed=42, temperature=1.7, top_p=0.9,
                                  reference_audio=ref, reference_transcript="Это мой голос.", sample_rate=24000),
                       tmp_path / "out.wav")
     run = [c for c in tr.calls if c["url"].endswith("/run")][0]
-    assert run["url"] == "https://api.runpod.ai/v2/abc123xyz/run" and run["auth"]
+    # hard guard (conftest: LOCALPLAYTTS_RUNPOD_OFFLINE=1): the base is forced to localhost
+    assert run["url"] == "http://127.0.0.1:9/v2/abc123xyz/run" and run["auth"]
     inp = run["body"]["input"]
-    assert inp["text"] == "[тихо] Соня. Ты в порядке?" and inp["format"] == "wav" and inp["seed"] == 42
+    assert inp["text"] == "[тихо] Кира. Ты в порядке?" and inp["format"] == "wav" and inp["seed"] == 42
     assert inp["temperature"] == 1.0 and inp["top_p"] == 0.9            # clamped to the worker range
     assert base64.b64decode(inp["reference_audio"][0]) == ref.read_bytes()
     assert inp["reference_text"] == ["Это мой голос."]
     assert run["body"]["policy"]["executionTimeout"] == 600_000          # budget allows the full timeout
-    # money: executionTime (+ boot overhead on a cold worker) x price
+    # money: executionTime + the cold boot the WORKER reported (pc-run-fixes-10 D2: server_load_s /
+    # delayTime of the cold request; the 15 s setting is only the fallback when the worker is silent)
     exec_s = (400 + 50 * len(inp["text"]) + 100_000) / 1000.0
-    assert res.meta["gpu_s"] == pytest.approx(exec_s + 15, abs=1e-3)
-    assert res.meta["usd"] == pytest.approx((exec_s + 15) * 0.00034, abs=1e-6) and res.meta["cold_start"]
+    boot = 100.0  # the mock worker reports server_load_s = 100 s for this cold start
+    assert res.meta["gpu_s"] == pytest.approx(exec_s + boot, abs=1e-3)
+    assert res.meta["usd"] == pytest.approx((exec_s + boot) * 0.00034, abs=1e-6) and res.meta["cold_start"]
+    assert be.tickets.get(res.meta["ticket_id"])["usd_source"] == "worker"
     samples, rate = read_pcm16_mono(res.path)
     assert rate == 24000 and len(samples) > 0                            # 44.1 kHz -> project rate
     entry = be.end_job("job1")
-    assert entry["usd"] == pytest.approx((exec_s + 15 + 5) * 0.00034, abs=1e-5)  # + idle timeout
+    # + idle timeout (pc-run-fixes-10 D1: no RunPod GraphQL here → the setting, default 60 s)
+    assert entry["usd"] == pytest.approx((exec_s + boot + 60) * 0.00034, abs=1e-5)
     assert entry["requests"] == 1 and entry["project_id"] == "p1"
     saved = (tmp_path / "runpod_spend.json").read_text(encoding="utf-8")
     assert KEY not in saved and json.loads(saved)["jobs"]["job1"]["requests"] == 1
@@ -225,12 +231,29 @@ def test_no_blind_retry_on_network_error(tmp_path):
             raise ConnectionError("down")
 
     be = _backend(tmp_path, Down())
-    with pytest.raises(RunpodFishError, match="недоступен"):
+    # pc-run-fixes-10 A2: a dropped connection on /run = outcome unknown (RunPod may have taken
+    # the job) — ticket submit_unknown, «могли списать», never re-sent
+    with pytest.raises(RunpodFishError, match="могло быть принято и оплачено"):
         be.generate(TTSRequest(text="x"), tmp_path / "o.wav")
     assert Down.calls == 1
+    assert [t["status"] for t in be.tickets.list()] == ["submit_unknown"]
+
+    class Refused:
+        calls = 0
+
+        def request(self, *a, **k):
+            Refused.calls += 1
+            raise ConnectionRefusedError("refused")
+
+    be = _backend(tmp_path, Refused())
+    with pytest.raises(RunpodFishError, match="недоступен"):   # certainly not sent: not «могли списать»
+        be.generate(TTSRequest(text="x"), tmp_path / "o.wav")
+    assert Refused.calls == 1 and [t["status"] for t in be.tickets.list()] == ["rejected"]
 
 
 def test_transport_from_env(monkeypatch):
+    # selection logic only (constructing a transport makes no call); offline is restored after
+    monkeypatch.delenv("LOCALPLAYTTS_RUNPOD_OFFLINE")
     monkeypatch.setenv("LOCALPLAYTTS_RUNPOD_TRANSPORT", "mock")
     assert isinstance(transport_from_env(), MockRunpodTransport)
     monkeypatch.delenv("LOCALPLAYTTS_RUNPOD_TRANSPORT")
@@ -271,6 +294,7 @@ def test_runpod_key_api_never_returns_the_key(plain_client, data_dir):
 
 
 def test_runpod_key_from_env(plain_client, monkeypatch):
+    monkeypatch.delenv("LOCALPLAYTTS_RUNPOD_OFFLINE")  # only reads the env key, no call
     monkeypatch.setenv("RUNPOD_API_KEY", KEY)
     st = plain_client.get("/api/v1/settings/runpod-key/status").json()
     assert st["has_key"] and st["source"] == "env" and KEY not in json.dumps(st)
@@ -318,9 +342,9 @@ def _rp_client(data_dir, transport, **settings):
     return TestClient(app), be
 
 
-SCRIPT = ("Соня: [тревожно] Астров, ты здесь?\n"
-          "Астров: Соня. Ты в порядке? <break:600ms> <emphasis>Отвечай</emphasis>.\n"
-          "Соня: Да... наверное.\n")
+SCRIPT = ("Кира: [тревожно] Фёдор, ты здесь?\n"
+          "Фёдор: Кира. Ты в порядке? <break:600ms> <emphasis>Отвечай</emphasis>.\n"
+          "Кира: Да... наверное.\n")
 
 
 def _project(c):
@@ -335,13 +359,13 @@ def test_queue_generates_with_drama3_text_and_counts_money(data_dir):
     client, be = _rp_client(data_dir, tr)
     with client as c:
         pid, lines = _project(c)
-        job = c.post("/api/v1/projects/%s/generate" % pid, json={"scope": "project"}).json()
+        job = confirmed_generate(c, pid, {"scope": "project"}).json()
         done = _wait(c, job["id"])
         assert done["status"] == "done", done
         assert "Runpod ≈ $" in done["message"]
         texts = [x["body"]["input"]["text"] for x in tr.calls if x["url"].endswith("/run")]
         assert any(t.startswith("[тревожно]") for t in texts)
-        assert any("Соня. Ты в порядке? [pause] <emphasis>Отвечай</emphasis>." in t for t in texts)
+        assert any("Кира. Ты в порядке? [pause] <emphasis>Отвечай</emphasis>." in t for t in texts)
         assert any("…" in t for t in texts)
         lines = c.get("/api/v1/projects/%s/lines" % pid).json()
         assert all(l["status"] == "ready" and l["audio_path"] for l in lines if l["line_type"] == "dialogue")
@@ -358,23 +382,30 @@ def test_queue_generates_with_drama3_text_and_counts_money(data_dir):
 def test_queue_stops_at_the_hard_limit(data_dir):
     tr = MockRunpodTransport(exec_ms_per_char=40)
     # first request fits (warm estimate is tiny), the second does not
-    client, be = _rp_client(data_dir, tr, runpod_fish_job_limit_usd=0.0021, runpod_fish_cold_start_s=0,
+    client, be = _rp_client(data_dir, tr, runpod_fish_job_limit_usd=0.001, runpod_fish_cold_start_s=0,
                             runpod_fish_boot_overhead_s=0, runpod_fish_est_gpu_s_per_char=0.01,
                             runpod_fish_gpu_price_usd_per_s=0.00034)  # the stop position below depends on it
     with client as c:
         pid, lines = _project(c)
-        job = c.post("/api/v1/projects/%s/generate" % pid, json={"scope": "project"}).json()
+        job = confirmed_generate(c, pid, {"scope": "project"}).json()
         done = _wait(c, job["id"])
-        assert done["status"] == "error" and "Лимит расхода Runpod" in done["error"], done
+        # pc-run-fixes-8: a limit stop is «partial» (not «error»); the lines left are «не
+        # отправлено (лимит)», not «ошибка синтеза»
+        assert done["status"] == "partial" and "Лимит расхода Runpod" in done["error"], done
         runs = [x for x in tr.calls if x["url"].endswith("/run")]
-        assert 1 <= len(runs) < 3
+        assert len(runs) == 1   # pc8: estimates are reserved before /run (lines go out together)
         after = c.get("/api/v1/projects/%s/lines" % pid).json()
-        stop = [k for k, l in enumerate(after) if "Лимит расхода" in ((l.get("params") or {}).get("tts_error") or "")]
-        assert len(stop) == 1, [(l["status"], (l.get("params") or {}).get("tts_error")) for l in after]
-        assert all(l["status"] == "ready" for l in after[:stop[0]])
-        assert all("не синтезировано" in ((l.get("params") or {}).get("tts_error") or "") for l in after[stop[0] + 1:])
+        dlg = [l for l in after if l["line_type"] == "dialogue"]
+        pending = [l for l in dlg if (l.get("params") or {}).get("tts_pending") == "limit"]
+        ready = [l for l in dlg if l["status"] == "ready"]
+        assert len(ready) == len(runs) and len(pending) == len(dlg) - len(runs)
+        assert all(l["status"] != "error" for l in pending)
+        info = done["limit_info"]
+        assert info["done"] == len(runs) and info["total"] == len(dlg) and info["remaining"] == len(pending)
         spent = c.get("/api/v1/runpod/status").json()["jobs"][job["id"]]["usd"]
-        assert spent <= 0.0021 + 5 * 0.00034 + 1e-9   # limit + the idle tail (billed after the last request)
+        # limit + the idle tail (billed after the last request); pc-run-fixes-10 D1: the idle
+        # fallback is RunPod's default 60 s (the endpoint's real value is read via GraphQL)
+        assert spent <= 0.001 + 60 * 0.00034 + 1e-9
 
 
 def test_queue_clone_reference_and_fatal_stop(data_dir):
@@ -383,18 +414,18 @@ def test_queue_clone_reference_and_fatal_stop(data_dir):
     with client as c:
         pid, lines = _project(c)
         chars = c.get("/api/v1/projects/%s/characters" % pid).json()
-        sonya = [ch for ch in chars if ch["name"] == "Соня"][0]
-        ref_rel = "audio/reference/%s.wav" % sonya["id"]
+        kira = [ch for ch in chars if ch["name"] == "Кира"][0]
+        ref_rel = "audio/reference/%s.wav" % kira["id"]
         ref = data_dir / "projects" / pid / ref_rel
         ref.parent.mkdir(parents=True, exist_ok=True)
         _wav(ref)
-        vp = dict(sonya.get("voice_profile") or {}, reference_audio_path=ref_rel, mode="clone",
-                  reference_transcript="Привет, это Соня.")
-        assert c.patch("/api/v1/projects/%s/characters/%s" % (pid, sonya["id"]), json={"voice_profile": vp}).status_code == 200
-        job = c.post("/api/v1/projects/%s/generate" % pid, json={"scope": "project"}).json()
+        vp = dict(kira.get("voice_profile") or {}, reference_audio_path=ref_rel, mode="clone",
+                  reference_transcript="Привет, это Кира.")
+        assert c.patch("/api/v1/projects/%s/characters/%s" % (pid, kira["id"]), json={"voice_profile": vp}).status_code == 200
+        job = confirmed_generate(c, pid, {"scope": "project"}).json()
         done = _wait(c, job["id"])
         runs = [x["body"]["input"] for x in tr.calls if x["url"].endswith("/run")]
-        sonya_runs = [r for r in runs if "reference_audio" in r]
-        assert sonya_runs and sonya_runs[0]["reference_text"] == ["Привет, это Соня."]
-        assert base64.b64decode(sonya_runs[0]["reference_audio"][0]) == ref.read_bytes()
+        kira_runs = [r for r in runs if "reference_audio" in r]
+        assert kira_runs and kira_runs[0]["reference_text"] == ["Привет, это Кира."]
+        assert base64.b64decode(kira_runs[0]["reference_audio"][0]) == ref.read_bytes()
         assert done["status"] == "error" and "WEIGHTS_MISSING" in done["error"]

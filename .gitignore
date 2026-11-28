@@ -35,9 +35,26 @@ secrets/
 # Do not ignore docs/openapi.json, screenmok, or source
 
 # Frontend
-web/node_modules
+web/node_modules/
 web/dist/
 web/playwright-report/
 web/test-results/
 web/.vite/
-!.env.example
+
+
+# Never commit: local data, secrets, models, audio, DB dumps, personal assets
+/data/
+/secrets/
+xai_key
+*.safetensors
+*.ckpt
+*.pt
+*.bin
+*.onnx
+models/
+*.ogg
+*.m4a
+*.aiff
+*.db
+screenmok/
+shots/

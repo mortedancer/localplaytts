@@ -68,7 +68,7 @@ def test_expand_builds_prompt_and_diff(data_dir):
         pid, lines = _imported(client)
         res = client.post(
             "/api/v1/projects/%s/xai/requests" % pid,
-            json={"mode": "expand", "confirm": True},
+            json={"scope": "project", "mode": "expand", "confirm": True},
         )
         assert res.status_code == 200, res.text
         log = res.json()
@@ -104,7 +104,7 @@ def test_accept_partial_applies_only_selected_lines(data_dir):
         pid, lines = _imported(client)
         sent = client.post(
             "/api/v1/projects/%s/xai/requests" % pid,
-            json={"mode": "emotion", "confirm": True},
+            json={"scope": "project", "mode": "emotion", "confirm": True},
         )
         assert sent.status_code == 200, sent.text
         req_id = sent.json()["id"]
@@ -147,7 +147,7 @@ def test_full_mode_applies_character_change(data_dir):
         assert lines[0]["character_id"] != lines[1]["character_id"]
         sent = client.post(
             "/api/v1/projects/%s/xai/requests" % pid,
-            json={"mode": "full", "confirm": True},
+            json={"scope": "project", "mode": "full", "confirm": True},
         )
         assert sent.status_code == 200, sent.text
         diff = sent.json()["result"]["diff"]
@@ -156,7 +156,7 @@ def test_full_mode_applies_character_change(data_dir):
         assert first_item["character_id"] == lines[1]["character_id"]
         acc = client.post(
             "/api/v1/xai/requests/%s/accept" % sent.json()["id"],
-            json={"mode": "all"},
+            json={"scope": "project", "mode": "all"},
         )
         assert acc.status_code == 200, acc.text
         updated = client.get("/api/v1/projects/%s/lines/%s" % (pid, lines[0]["id"])).json()
@@ -176,11 +176,11 @@ def test_invalid_json_from_model_sets_error_status(data_dir):
         pid, _ = _imported(client)
         sent = client.post(
             "/api/v1/projects/%s/xai/requests" % pid,
-            json={"mode": "expand", "confirm": True},
+            json={"scope": "project", "mode": "expand", "confirm": True},
         )
         assert sent.status_code == 200, sent.text
         log = sent.json()
-        assert log["status"] == "error"
+        assert log["status"] == "parse_error"  # pc9: raw saved, «Разобрать заново» without paying
         assert "JSON" in (log.get("error") or "") or "json" in (log.get("error") or "").lower()
         # service must not crash; lines stay untouched
         lines = client.get("/api/v1/projects/%s/lines" % pid).json()
@@ -236,7 +236,7 @@ def test_env_mock_transport_flag(data_dir, monkeypatch):
         pid, lines = _imported(client)
         sent = client.post(
             "/api/v1/projects/%s/xai/requests" % pid,
-            json={"mode": "expand", "confirm": True},
+            json={"scope": "project", "mode": "expand", "confirm": True},
         )
         assert sent.status_code == 200, sent.text
         log = sent.json()
@@ -289,10 +289,10 @@ def test_expand_split_flag_default_off_does_not_split(data_dir):
         before = client.get("/api/v1/projects/%s/lines" % pid).json()
         sent = client.post(
             "/api/v1/projects/%s/xai/requests" % pid,
-            json={"mode": "expand", "confirm": True},
+            json={"scope": "project", "mode": "expand", "confirm": True},
         )
         assert sent.status_code == 200, sent.text
-        client.post("/api/v1/xai/requests/%s/accept" % sent.json()["id"], json={"mode": "all"})
+        client.post("/api/v1/xai/requests/%s/accept" % sent.json()["id"], json={"scope": "project", "mode": "all"})
         after = client.get("/api/v1/projects/%s/lines" % pid).json()
         # Flag off: splits in the model output are ignored, line count stays the same.
         assert len(after) == len(before)

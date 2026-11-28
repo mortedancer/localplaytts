@@ -47,15 +47,20 @@ def client(data_dir):
 def test_project_estimate_within_25_percent(client, mode):
     pid = client.post("/api/v1/projects", json={"name": "Калибровка"}).json()["id"]
     client.post("/api/v1/projects/%s/import" % pid, data={"text": SOURCE, "fmt": "txt"})
-    est = client.post("/api/v1/projects/%s/xai/estimate" % pid, json={"mode": mode}).json()
+    est = client.post("/api/v1/projects/%s/xai/estimate" % pid, json={"scope": "project", "mode": mode}).json()
     live = LIVE[mode]
     assert est["estimate_method"] == "payload"
     assert abs(est["est_cost_usd"] - live["cost"]) / live["cost"] <= 0.25, est
     # #5 made the «full» system prompt ~300 tokens longer than in the live run, and
     # pc-run-fixes-2 #5 (required pauses/ё/every word) ~150 more: the estimate counts the
     # real, longer prompt, the live point predates it.
-    prompt_tol = 0.20 if mode == "full" else 0.10
-    assert abs(est["est_tokens_in"] - live["prompt"]) / live["prompt"] <= prompt_tol, est
+    # pc-run-fixes-9 §2.6: unmarked lines no longer carry a duplicate marked_text, so the prompt
+    # is ~25 % smaller than in the live run (which sent the text twice); the answer (and so the
+    # completion estimate and the price) is unchanged.
+    # xai_markup_scope inverted the «full» contract (cues stay in marked_text) and added a few
+    # dozen system-prompt tokens; the ratio sits just over the old 0.95 cap (~0.952).
+    ratio = est["est_tokens_in"] / live["prompt"]
+    assert 0.65 <= ratio <= (0.97 if mode == "full" else 0.85), est
     assert abs(est["est_tokens_out"] - live["completion"]) / live["completion"] <= 0.25, est
 
 
@@ -71,6 +76,6 @@ def test_wizard_preview_estimate_within_25_percent(client):
 def test_preview_estimate_matches_project_estimate(client):
     pid = client.post("/api/v1/projects", json={"name": "Сверка"}).json()["id"]
     client.post("/api/v1/projects/%s/import" % pid, data={"text": SOURCE, "fmt": "txt"})
-    proj = client.post("/api/v1/projects/%s/xai/estimate" % pid, json={"mode": "format-only"}).json()
+    proj = client.post("/api/v1/projects/%s/xai/estimate" % pid, json={"scope": "project", "mode": "format-only"}).json()
     prev = client.post("/api/v1/xai/estimate-preview", json={"mode": "format-only", "text": SOURCE}).json()
     assert abs(proj["est_tokens_in"] - prev["est_tokens_in"]) <= 5

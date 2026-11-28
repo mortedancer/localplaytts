@@ -152,7 +152,8 @@ def _plain_identity(text: str) -> str:
     out, _ = extract_parentheticals(out)
     out, _, _ = _rewrite_invented_tags(out)
     out = strip_markup_tokens(out)
-    out = yo_to_ye(strip_stress(out))
+    from localplaytts.xai.protect import fold_latin_acutes
+    out = yo_to_ye(strip_stress(fold_latin_acutes(out)))
     return collapse_ws(out)
 
 
@@ -186,7 +187,7 @@ def _own_names(
     """Names that can be the line's OWN cue: the speaker and their aliases.
 
     pc-run-fixes-2 #2: another character's name at the start is usually a vocative
-    («Соня. Ты в порядке?» said by Астров). Without a known speaker every known name
+    («Кира. Ты в порядке?» said by Фёдор). Without a known speaker every known name
     counts (legacy behaviour).
     """
     if not character and not speaker_aliases:
@@ -261,8 +262,8 @@ def _split_cue(
     orig_words = _words(_plain_identity(orig_spoken))
     if key and key in orig_words:
         # The phrase is part of the original spoken text: never a cue. This is also
-        # how a vocative is told apart (pc-run-fixes-2 #2): «Соня. Ты в порядке?» said
-        # by Астров keeps «Соня» because the original starts with it.
+        # how a vocative is told apart (pc-run-fixes-2 #2): «Кира. Ты в порядке?» said
+        # by Фёдор keeps «Кира» because the original starts with it.
         return None, None, raw
     if key and key in _allowed_names(None, known_names):
         # Another character's name that is NOT in the original: the model prepended a
@@ -415,6 +416,11 @@ def sanitize_marked_line(
 
     spoken, paren_notes = extract_parentheticals(rewritten)
     notes.extend(paren_notes)
+    from localplaytts.xai.protect import (
+        is_non_speech, is_placeholder, rewrite_latin_acutes, speech_after_instruct,
+        restore_non_speech_text,
+    )
+    spoken = rewrite_latin_acutes(spoken)
     spoken = collapse_ws(spoken)
     # pc-run-fixes-3 #5: wrong stress on frequent words («Это́» → «Э́то»), none on
     # one-syllable words. Letters are untouched, so the wording check below is unaffected.
@@ -444,11 +450,22 @@ def sanitize_marked_line(
     ))
 
     text_changed = bool(identity_old) and identity_new != identity_old
-    # A pure stage-direction line moves the original wording into stage_note
-    # and leaves marked_text empty — that is not a wording change.
-    if text_changed and not identity_new and notes:
-        note_id = collapse_ws(yo_to_ye(strip_stress(" ".join(notes))))
-        if note_id == identity_old:
+    # Non-speech / ЗВУК: keep the original cue on the line. Empty marked_text,
+    # a placeholder, or a typo'd stage_note is not an applyable change.
+    if is_non_speech(line_type, original_text) or is_non_speech(resolved_type, original_text) or is_placeholder(spoken):
+        spoken = restore_non_speech_text(original_text, spoken, stage_note, line_type or resolved_type)
+        if (line_type or "").lower() == "heading":
+            resolved_type = "heading"
+        elif is_non_speech(line_type, original_text):
+            resolved_type = normalize_line_type(line_type, resolved_type)
+        identity_new = _plain_identity(spoken)
+        text_changed = False
+    elif not identity_new:
+        # Dialogue wiped (often after the model dropped instruct and the speech with it).
+        speech = speech_after_instruct(original_text)
+        if speech:
+            spoken = rewrite_latin_acutes(speech)
+            identity_new = _plain_identity(spoken)
             text_changed = False
     rejected = text_changed
     if text_changed:
@@ -473,7 +490,8 @@ MARKUP_CONTRACT_PROMPT = """
 Markup contract (mandatory):
 - Input lines are either JSON {id, character, original_text, marked_text} or `id<TAB>text`. Return every line with the same `id` (required).
 - Fields: id (required), character (name or null), line_type (`dialogue` | `stage` | `pause`), marked_text, optional stage_note.
-- marked_text is ONLY spoken text: do NOT include the character name cue (`Имя.` / `Имя (ремарка).`) and do NOT include parenthesized stage directions. Put directions in stage_note; set line_type=stage when the line is a remark with no speech.
+- Non-speech lines (`line_type=stage`, headings, and any text with `ЗВУК:`) must be returned UNCHANGED: marked_text is the visible cue itself (the original wording). Do not empty them, do not typo them, and do not move the only copy into stage_note. Placeholders such as ⟦SFX:id⟧ must be returned as-is (the app restores the original).
+- For dialogue, marked_text is spoken text: do NOT include the character name cue (`Имя.` / `Имя (ремарка).`). Parenthesized remarks in a dialogue line may be omitted. `instruct: «…»` comments may be dropped, but the speech that follows must remain.
 - Allowed markup only, from the app grammar: `[эмоция по-русски]` (1–3 words, no colon), `instruct: «…»`, `<break:400ms>`, `<rate:0.9>`, `<emphasis>…</emphasis>`, `<whisper>…</whisper>`, stress as combining acute U+0301 after the vowel (за́мок).
 - Forbidden: invented tags such as `[emotion: anxious]`, `[pause: short]`, `[rate: moderate]`, `[stage_direction: …]`. Never invent new tag syntax.
 - Do not change words. You may add stress marks and restore ё. After removing U+0301 and normalizing ё→е the wording must equal the original spoken text. Do not typo, paraphrase, or replace words.

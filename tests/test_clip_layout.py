@@ -193,7 +193,7 @@ def test_duration_change_ripples_following_clips(client):
 
 # ----- live xAI fixture (Вишнёвый сад, 20 lines, 264 s of CustomVoice audio) -----
 
-FIXTURE_DIR = Path(__file__).parent / "fixtures"  # the WAVs from the live run are not published
+FIXTURE_DIR = Path("/workspace/drama/xai_live")
 FIXTURE_JSON = FIXTURE_DIR / "xai_full_vishnevy_sad_fixture.json"
 SOURCE_TXT = FIXTURE_DIR / "source_vishnevy_sad_fragment.txt"
 CUSTOMVOICE_WAVS = FIXTURE_DIR / "lines_customvoice"
@@ -269,7 +269,7 @@ def _assert_packed(clips: list, *, min_total: float, expected_order: list):
 def test_fixture_vishnevy_sad_zero_overlaps_and_length(client):
     pytest.importorskip("wave")
     if not FIXTURE_JSON.is_file() or not SOURCE_TXT.is_file() or not CUSTOMVOICE_WAVS.is_dir():
-        pytest.skip("live-run CustomVoice WAVs are not in the repo (tests/fixtures/lines_customvoice)")
+        pytest.skip("xAI live fixture is not present at /workspace/drama/xai_live")
     rows = _load_fixture_rows()
     assert len(rows) == 20
     assert all(r["duration"] and r["duration"] > 0 for r in rows)

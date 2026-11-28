@@ -133,7 +133,7 @@ def test_default_is_off_and_clone_works(env):
     app, _ = _app(env)
     with TestClient(app) as client:
         assert client.get("/api/v1/settings").json()["qwen_deterministic"] is False
-        pid = _project(client, env, "Соня: Слушаю тебя.\nАстров: Иди сюда, я жду.\n")
+        pid = _project(client, env, "Кира: Слушаю тебя.\nФёдор: Иди сюда, я жду.\n")
         job, lines = _run(client, pid)
     assert job["status"] == "done", job
     assert all(l["status"] == "ready" for l in lines)
@@ -144,7 +144,7 @@ def test_default_is_off_and_clone_works(env):
 def test_switch_applies_without_restart_and_clone_falls_back(env):
     app, backend = _app(env)
     with TestClient(app) as client:
-        pid = _project(client, env, "Соня: Слушаю тебя.\n")
+        pid = _project(client, env, "Кира: Слушаю тебя.\n")
         assert client.patch("/api/v1/settings", json={"qwen_deterministic": True}).status_code == 200
         job, lines = _run(client, pid)
         # Same API process: the new setting reached the call (det=True on the first try) ...
@@ -165,15 +165,18 @@ def test_one_failing_line_does_not_kill_the_job(env):
     env.model.broken = {"Иди сюда, я жду."}
     app, _ = _app(env)
     with TestClient(app) as client:
-        pid = _project(client, env, "Соня: Слушаю тебя.\nАстров: Иди сюда, я жду.\nСоня: Сейчас приду.\n")
+        pid = _project(client, env, "Кира: Слушаю тебя.\nФёдор: Иди сюда, я жду.\nКира: Сейчас приду.\n")
         job, lines = _run(client, pid)
     assert [l["status"] for l in lines] == ["ready", "error", "ready"]
     err = lines[1]["params"]["tts_error"]
     assert err.startswith("Ошибка синтеза (RuntimeError): CUDA error: device-side assert triggered")
     assert "Traceback" not in err and "\n" not in err
-    assert job["status"] == "error"
+    # pc-run-fixes-6 (do_utra #6): some lines done → «partial» with the failed lines listed
+    assert job["status"] == "partial"
     assert "Ошибка синтеза в 1 репл." in job["error"] and "Traceback" not in job["error"]
-    assert "остальные синтезированы" in job["message"]
+    assert "готово 2 из 3" in job["message"]
+    assert [f["line_id"] for f in job["failed_lines"]] == [lines[1]["id"]]
+    assert job["failed_lines"][0]["kind"] == "error"
     assert len(job.get("produced_clip_ids") or []) == 2
 
 

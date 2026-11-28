@@ -17,7 +17,7 @@ def client(data_dir):
 
 def _project(c):
     pid = c.post("/api/v1/projects", json={"name": "Scope"}).json()["id"]
-    c.post("/api/v1/projects/%s/import" % pid, data={"text": "Соня: Сколько?\nАстров: Чего сколько?\nСоня: Времени.\n", "fmt": "txt"})
+    c.post("/api/v1/projects/%s/import" % pid, data={"text": "Кира: Сколько?\nФёдор: Чего сколько?\nКира: Времени.\n", "fmt": "txt"})
     lines = c.get("/api/v1/projects/%s/lines" % pid).json()
     return pid, lines
 

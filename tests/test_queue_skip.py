@@ -11,6 +11,7 @@ from localplaytts.api.app import create_app
 from localplaytts.tts.mock import MockTTS
 from localplaytts.xai.transport import MockTransport
 
+# pc-run-fixes-10 (review): the tracked copy, not a box-only absolute path (fails on Windows)
 FIXTURE = Path(__file__).parent / "fixtures" / "xai_full_vishnevy_sad_fixture.json"
 ACUTE = "\u0301"
 

@@ -60,7 +60,7 @@ describe('xai-flow', () => {
       const status = n < 3 ? 'estimated' : 'sent';
       return jsonResponse(200, { id: 'r2', status, mode: 'expand' });
     }));
-    const log = await waitForResult('r2', { intervalMs: 5, timeoutMs: 1000 });
+    const log = await waitForResult('r2', { intervalMs: 5 });
     expect(log.status).toBe('sent');
     expect(n).toBeGreaterThanOrEqual(3);
   });

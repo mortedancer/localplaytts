@@ -16,7 +16,7 @@ test.describe('production stream', () => {
   test('Раневская has 2 lines and the name is visible', async ({ page }) => {
     const demo = await j('/api/v1/demo/cherry-orchard', { method: 'POST' });
     await page.goto(`/project/${demo.id}`);
-    await expect(page.getByTestId('char-count-Раневская')).toHaveText('2 строк');
+    await expect(page.getByTestId('char-count-Раневская')).toHaveText('2 строки')  // pc-run-fixes-6: «строка» is declined now;
     await expect(page.getByTestId('editor-line-character').first()).toHaveText('Раневская');
   });
 
@@ -64,6 +64,8 @@ test.describe('production stream', () => {
     const wav = path.join(dir, 'ref5s.wav');
     execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=5', '-ac', '1', '-ar', '24000', wav], { stdio: 'ignore' });
     await page.goto(`/project/${demo.id}/character/${ch.id}`);
+    // pc-run-fixes-6: the upload belongs to «Голос по образцу» and is shown in that mode only.
+    await page.getByTestId('mode-clone').click();
     await page.getByTestId('char-ref-file').setInputFiles(wav);
     await expect(page.getByTestId('char-ref-path')).toBeVisible({ timeout: 15000 });
     const play = page.getByTestId('char-ref-player-play');

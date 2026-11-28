@@ -1,11 +1,11 @@
 """Fix obviously wrong stress marks in xAI markup (pc-run-fixes-3 #5).
 
-PC run 2711c: «Это́ ты меня позвала́?» — the model stressed a frequent word on the wrong
+PC run 2711c: «Это́ ты меня накры́ла?» — the model stressed a frequent word on the wrong
 syllable (Э́то). Two cheap, safe rules on the spoken text (tags [..] and <..> untouched):
 
 1. A one-syllable word never carries a stress mark («сне́» → «сне»): it is noise for TTS.
    Exception: е/ё homographs (MONO_KEEP: «все́» = «все», not «всё» — the play's own markup
-   uses it, e.g. «Все́ же в суп кладут»).
+   uses it, see «До утра» «Все́ же в рис кладут»).
 2. A word from FREQUENT (unambiguous frequent words, stress fixed) whose mark sits on a
    wrong vowel is moved to the right one («Это́» → «Э́то»). A frequent word without a mark
    is left alone (adding stress is the coverage/«Дорасширить» job). Homographs (за́мок /

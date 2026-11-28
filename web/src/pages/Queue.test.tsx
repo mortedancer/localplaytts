@@ -8,6 +8,7 @@ const retryJob = vi.fn().mockResolvedValue({ id: 'j2' });
 const cancelJob = vi.fn().mockResolvedValue({});
 const listAllJobs = vi.fn();
 const getQueueState = vi.fn();
+const enqueueGenerate = vi.fn().mockResolvedValue({ id: 'j3' });
 
 vi.mock('@/api/client', () => ({
   api: {
@@ -29,6 +30,8 @@ vi.mock('@/api/production', async () => {
     cancelJob: (...a: unknown[]) => cancelJob(...a),
     listAllJobs: (...a: unknown[]) => listAllJobs(...a),
     getQueueState: (...a: unknown[]) => getQueueState(...a),
+    enqueueGenerate: (...a: unknown[]) => enqueueGenerate(...a),
+    estimateGenerate: vi.fn().mockResolvedValue({ paid: false, jobs: 0, usd_total: 0, needs_confirm: false }),
   };
 });
 
@@ -123,5 +126,26 @@ describe('Queue', () => {
     expect(listAllJobs.mock.calls.length - callsAfterMount).toBeLessThanOrEqual(2);
     await vi.advanceTimersByTimeAsync(10000);
     expect(listAllJobs.mock.calls.length).toBeGreaterThan(callsAfterMount);
+  });
+
+  it('do_utra #6: a partial job says «готово 2 из 4, 2 с ошибкой», lists them and re-voices only them', async () => {
+    listAllJobs.mockResolvedValue([
+      { id: 'job-part', project_id: 'p', project_name: 'До утра', scope: 'scene', status: 'partial', progress: 1, error: 'Брак синтеза в 1 репл.',
+        done_count: 4, total_count: 4,
+        failed_lines: [
+          { line_id: 'line-aaaa1111', kind: 'quality', message: 'Проверьте референс…\nОбщие советы' },
+          { line_id: 'line-bbbb2222', kind: 'error', message: 'OOM' },
+        ] },
+    ]);
+    render(<MemoryRouter><AppStateProvider><Queue /></AppStateProvider></MemoryRouter>);
+    expect(await screen.findByTestId('job-failed-sum-job-part')).toHaveTextContent('готово 2 из 4, 2 с ошибкой');
+    fireEvent.click(screen.getByTestId('job-failed-toggle-job-part'));
+    const list = await screen.findByTestId('job-failed-list-job-part');
+    expect(list).toHaveTextContent('брак');
+    expect(list).toHaveTextContent('Проверьте референс…');
+    expect(list).not.toHaveTextContent('Общие советы');
+    expect(screen.getByTestId('job-failed-line-line-aaaa1111')).toHaveAttribute('href', '/project/p?line=line-aaaa1111');
+    fireEvent.click(screen.getByTestId('job-revoice-failed-job-part'));
+    await waitFor(() => expect(enqueueGenerate).toHaveBeenCalledWith('p', 'line', ['line-aaaa1111', 'line-bbbb2222'], true, true, undefined));
   });
 });

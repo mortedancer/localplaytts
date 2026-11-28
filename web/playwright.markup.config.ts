@@ -9,7 +9,7 @@ const WEB_PORT = 4931;
 const BASE = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${WEB_PORT}`;
 const API = process.env.E2E_API_URL || `http://127.0.0.1:${API_PORT}`;
 const dataDir = path.join(dramaRoot, 'data', 'ui-markup');
-const venvPython = process.env.E2E_PYTHON || path.join(dramaRoot, '.venv', 'bin', 'python');
+const venvPython = '/workspace/drama/.venv/bin/python';
 const fixturePath = path.join(dramaRoot, 'tests', 'fixtures', 'xai_full_vishnevy_sad_fixture.json');
 const distDir = process.env.MARKUP_WEB_DIST || '/tmp/ui-markup-dist';
 
@@ -44,6 +44,12 @@ export default defineConfig({
       env: {
         ...process.env,
         LOCALPLAYTTS_TTS_BACKEND: 'mock',
+        LOCALPLAYTTS_RUNPOD_TRANSPORT: 'mock',
+        // HARD GUARD: offline Runpod (mock transport, localhost api_base, *.runpod.ai blocked in-process)
+        LOCALPLAYTTS_RUNPOD_OFFLINE: '1',
+        LOCALPLAYTTS_XAI_OFFLINE: '1', // pc9: *.x.ai blocked in-process
+        RUNPOD_API_KEY: '',
+        LOCALPLAYTTS_RUNPOD_ENDPOINT_ID: '',
         LOCALPLAYTTS_XAI_TRANSPORT: 'mock',
         LOCALPLAYTTS_XAI_REPLAY_PATH: fixturePath,
         LOCALPLAYTTS_DATA_DIR: dataDir,

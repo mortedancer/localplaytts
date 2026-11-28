@@ -100,7 +100,7 @@
 .collapse-all { margin: 8px; }
 
 .timeline-center {
-  display: grid; grid-template-rows: 36px minmax(0, 1fr);
+  display: grid; grid-template-rows: 36px auto minmax(0, 1fr);
   min-width: 0; min-height: 0; overflow: hidden; background: #0c1116;
 }
 .timeline-tools { overflow: hidden; }
@@ -265,4 +265,21 @@ input[type=range].tl-range { accent-color: var(--accent-hot); height: 16px; }
 
 @media (max-width: 1500px) {
   .mixer-header [data-testid="redo-btn"] { display: none; }
+}
+
+/* Yuzi #10 (390 px): one scrollable transport row, narrow tracks, no inspector, a note */
+.mixer-mobile-note { display: none; }
+@media (max-width: 700px) {
+  .mixer-header .brand .title { display: none; }
+  .mixer-header .transport { overflow-x: auto; scrollbar-width: none; }
+  .mixer-header .transport > * { flex: 0 0 auto; }
+  .mixer-body, .mixer-shell.inspector-closed .mixer-body { grid-template-columns: 110px minmax(0, 1fr); }
+  .mixer-body .inspector { display: none; }
+  .mixer-mobile-note {
+    display: block; position: fixed; left: 8px; right: 8px; bottom: 72px; z-index: 20;
+    background: #1c1630; border: 1px solid var(--accent-border); color: #ddd6ff;
+    padding: 8px 12px; border-radius: 10px; font-size: 12.5px;
+  }
+  .mixer-foot { overflow-x: auto; }
+  .mixer-foot > * { flex: 0 0 auto; }
 }

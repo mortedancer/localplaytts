@@ -8,7 +8,7 @@ export function useAudioEngine(): { engine: AudioEngine; snap: EngineSnapshot } 
   useEffect(() => () => engine.dispose(), [engine]);
   const snap = useSyncExternalStore(
     (l) => engine.subscribe(l),
-    () => engine.getSnapshot(),
+    () => engine.getPublishedSnapshot?.() ?? engine.getSnapshot(),
   );
   return { engine, snap };
 }

@@ -1,7 +1,7 @@
 # runpod_fish — Fish Audio Drama 3 on Runpod Serverless
 
 TTS backend `runpod_fish` sends each utterance to a Runpod Serverless endpoint that runs the
-Drama 3 worker ([mortedancer/fish-drama3-runpod-worker](https://github.com/mortedancer/fish-drama3-runpod-worker), separate repo). Synthesis happens in the cloud on a
+Drama 3 worker (`/workspace/fish_runpod/worker`, separate repo). Synthesis happens in the cloud on a
 48 GB GPU; the app pays per GPU second.
 
 ## Turning it on
@@ -88,3 +88,21 @@ The worker returns 44.1 kHz WAV. The backend converts it in-process to mono PCM1
   `GET /api/v1/settings/runpod-key/status` → `{has_key, source}` (never the key).
 * `GET /api/v1/runpod/status[?project_id=]` → endpoint, price, limit, key status, config problem,
   totals and per-job spend from the ledger. Never calls Runpod.
+
+## Hard offline guard (tests, e2e, box runners)
+
+**No live Runpod call from any test, ever.** `LOCALPLAYTTS_RUNPOD_OFFLINE=1` is set by
+`tests/conftest.py`, by the Playwright `webServer`s (`web/playwright*.config.ts`) and by the box
+runners. It does the following (`src/localplaytts/tts/runpod_guard.py`):
+
+* `RUNPOD_*` variables are cleared by the runners, and `.env` RUNPOD keys are not loaded.
+  The env key `RUNPOD_API_KEY` is ignored.
+* The transport is always `MockRunpodTransport`. `api_base` is forced to `http://127.0.0.1:9/v2`,
+  whatever the settings say.
+* The real urllib transport refuses every non-loopback URL.
+* `create_app()` and the pytest session block DNS and connections to `*.runpod.ai|io|net` in the
+  process, for any HTTP client. Each attempt is recorded, and pytest **fails** the test that made one.
+* `GET /api/v1/runpod/status` reports `offline` and `transport`. The Runpod e2e specs refuse to start
+  unless they read `offline: true` and the mock transport.
+
+Proof: `tests/test_runpod_offline_guard.py`.

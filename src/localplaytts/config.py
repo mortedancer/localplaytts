@@ -17,7 +17,7 @@ DEFAULT_CHARS_PER_TOKEN = 3.0  # rough RU/multilingual approximation, not offici
 DEFAULT_SAMPLE_RATE = 24000
 DEFAULT_LANGUAGE = "Russian"
 
-# Local model dirs on the target Windows PC (already downloaded). Override via env
+# Local model dirs on the maintainer's Windows PC (already downloaded). Override via env
 # on Linux / the box; a missing path is a clear error, never a crash or a download.
 DEFAULT_QWEN_CUSTOMVOICE_PATH = os.environ.get(
     "LOCALPLAYTTS_QWEN_CUSTOMVOICE",
@@ -76,6 +76,18 @@ def _default_settings() -> Dict[str, Any]:
         "xai_batch": False,
         "xai_base_url": os.environ.get("LOCALPLAYTTS_XAI_BASE_URL", "https://api.x.ai/v1"),
         "xai_confirm_threshold_usd": DEFAULT_CONFIRM_THRESHOLD_USD,
+        # pc-run-fixes-9: xAI tickets (deferred completions; stream = SSE fallback)
+        "xai_transport_mode": "deferred",
+        "xai_chunk_max_lines": 80,
+        "xai_chunk_max_est_out_tokens": 12000,
+        "xai_poll_first_s": 0.0,
+        "xai_poll_initial_s": 2.0,
+        "xai_poll_max_s": 30.0,
+        "xai_deferred_ttl_h": 24,
+        "xai_est_tokens_per_s": 60,
+        "xai_inline_wait_s": 0.8,
+        "xai_mock_delay_s": None,
+        "xai_mock_fail_submit": False,  # e2e only, mock transport only
         "xai_confirm_threshold_tokens": 8000,
         "xai_project_limit_usd": None,
         "xai_daily_limit_usd": None,
@@ -109,6 +121,9 @@ def _default_settings() -> Dict[str, Any]:
         # pc-run-fixes #3b: result validator + retries (see tts/validate.py).
         "tts_validate_enabled": True,
         "tts_retry_attempts": 2,
+        # pc7 D9: short lines (≤2 words) — empty/cut check; optional «вместе с соседней фразой»
+        "tts_short_line_check": True,
+        "tts_short_line_context": False,
         "tts_min_ms_per_syllable": 90.0,
         "tts_min_duration_ms": 250,
         "tts_max_ms_per_syllable": 700.0,
@@ -139,9 +154,20 @@ def _default_settings() -> Dict[str, Any]:
         "runpod_fish_gpu_price_usd_per_s": 0.000525,
         # Hard spending limit per generation job, USD. Nothing is sent once it would be crossed.
         "runpod_fish_job_limit_usd": 1.0,
+        # pc-run-fixes-6: voices library / previews
+        "voices_fish_dirs": os.environ.get("LOCALPLAYTTS_VOICES_FISH_DIR", ""),  # ';'-separated folders
+        "preview_cache_max_mb": 200,
+        "preview_cache_max_files": 400,
+        # pc7 D7: opt-in. Warming Qwen at start took VRAM right away even when the scene runs on
+        # Fish / Runpod; the model now loads lazily on the first Qwen line unless this is on.
+        "qwen_warmup_on_start": False,
+        # pc-run-fixes-7 (D3): export tempo stretcher — auto (= atempo, exact pitch) | atempo | rubberband (if ffmpeg has it)
+        "tempo_engine": "auto",
         # Billed extras the response does not report: worker idle wait after the last request
         # of a job, and container boot on a cold worker.
-        "runpod_fish_idle_timeout_s": 5,
+        # pc-run-fixes-10 D1: fallback only — the real idleTimeout is read from the endpoint
+        # (GraphQL, cached in data/runpod_endpoint.json); RunPod's default is 60 s.
+        "runpod_fish_idle_timeout_s": 60,
         # Measured 27.11.2026 on L40S/6000 Ada with a cached model: a cold worker bills ~44-46 s
         # (container start + Drama 3 load) before the first job's executionTime (worker v0.1.1).
         "runpod_fish_boot_overhead_s": 45,
@@ -151,6 +177,20 @@ def _default_settings() -> Dict[str, Any]:
         "runpod_fish_request_timeout_s": 600,
         "runpod_fish_max_wait_s": 1500,
         "runpod_fish_poll_s": 2.0,
+        # pc-run-fixes-8: how many requests of a job wait in Runpod's queue at once (0 = all lines of
+        # the job; the job limit still reserves money before each one) and /status retries on a
+        # network error (free: no new /run).
+        "runpod_fish_window": 0,
+        "runpod_fish_poll_retries": 3,
+        # pc-run-fixes-10 (SPEC_fixes10): the /run answer timeout (no answer → «могло быть оплачено»,
+        # never re-sent), extra wait past ttl+executionTimeout before a ticket expires, the
+        # background poller of tickets nobody waits for (backoff 2 → 15 s), and paid auto-retries
+        # of a take rejected by the check (0 = the rejected take is kept, «Повторить брак» by hand).
+        "runpod_fish_run_timeout_s": 60,
+        "runpod_fish_expire_extra_s": 1800,
+        "runpod_fish_poll_max_s": 15.0,
+        "runpod_poller_tick_s": 0.5,
+        "runpod_fish_auto_retry": 0,
         "runpod_fish_break_mode": "tag",      # tag | split (see tts/fish_markup.py)
         "runpod_fish_split_ms": 700,
         "runpod_fish_stress_mode": "strip",   # strip | keep

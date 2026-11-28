@@ -1,6 +1,6 @@
 /**
  * Generate TypeScript types from the published OpenAPI contract
- * at <repo>/docs/openapi.json. No extra npm dependency.
+ * at /workspace/drama/docs/openapi.json. No extra npm dependency.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';

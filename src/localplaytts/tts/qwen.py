@@ -18,6 +18,8 @@ import os
 import random
 import shutil
 import tempfile
+import threading
+import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -130,6 +132,10 @@ class QwenTTS(TTSBackend):
         self._loaded_key: Optional[tuple] = None  # (mode, size, repo)
         self._staged_lora: Optional[Path] = None
         self.lora_applied = 0  # merged LoRA layers in the loaded model (-1: via load_lora)
+        # §13.6 #3: a cold first preview took 63–87 s behind «Готовлю образец…». Loading is
+        # serialized (warm-up thread, preview, queue) and visible as load_state.
+        self._load_lock = threading.RLock()
+        self.load_state: Dict[str, Any] = {"state": "idle", "mode": None, "since": None, "error": None}
 
     # ------------------------------------------------------------------ load
 
@@ -214,6 +220,8 @@ class QwenTTS(TTSBackend):
         self._model = None
         self._loaded_key = None
         self.lora_applied = 0
+        if getattr(self, "load_state", {}).get("state") == "ready":
+            self.load_state = {"state": "idle", "mode": None, "since": None, "error": None}
         gc.collect()
         try:
             import torch  # type: ignore
@@ -224,6 +232,18 @@ class QwenTTS(TTSBackend):
             pass
 
     def _ensure_loaded(self, mode: str) -> Any:
+        with self._load_lock:
+            return self._ensure_loaded_locked(mode)
+
+    def warmup(self, mode: str = "custom_voice") -> Dict[str, Any]:
+        """Load the model for ``mode`` ahead of the first preview (background thread)."""
+        try:
+            self._ensure_loaded(normalize_voice_mode(mode))
+        except Exception:  # noqa: BLE001 - reported through load_state
+            pass
+        return dict(self.load_state)
+
+    def _ensure_loaded_locked(self, mode: str) -> Any:
         size_key = self._size_key(mode)
         repo = self._resolve_id(mode, size_key)
         key = (mode, size_key, repo)
@@ -232,14 +252,17 @@ class QwenTTS(TTSBackend):
         # Exclusive slot: drop the previous mode/size before loading the next.
         if self._model is not None or self._loaded_key is not None:
             self.unload()
+        self.load_state = {"state": "loading", "mode": mode, "since": time.time(), "error": None}
         try:
             self._load(mode, size_key, repo)
         except Exception as exc:
             self.unload()
+            self.load_state = {"state": "error", "mode": mode, "since": None, "error": type(exc).__name__}
             if is_cuda_oom(exc):
                 raise CUDAOOMError(OOM_HINT) from exc
             raise
         self._loaded_key = key
+        self.load_state = {"state": "ready", "mode": mode, "since": None, "error": None}
         return self._model
 
     def _load(self, mode: str, size_key: str, repo: str) -> None:

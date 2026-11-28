@@ -13,6 +13,7 @@ from localplaytts.tts.textprep import (
     strip_stress_marks,
 )
 
+# pc-run-fixes-10 (review): the tracked copy, not a box-only absolute path (fails on Windows)
 FIXTURE = Path(__file__).parent / "fixtures" / "xai_full_vishnevy_sad_fixture.json"
 
 ACUTE = "\u0301"

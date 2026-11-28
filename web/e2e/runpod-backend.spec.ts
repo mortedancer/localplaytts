@@ -16,6 +16,10 @@ async function j<T = Record<string, unknown>>(path: string, init?: RequestInit):
 
 let before: Record<string, unknown> = {};
 test.beforeAll(async () => {
+  // HARD GUARD: refuse to run against a server that could reach Runpod
+  const st = await j<{ offline?: boolean; transport?: string }>('/api/v1/runpod/status');
+  expect(st.offline, 'API must run with LOCALPLAYTTS_RUNPOD_OFFLINE=1').toBe(true);
+  expect(st.transport).toBe('MockRunpodTransport');
   before = await j('/api/v1/settings');
 });
 test.afterAll(async () => {

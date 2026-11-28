@@ -74,6 +74,10 @@ function normCharacter(c: Record<string, unknown>, projectId: string): Character
     description: String(c.description ?? ''),
     default_emotion: String(c.default_emotion ?? ''),
     line_count: Number(c.line_count ?? 0),
+    avatar_path: (c.avatar_path as string | null) ?? null,
+    has_avatar: Boolean(c.has_avatar),
+    avatar_source: (c.avatar_source as Character['avatar_source']) ?? null,
+    avatar_url: (c.avatar_url as string | null) ?? null,
   };
 }
 
@@ -152,6 +156,8 @@ function normClip(c: Record<string, unknown>, trackId: string): TrackClip {
     line_id: (c.line_id as string | null) ?? null,
     audio_path: (c.audio_path as string | null) ?? null,
     color: String(c.color ?? '#a78bfa'),
+    muted: Boolean(c.muted),
+    meta: c.meta && typeof c.meta === 'object' ? (c.meta as TrackClip['meta']) : {},
   };
 }
 
@@ -197,6 +203,9 @@ function mapSettings(raw: Record<string, unknown>, keyConfigured: boolean): XaiS
     qwen_deterministic: Boolean(raw.qwen_deterministic),
     tts_validate_enabled: raw.tts_validate_enabled == null ? true : Boolean(raw.tts_validate_enabled),
     tts_retry_attempts: Number(raw.tts_retry_attempts ?? 2),
+    tts_short_line_check: raw.tts_short_line_check == null ? true : Boolean(raw.tts_short_line_check),
+    tts_short_line_context: Boolean(raw.tts_short_line_context),
+    qwen_warmup_on_start: Boolean(raw.qwen_warmup_on_start),
     tts_garble_check_enabled: Boolean(raw.tts_garble_check_enabled),
     tts_garble_asr_model: String(raw.tts_garble_asr_model ?? ''),
     tts_garble_asr_python: String(raw.tts_garble_asr_python ?? ''),
@@ -395,7 +404,7 @@ export class HttpApi implements DramaApi {
     if (patch.qwen_base_path != null) body.qwen_base_path = patch.qwen_base_path;
     if (patch.qwen_voicedesign_path != null) body.qwen_voicedesign_path = patch.qwen_voicedesign_path;
     if (patch.qwen_stress_lora_path != null) body.qwen_stress_lora_path = patch.qwen_stress_lora_path;
-    for (const k of ['qwen_stress_lora_enabled', 'qwen_fast_code_predictor', 'qwen_talker_graph', 'qwen_deterministic', 'tts_validate_enabled', 'tts_retry_attempts', 'tts_backend', 'tts_garble_check_enabled', 'tts_garble_asr_model', 'tts_garble_asr_python', 'tts_garble_asr_device',
+    for (const k of ['qwen_stress_lora_enabled', 'qwen_fast_code_predictor', 'qwen_talker_graph', 'qwen_deterministic', 'tts_validate_enabled', 'tts_retry_attempts', 'tts_short_line_check', 'tts_short_line_context', 'qwen_warmup_on_start', 'tts_backend', 'tts_garble_check_enabled', 'tts_garble_asr_model', 'tts_garble_asr_python', 'tts_garble_asr_device',
       'runpod_fish_endpoint_id', 'runpod_fish_gpu_price_usd_per_s', 'runpod_fish_job_limit_usd', 'runpod_fish_break_mode', 'runpod_fish_stress_mode'] as const) {
       if (patch[k] != null) body[k] = patch[k];
     }

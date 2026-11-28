@@ -21,6 +21,8 @@ class TTSRequest:
     reference_audio: Optional[Path] = None
     reference_transcript: Optional[str] = None
     voice_description: Optional[str] = None
+    #: Fish library voice: the seed defines the timbre, retries must not change it
+    seed_locked: bool = False
 
 
 @dataclass

@@ -85,7 +85,7 @@ def test_external_python_missing_is_a_warning_and_heuristics_decide(tmp_path):
     cfg = dict(EXT, tts_garble_asr_python=str(tmp_path / "nope" / "python.exe"))
     st = asr_status(cfg)
     assert st["mode"] == "unavailable" and "не найден" in st["warning"]
-    assert garble_problem("Он был у пруда", _tone(), SR, cfg) is None  # heuristics: clean tone passes
+    assert garble_problem("Ты в час ночи", _tone(), SR, cfg) is None  # heuristics: clean tone passes
 
 
 def test_external_python_without_faster_whisper(monkeypatch):
@@ -96,11 +96,11 @@ def test_external_python_without_faster_whisper(monkeypatch):
 
 def test_external_worker_transcribes_and_is_reused(fake_whisper):
     assert asr_status(EXT)["mode"] == "external"
-    fake_whisper["heard"].write_text("С обеда. МОНОТО СОНОНОНО", encoding="utf-8")
-    p = garble_problem("С обеда минут двадцать.", _tone(), SR, EXT)
+    fake_whisper["heard"].write_text("Сначала. МОНОТО СОНОНОНО", encoding="utf-8")
+    p = garble_problem("С начала минут двадцать.", _tone(), SR, EXT)
     assert p and "распознано" in p
-    fake_whisper["heard"].write_text("С обеда минут 20.", encoding="utf-8")
-    assert garble_problem("С обе́да мину́т два́дцать.", _tone(), SR, EXT) is None
+    fake_whisper["heard"].write_text("Сначала минут 20.", encoding="utf-8")
+    assert garble_problem("С нача́ла мину́т два́дцать.", _tone(), SR, EXT) is None
     # One worker process, one model load for the probe and both lines.
     assert fake_whisper["log"].read_text(encoding="utf-8").splitlines() == ["load medium cpu"]
 

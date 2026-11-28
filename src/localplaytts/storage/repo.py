@@ -26,8 +26,9 @@ _PROJECT_JSON = ("settings",)
 _CHARACTER_JSON = ("voice_profile", "aliases")
 _LINE_JSON = ("params",)
 _MIX_JSON = ("settings",)
-_LOG_JSON = ("selection", "result")
-_JOB_JSON = ("target_ids", "produced_clip_ids")
+_LOG_JSON = ("selection", "result", "usage_json")
+_CLIP_JSON = ("meta",)
+_JOB_JSON = ("target_ids", "produced_clip_ids", "failed_lines", "line_states", "limit_info")
 
 DEFAULT_LINE_GAP_SEC = 0.3
 _PAUSE_TAG_RE = re.compile(
@@ -131,6 +132,17 @@ _BOOL_FIELDS = (
 )
 
 
+def _clip_row(row: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """A track clip with ``meta`` parsed and ``muted`` as bool (pc-run-fixes-7)."""
+    out = _parse_json_fields(row, _CLIP_JSON)
+    if out is None:
+        return None
+    if not isinstance(out.get("meta"), dict):
+        out["meta"] = {}
+    out["muted"] = bool(out.get("muted"))
+    return out
+
+
 def _parse_json_fields(row: Optional[Dict[str, Any]], fields: Sequence[str]) -> Optional[Dict[str, Any]]:
     if row is None:
         return None
@@ -140,7 +152,7 @@ def _parse_json_fields(row: Optional[Dict[str, Any]], fields: Sequence[str]) -> 
             continue
         if field == "aliases":
             out[field] = loads_list(out[field])
-        elif field in ("target_ids", "produced_clip_ids"):
+        elif field in ("target_ids", "produced_clip_ids", "failed_lines"):
             out[field] = loads_list(out[field])
         else:
             out[field] = loads_dict(out[field]) if out[field] is not None else {}
@@ -355,6 +367,9 @@ class AppStore:
         include_audio: bool = True,
         include_xai_log: bool = True,
         xai_csv: Optional[str] = None,
+        extra_files: Optional[Dict[str, Path]] = None,
+        extra_text: Optional[Dict[str, str]] = None,
+        manifest_extra: Optional[Dict[str, Any]] = None,
     ) -> Path:
         project = self.get_project(project_id)
         dest = dest or (self.layout.project_exports(project_id) / ("project-%s.zip" % project_id))
@@ -363,6 +378,8 @@ class AppStore:
             "format_version": 1,
             "project": project,
         }
+        if manifest_extra:
+            manifest.update(manifest_extra)
         return export_project_zip(
             self.layout.project_dir(project_id),
             dest,
@@ -370,6 +387,8 @@ class AppStore:
             include_audio=include_audio,
             include_xai_log=include_xai_log,
             xai_csv=xai_csv,
+            extra_files=extra_files,
+            extra_text=extra_text,
         )
 
     def import_zip(self, zip_path: Path) -> Dict[str, Any]:
@@ -479,6 +498,18 @@ class AppStore:
         )
         return self.get_scene(project_id, scene_id)
 
+    def set_scene_tempo(self, project_id: str, scene_id: str, tempo: Optional[float]) -> Dict[str, Any]:
+        """D3: export tempo of a scene (None = inherit the project tempo)."""
+        self.get_scene(project_id, scene_id)
+        self.project_db(project_id).execute("UPDATE scenes SET tempo=? WHERE id=?", (tempo, scene_id))
+        return self.get_scene(project_id, scene_id)
+
+    def set_line_tempo(self, project_id: str, line_id: str, tempo: Optional[float]) -> Dict[str, Any]:
+        """D3: export tempo of a line (None = inherit). Does not touch the status or the audio."""
+        self.get_line(project_id, line_id)
+        self.project_db(project_id).execute("UPDATE lines SET tempo=? WHERE id=?", (tempo, line_id))
+        return self.get_line(project_id, line_id)
+
     def delete_scene(self, project_id: str, scene_id: str) -> None:
         self.get_scene(project_id, scene_id)
         pdb = self.project_db(project_id)
@@ -489,7 +520,7 @@ class AppStore:
         rows = rows_to_dicts(self.project_db(project_id).fetchall(
             'SELECT * FROM characters WHERE project_id=? ORDER BY "order", name', (project_id,)
         ))
-        return [_parse_json_fields(r, _CHARACTER_JSON) for r in rows]
+        return [self.decorate_character(_parse_json_fields(r, _CHARACTER_JSON)) for r in rows]
 
     def get_character(self, project_id: str, character_id: str) -> Dict[str, Any]:
         row = row_to_dict(self.project_db(project_id).fetchone(
@@ -497,7 +528,7 @@ class AppStore:
         ))
         if not row:
             raise KeyError("character not found")
-        return _parse_json_fields(row, _CHARACTER_JSON)
+        return self.decorate_character(_parse_json_fields(row, _CHARACTER_JSON))
 
     def add_character(
         self,
@@ -542,6 +573,29 @@ class AppStore:
         self.project_db(project_id).execute(
             'UPDATE characters SET name=?, voice_profile=?, default_instruct=?, aliases=?, color=?, "order"=? WHERE id=?',
             (name, dumps(vp), di, dumps(aliases), color, int(order), character_id),
+        )
+        return self.get_character(project_id, character_id)
+
+    def delete_character(self, project_id: str, character_id: str) -> None:
+        """pc-run-fixes-6: remove a character that has no lines (e.g. an extra one added by mistake)
+        together with its empty voice tracks. Characters with lines are never removed here."""
+        self.get_character(project_id, character_id)
+        if any(ln.get("character_id") == character_id for ln in self.list_lines(project_id)):
+            raise ValueError("у персонажа есть реплики")
+        pdb = self.project_db(project_id)
+        for tr in self.list_tracks(project_id):
+            if tr.get("character_id") == character_id and not tr.get("clips"):
+                pdb.execute("DELETE FROM tracks WHERE id=?", (tr["id"],))
+        pdb.execute("DELETE FROM characters WHERE id=?", (character_id,))
+
+    def decorate_character(self, ch: Dict[str, Any]) -> Dict[str, Any]:
+        """Filled in by the API once the voice editor is available (resolved avatar URL)."""
+        return ch
+
+    def set_character_avatar_path(self, project_id: str, character_id: str, rel: Optional[str]) -> Dict[str, Any]:
+        self.get_character(project_id, character_id)
+        self.project_db(project_id).execute(
+            "UPDATE characters SET avatar_path=? WHERE id=?", (rel, character_id),
         )
         return self.get_character(project_id, character_id)
 
@@ -674,6 +728,97 @@ class AppStore:
             "DELETE FROM markup_versions; DELETE FROM lines; DELETE FROM scenes; "
             "DELETE FROM characters; DELETE FROM acts;"
         )
+        self._insert_structure(project_id, acts, scenes, characters, lines)
+
+    def append_script(
+        self,
+        project_id: str,
+        acts: List[Dict[str, Any]],
+        scenes: List[Dict[str, Any]],
+        characters: List[Dict[str, Any]],
+        lines: List[Dict[str, Any]],
+        after_scene_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """pc7 D8: add parsed scenes to the project without touching what is there.
+
+        New scenes go to the end or right after ``after_scene_id`` (the scenes after it move
+        down); speakers are matched to existing characters by name or alias (case-insensitive,
+        their voices are kept), unknown ones are added. Existing scenes, lines, takes, clips and
+        voices are not modified (only the order numbers of the scenes that move)."""
+        existing_scenes = self.list_scenes(project_id)
+        if after_scene_id is not None and not any(s["id"] == after_scene_id for s in existing_scenes):
+            raise KeyError("scene not found")
+        # characters: map by name / alias
+        by_name: Dict[str, str] = {}
+        existing_chars = self.list_characters(project_id)
+        for ch in existing_chars:
+            by_name.setdefault(str(ch["name"]).strip().casefold(), ch["id"])
+            for a in ch.get("aliases") or []:
+                by_name.setdefault(str(a).strip().casefold(), ch["id"])
+        remap: Dict[str, str] = {}
+        new_chars: List[Dict[str, Any]] = []
+        mapped: List[str] = []
+        next_order = max([int(c.get("order") or 0) for c in existing_chars] or [-1]) + 1
+        for ch in characters:
+            hit = by_name.get(str(ch["name"]).strip().casefold())
+            if hit:
+                remap[ch["id"]] = hit
+                mapped.append(next(str(x["name"]) for x in existing_chars if x["id"] == hit))
+            else:
+                new_chars.append(dict(ch, order=next_order))
+                next_order += 1
+        # acts: same title → existing act; new acts after the existing ones
+        existing_acts = self.list_acts(project_id)
+        act_by_title = {str(a["title"]).strip().casefold(): a["id"] for a in existing_acts}
+        act_remap: Dict[str, str] = {}
+        new_acts: List[Dict[str, Any]] = []
+        act_order = max([int(a.get("order") or 0) for a in existing_acts] or [-1]) + 1
+        for a in acts:
+            hit = act_by_title.get(str(a["title"]).strip().casefold())
+            if hit:
+                act_remap[a["id"]] = hit
+            else:
+                new_acts.append(dict(a, order=act_order))
+                act_order += 1
+        # scenes: insert position, renumber
+        if after_scene_id is None:
+            idx = len(existing_scenes)
+        else:
+            idx = next(i for i, s in enumerate(existing_scenes) if s["id"] == after_scene_id) + 1
+        anchor = existing_scenes[idx - 1] if idx > 0 else (existing_scenes[0] if existing_scenes else None)
+        default_act = anchor.get("act_id") if anchor else None
+        new_scenes = []
+        for sc in sorted(scenes, key=lambda x: int(x["order"])):
+            aid = sc.get("act_id")
+            aid = act_remap.get(aid, aid) if aid else default_act
+            new_scenes.append(dict(sc, act_id=aid))
+        ordered = existing_scenes[:idx] + new_scenes + existing_scenes[idx:]
+        base = min([int(s["order"]) for s in existing_scenes] or [0])
+        pdb = self.project_db(project_id)
+        for i, sc in enumerate(ordered):
+            sc["order"] = base + i
+        for sc in existing_scenes:
+            pdb.execute('UPDATE scenes SET "order"=? WHERE id=?', (int(sc["order"]), sc["id"]))
+        new_lines = [dict(ln, character_id=remap.get(ln.get("character_id"), ln.get("character_id"))) for ln in lines]
+        self._insert_structure(project_id, new_acts, new_scenes, new_chars, new_lines)
+        return {
+            "mode": "append",
+            "after_scene_id": after_scene_id,
+            "scenes_added": [s["id"] for s in new_scenes],
+            "lines_added": len(new_lines),
+            "characters_added": [c["name"] for c in new_chars],
+            "characters_matched": sorted(set(mapped)),
+        }
+
+    def _insert_structure(
+        self,
+        project_id: str,
+        acts: List[Dict[str, Any]],
+        scenes: List[Dict[str, Any]],
+        characters: List[Dict[str, Any]],
+        lines: List[Dict[str, Any]],
+    ) -> None:
+        pdb = self.project_db(project_id)
         for act in acts:
             pdb.execute(
                 'INSERT INTO acts(id, project_id, title, "order", heading_raw) VALUES (?,?,?,?,?)',
@@ -819,12 +964,13 @@ class AppStore:
                 'SELECT * FROM track_clips WHERE project_id=? AND track_id=? ORDER BY "order", start_time',
                 (project_id, track_id),
             ))
+            return [_clip_row(r) for r in rows]
         else:
             rows = rows_to_dicts(pdb.fetchall(
                 'SELECT * FROM track_clips WHERE project_id=? ORDER BY start_time',
                 (project_id,),
             ))
-        return rows
+        return [_clip_row(r) for r in rows]
 
     def add_clip(self, project_id: str, track_id: str, **kwargs: Any) -> Dict[str, Any]:
         pdb = self.project_db(project_id)
@@ -837,8 +983,8 @@ class AppStore:
             )
             order = int(row["m"]) + 1 if row else 0
         pdb.execute(
-            'INSERT INTO track_clips(id, project_id, track_id, name, start_time, duration, volume, pan, fade_in_ms, fade_out_ms, line_id, audio_path, color, "order") '
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            'INSERT INTO track_clips(id, project_id, track_id, name, start_time, duration, volume, pan, fade_in_ms, fade_out_ms, line_id, audio_path, color, "order", muted, meta) '
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 tid, project_id, track_id, kwargs.get("name"),
                 float(kwargs.get("start_time") or 0),
@@ -851,9 +997,11 @@ class AppStore:
                 kwargs.get("audio_path"),
                 kwargs.get("color"),
                 int(order),
+                1 if kwargs.get("muted") else 0,
+                dumps(kwargs.get("meta") or {}),
             ),
         )
-        return row_to_dict(pdb.fetchone("SELECT * FROM track_clips WHERE id=?", (tid,)))
+        return _clip_row(row_to_dict(pdb.fetchone("SELECT * FROM track_clips WHERE id=?", (tid,))))
 
     def get_clip(self, project_id: str, clip_id: str) -> Dict[str, Any]:
         row = row_to_dict(self.project_db(project_id).fetchone(
@@ -861,7 +1009,7 @@ class AppStore:
         ))
         if not row:
             raise KeyError("clip not found")
-        return row
+        return _clip_row(row)
 
     def update_clip(self, project_id: str, clip_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
         row = self.get_clip(project_id, clip_id)
@@ -869,7 +1017,7 @@ class AppStore:
         merged.update({k: v for k, v in patch.items() if k != "id"})
         self.project_db(project_id).execute(
             "UPDATE track_clips SET track_id=?, name=?, start_time=?, duration=?, volume=?, pan=?, "
-            'fade_in_ms=?, fade_out_ms=?, line_id=?, audio_path=?, color=?, "order"=? WHERE id=?',
+            'fade_in_ms=?, fade_out_ms=?, line_id=?, audio_path=?, color=?, "order"=?, muted=?, meta=? WHERE id=?',
             (
                 merged.get("track_id"), merged.get("name"),
                 float(merged.get("start_time") or 0), merged.get("duration"),
@@ -877,7 +1025,10 @@ class AppStore:
                 float(merged.get("pan") or 0),
                 int(merged.get("fade_in_ms") or 0), int(merged.get("fade_out_ms") or 0),
                 merged.get("line_id"), merged.get("audio_path"), merged.get("color"),
-                int(merged.get("order") or 0), clip_id,
+                int(merged.get("order") or 0),
+                1 if merged.get("muted") else 0,
+                dumps(merged.get("meta") or {}),
+                clip_id,
             ),
         )
         return self.get_clip(project_id, clip_id)
@@ -989,6 +1140,9 @@ class AppStore:
             last_line = item
             last_end = start + float(clip.get("duration") or 0)
             interim = []
+        # pc-run-fixes-7: SFX cues anchored to lines follow them
+        from localplaytts.sfx.cues import reanchor
+        reanchor(self, project_id)
         return self.list_tracks(project_id)
 
     def upsert_line_clip(self, project_id: str, line: Dict[str, Any], duration_sec: float) -> Dict[str, Any]:
@@ -1165,14 +1319,14 @@ class AppStore:
     def update_job(self, project_id: str, job_id: str, **fields: Any) -> Dict[str, Any]:
         allowed = {
             "status", "progress", "message", "error", "cache_hits", "produced_clip_ids",
-            "started_at", "finished_at", "cancel_requested",
+            "started_at", "finished_at", "cancel_requested", "failed_lines", "line_states", "limit_info",
         }
         parts = []
         values: List[Any] = []
         for key, value in fields.items():
             if key not in allowed:
                 continue
-            if key == "produced_clip_ids" and not isinstance(value, str):
+            if key in ("produced_clip_ids", "failed_lines", "line_states", "limit_info") and not isinstance(value, str):
                 value = dumps(value)
             parts.append("%s=?" % key)
             values.append(value)
@@ -1286,6 +1440,27 @@ class AppStore:
             "result": "result",
             "error": "error",
             "completed_at": "completed_at",
+            # pc-run-fixes-9 ticket fields
+            "sent_at": "sent_at",
+            "last_poll_at": "last_poll_at",
+            "xai_request_id": "xai_request_id",
+            "transport": "transport",
+            "chunk_index": "chunk_index",
+            "chunk_total": "chunk_total",
+            "parent_ticket_id": "parent_ticket_id",
+            "raw_path": "raw_path",
+            "request_path": "request_path",
+            "usage_json": "usage_json",
+            "attempt": "attempt",
+            "retry_of": "retry_of",
+            "poll_count": "poll_count",
+            "est_wait_s": "est_wait_s",
+            "kind": "kind",
+            "spend_state": "spend_state",
+            "settled_at": "settled_at",
+            "selection": "selection",
+            "model": "model",
+            "requires_confirmation": "requires_confirmation",
         }
         parts = []
         values: List[Any] = []
@@ -1293,9 +1468,9 @@ class AppStore:
             if key not in fields:
                 continue
             value = fields[key]
-            if key in ("result", "selection") and not isinstance(value, str) and value is not None:
+            if key in ("result", "selection", "usage_json") and not isinstance(value, str) and value is not None:
                 value = dumps(value)
-            if key in ("confirmed", "cache_hit") and isinstance(value, bool):
+            if key in ("confirmed", "cache_hit", "requires_confirmation") and isinstance(value, bool):
                 value = 1 if value else 0
             parts.append("%s=?" % column)
             values.append(value)
@@ -1311,6 +1486,28 @@ class AppStore:
             "SELECT * FROM xai_request_logs ORDER BY timestamp DESC"
         ))
         return [_parse_json_fields(r, _LOG_JSON) for r in rows]
+
+    def list_xai_tickets(self, project_id: str, statuses: Optional[Sequence[str]] = None) -> List[Dict[str, Any]]:
+        """pc-run-fixes-9: tickets of a project (optionally only the given statuses), oldest first."""
+        if statuses:
+            rows = self.project_db(project_id).fetchall(
+                "SELECT * FROM xai_request_logs WHERE status IN (%s) ORDER BY timestamp ASC, chunk_index ASC"
+                % ",".join("?" for _ in statuses), tuple(statuses))
+        else:
+            rows = self.project_db(project_id).fetchall(
+                "SELECT * FROM xai_request_logs ORDER BY timestamp ASC, chunk_index ASC")
+        return [_parse_json_fields(r, _LOG_JSON) for r in rows_to_dicts(rows)]
+
+    def claim_xai_log(self, project_id: str, log_id: str, from_statuses: Sequence[str], to_status: str,
+                      **fields: Any) -> bool:
+        """fixes-10 J2: atomic status transition (compare-and-set). True only for the caller that won."""
+        from localplaytts.paid.journal import claim
+        return claim(self.project_db(project_id), "xai_request_logs", log_id, from_statuses, to_status, **fields)
+
+    def xai_children(self, project_id: str, parent_id: str) -> List[Dict[str, Any]]:
+        rows = self.project_db(project_id).fetchall(
+            "SELECT * FROM xai_request_logs WHERE parent_ticket_id=? ORDER BY chunk_index ASC", (parent_id,))
+        return [_parse_json_fields(r, _LOG_JSON) for r in rows_to_dicts(rows)]
 
     def find_xai_cache(self, project_id: str, input_hash: str, mode: str) -> Optional[Dict[str, Any]]:
         row = row_to_dict(self.project_db(project_id).fetchone(

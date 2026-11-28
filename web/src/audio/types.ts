@@ -1,7 +1,7 @@
 /**
  * [ui-base contract] Audio engine interface. Implementation: stream 01 (ui-audio).
  * Consumers: stream 02 (timeline), stream 04 (editor mini-player, voices, character).
- * Do NOT change signatures without updating the docs.
+ * Do NOT change signatures without updating docs in /workspace/drama/ui_plan.
  */
 import type { Mix, Track, TrackClip } from '@/types/models';
 
@@ -62,6 +62,13 @@ export interface AudioEngine {
   getPeaks(clipId: string, buckets: number): Float32Array | null;
   getMeters(): MeterLevels;
   getSnapshot(): EngineSnapshot;
+  /** Stable between animation frames; for useSyncExternalStore. Optional on test fakes. */
+  getPublishedSnapshot?(): EngineSnapshot;
+  /** D3: playback speed (×1 / 1.25 / 1.5 / 2) with the pitch kept — the clips are fetched as
+   *  stretched copies (?tempo=) and scheduled at timeline time / rate. Positions stay in
+   *  timeline seconds. Optional for fakes. */
+  setRate?(rate: number): Promise<void>;
+  getRate?(): number;
   /** called on status change and ~every animation frame while playing */
   subscribe(listener: () => void): () => void;
   dispose(): void;

@@ -7,7 +7,7 @@ import { useAppState } from '@/store/AppState';
 import type { SystemStatus } from '@/types/models';
 import {
   IBell, IFolder, IHelp, IMenu, IMic, IMoon, ISettings, ISun, IClock, IGpu, ITemp,
-  LogoMark, LogoMasks, ISearch, IImport, IBook,
+  LogoMark, LogoMasks, ISearch, IImport, IBook, IList, IUsers, IWave,
 } from './Icons';
 
 export function Brand({ wordmark = 'en', masks = false }: { wordmark?: 'ru' | 'en' | 'both'; masks?: boolean }) {
@@ -97,6 +97,11 @@ export interface NavItem {
   label: string;
   icon: ReactNode;
   end?: boolean;
+  /** indented under the previous section (settings tabs, the open project) */
+  sub?: boolean;
+  /** a small heading drawn above this item */
+  section?: string;
+  testId?: string;
 }
 
 export const APP_NAV: NavItem[] = [
@@ -108,6 +113,20 @@ export const APP_NAV: NavItem[] = [
   { to: '/about', label: 'О приложении', icon: <IBook /> },
 ];
 
+/**
+ * Review #12: one menu on every screen. Inside a project, the same app menu plus the project's
+ * own section (lines, voices for the scene, timeline).
+ */
+export function projectNav(projectId: string, projectName?: string): NavItem[] {
+  const short = projectName && projectName.length > 22 ? projectName.slice(0, 21) + '…' : projectName;
+  return [
+    ...APP_NAV,
+    { to: `/project/${projectId}`, label: 'Реплики', icon: <IList />, end: true, sub: true, section: short ? `Пьеса «${short}»` : 'Пьеса', testId: 'nav-project-lines' },
+    { to: `/project/${projectId}/voices`, label: 'Голоса для сцены', icon: <IUsers />, sub: true, testId: 'nav-project-voices' },
+    { to: `/project/${projectId}/timeline`, label: 'Таймлайн', icon: <IWave />, sub: true, testId: 'nav-project-timeline' },
+  ];
+}
+
 export function SideNav({ items, footer }: { items: NavItem[]; footer?: ReactNode }) {
   const loc = useLocation();
   return (
@@ -118,10 +137,13 @@ export function SideNav({ items, footer }: { items: NavItem[]; footer?: ReactNod
           ? loc.pathname === path && loc.search === `?${search}`
           : loc.pathname === path && (it.end ? loc.search === '' : true);
         return (
-          <NavLink key={it.to} to={it.to} end={it.end} className={'nav-item' + (active ? ' active' : '')}>
-            {it.icon}
-            {it.label}
-          </NavLink>
+          <div key={it.to} style={{ display: 'contents' }}>
+            {it.section && <div className="nav-section">{it.section}</div>}
+            <NavLink to={it.to} end={it.end} className={'nav-item' + (active ? ' active' : '') + (it.sub ? ' sub' : '')} data-testid={it.testId}>
+              {it.icon}
+              {it.label}
+            </NavLink>
+          </div>
         );
       })}
       {footer && <div className="side-foot">{footer}</div>}
@@ -169,12 +191,12 @@ export function StatusBar({ extra }: { extra?: ReactNode }) {
       <div className="sp">
         {extra}
         <span data-testid="status-gpu">
-          <IGpu size={13} /> GPU: {gpuLabel}
-          {showVram ? ` · ${status!.vram_used_gb.toFixed(1)} GB / ${status!.vram_total_gb.toFixed(1)} GB` : ''}
+          <IGpu size={13} /> <span className="sb-long">GPU: {gpuLabel}{showVram ? ' · ' : ''}</span>
+          {showVram ? `${status!.vram_used_gb.toFixed(1)} / ${status!.vram_total_gb.toFixed(1)} GB` : <span className="sb-short">—</span>}
         </span>
         {status?.temperature_c != null && (
           <span data-testid="status-temp">
-            <ITemp size={13} /> Температура: {status.temperature_c}°C
+            <ITemp size={13} /> <span className="sb-long">Температура: </span>{status.temperature_c}°C
           </span>
         )}
         <button
@@ -184,8 +206,9 @@ export function StatusBar({ extra }: { extra?: ReactNode }) {
           disabled={busy}
           title="Выгрузить модель, gc, empty_cache"
           data-testid="gpu-unload"
+          aria-label={busy ? 'Освобождаю…' : 'Освободить память GPU'}
         >
-          {busy ? 'Освобождаю…' : 'Освободить память GPU'}
+          {busy ? 'Освобождаю…' : <><span className="sb-long">Освободить память GPU</span><span className="sb-short">Выгрузить GPU</span></>}
         </button>
         {unloadMsg && <span className="muted">{unloadMsg}</span>}
       </div>
@@ -281,13 +304,13 @@ export function Bell() {
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const [jobs, setJobs] = useState<EnrichedJob[]>([]);
-  const unread = jobs.filter((j) => ['done', 'error', 'cancelled'].includes(mapJobStatus(j.status)) ).length;
+  const unread = jobs.filter((j) => ['done', 'partial', 'error', 'cancelled'].includes(mapJobStatus(j.status)) ).length;
 
   async function reload() {
     try {
       const rows = await listAllJobs();
       const recent = rows
-        .filter((j) => ['done', 'error', 'cancelled', 'generating', 'running', 'queued'].includes(j.status || ''))
+        .filter((j) => ['done', 'partial', 'error', 'cancelled', 'generating', 'running', 'queued'].includes(j.status || ''))
         .slice(0, 8);
       setJobs(recent);
     } catch {
@@ -345,7 +368,7 @@ export function Bell() {
               onClick={() => { setOpen(false); nav('/queue'); }}
             >
               <span className={'badge ' + (mapJobStatus(j.status) === 'done' ? 'ok' : mapJobStatus(j.status) === 'error' ? '' : 'busy')}>
-                {mapJobStatus(j.status)}
+                {mapJobStatus(j.status) === 'partial' ? 'частично' : mapJobStatus(j.status)}
               </span>
               <span>{j.project_name || j.scope || j.id}</span>
               {j.error && <span className="muted" style={{ color: 'var(--red)' }}>{j.error.split('\n')[0]}</span>}

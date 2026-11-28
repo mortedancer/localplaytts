@@ -361,12 +361,12 @@ def test_queue_cache_key_uses_qwen_resolved_model_id(tmp_path):
     tts = QwenTTS(
         model_size="1.7B",
         stress_lora_path=str(tmp_path / "lora"),
-        model_paths={"custom_voice": "D:/cv", "base": "D:/base", "voice_design": "D:/vd"},
+        model_paths={"custom_voice": "F:/cv", "base": "F:/base", "voice_design": "F:/vd"},
     )
-    assert tts.resolved_model_id() == "D:/cv"
-    assert tts.resolved_model_id("custom_voice") == "D:/cv"
-    assert tts.resolved_model_id("clone").startswith("D:/base+lora:")
-    assert tts.resolved_model_id("voice_design") == "D:/vd"
+    assert tts.resolved_model_id() == "F:/cv"
+    assert tts.resolved_model_id("custom_voice") == "F:/cv"
+    assert tts.resolved_model_id("clone").startswith("F:/base+lora:")
+    assert tts.resolved_model_id("voice_design") == "F:/vd"
 
 
 def test_generate_endpoint_with_qwen_backend_end_to_end(fake_qwen, data_dir, xai_transport, tmp_path):

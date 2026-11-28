@@ -61,7 +61,7 @@ def unescape_path(value: str) -> str:
         text = text.split(" #", 1)[0].rstrip()
     if len(text) >= 2 and text[0] == text[-1] and text[0] in {'"', "'"}:
         text = text[1:-1]
-    # Collapse escaped backslash pairs: D:\\models -> D:\models (repeat).
+    # Collapse escaped backslash pairs: F:\\GitHub -> F:\GitHub (repeat).
     prev = None
     while prev != text and "\\\\" in text:
         prev = text

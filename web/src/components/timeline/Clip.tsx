@@ -70,21 +70,39 @@ export default function ClipView({
   const left = clip.start_time * zoom;
   const width = Math.max(8, clip.duration * zoom);
   const color = clip.color || track.color || '#8b7cf7';
+  const m = clip.meta || {};
+  const placeholder = !!m.cue_id && !clip.audio_path;
+  const tip = m.cue_id
+    ? [title, m.anchor?.text ? `↳ ${m.anchor.character ?? ''} «${m.anchor.text}» ${(m.anchor.offset_s ?? 0) >= 0 ? '+' : ''}${(m.anchor.offset_s ?? 0).toFixed(2)} с` : null,
+       placeholder ? 'Заглушка — файл можно подставить в инспекторе' : null, m.license ? `Лицензия: ${m.license}` : null, m.credits || null].filter(Boolean).join('\n')
+    : title;
   return (
     <div
-      className={'clip' + (selected ? ' sel' : '')}
+      className={'clip' + (selected ? ' sel' : '') + (clip.muted ? ' muted' : '') + (placeholder ? ' placeholder' : '') + (m.cue_id ? ' cue' : '')}
+      data-cue-id={m.cue_id || undefined}
+      data-placeholder={placeholder ? '1' : undefined}
+      data-loop={m.loop ? '1' : undefined}
       data-testid={`clip-${clip.id}`}
+      data-clip-id={clip.id}
+      data-muted={clip.muted ? '1' : '0'}
       data-start={clip.start_time}
       data-duration={clip.duration}
-      style={{ left, width, background: color + 'cc', color: '#fff' }}
+      style={placeholder ? { left, width, borderColor: color, color } : { left, width, background: color + 'cc', color: '#fff' }}
+      title={tip}
       onClick={onClick}
       onDoubleClick={(e) => { e.stopPropagation(); onDoubleClick(); }}
       onContextMenu={onContextMenu}
       onPointerDown={(e) => onPointerDown(e, 'move')}
     >
       <div className="clip-body">
-        <div className="cn" title={title}>{title}</div>
-        <ClipWave clipId={clip.id} engine={engine} color="#fff" envelope={track.type} width={width} />
+        <div className="cn" title={tip}>
+          {m.loop && <span className="cue-badge" title="Петля">∞</span>}
+          {(m.duck_under?.length ?? 0) > 0 && <span className="cue-badge" title="Приглушается под репликой">↓{Math.abs(m.duck_db ?? -9)} дБ</span>}
+          {title}
+        </div>
+        {placeholder
+          ? <div className="cue-placeholder" data-testid={`cue-placeholder-${m.cue_id}`}>заглушка{m.missing_file ? ' · файл не найден' : ''}</div>
+          : <ClipWave clipId={clip.id} engine={engine} color="#fff" envelope={track.type} width={width} />}
       </div>
       <div className="trim start" data-testid={`clip-${clip.id}-trim-start`} onPointerDown={(e) => { e.stopPropagation(); onPointerDown(e, 'trim-start'); }} />
       <div className="trim end" data-testid={`clip-${clip.id}-trim-end`} onPointerDown={(e) => { e.stopPropagation(); onPointerDown(e, 'trim-end'); }} />

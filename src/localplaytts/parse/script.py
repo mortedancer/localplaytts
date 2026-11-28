@@ -63,7 +63,7 @@ class ParsedLine:
     original_text: str
     line_type: str  # dialogue | stage_direction | heading
     order: int
-    # «СОНЯ (внутренний голос). …» — the cue's parenthetical is a stage direction for
+    # «КИРА (внутренний голос). …» — the cue's parenthetical is a stage direction for
     # this line, never part of the name. Kept losslessly in line.params.cue_remark.
     remark: Optional[str] = None
 
@@ -383,7 +383,7 @@ def parse_plain(text: str) -> ParsedScript:
         ))
         pending_dialog_name = None
 
-    # A preamble before the first act/scene heading (title «МЕДВЕДЬ», list of
+    # A preamble before the first act/scene heading (title «ДО УТРА», list of
     # characters) is not a scene of its own: fold it into the first real scene.
     # Unattributed text there is the title -> "heading", never spoken.
     if implicit and len(script.scenes) > 1 and script.scenes[0] is implicit[0]:

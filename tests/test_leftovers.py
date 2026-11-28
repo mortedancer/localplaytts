@@ -43,7 +43,7 @@ def test_xai_key_status_saved_unverified_no_network(client):
 
 def test_system_status_reports_mock_backend(client, monkeypatch):
     # The PC has a real NVIDIA GPU; pin the GPU probe so the assertions about
-    # "no GPU" hold on any machine (CI box or the target PC with RTX).
+    # "no GPU" hold on any machine (CI box or the maintainer's PC with RTX).
     import localplaytts.api.app as app_module
 
     monkeypatch.setattr(

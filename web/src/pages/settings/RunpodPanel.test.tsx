@@ -67,4 +67,16 @@ describe('RunpodPanel (runpod-fish)', () => {
     render(<RunpodPanel />);
     await waitFor(() => expect(screen.getByTestId('runpod-problem')).toHaveTextContent('нет ключа'));
   });
+  it('pc10: estimate vs RunPod billing, warning, possibly spent, idle source', async () => {
+    getRunpodStatus.mockResolvedValueOnce({ ...status, app_usd_24h: 0.01, provider_usd_24h: 0.0323, provider_error: null,
+      billing_warning: 'оценка приложения $0.0100 и данные RunPod $0.0323 за сутки расходятся на 69%',
+      idle_timeout_s: 60, idle_source: 'runpod', possibly_spent_usd: 0.06,
+      tickets_unknown: [{ id: 'abcdef1234', status: 'submit_unknown', est_usd: 0.06 }] } as never);
+    render(<RunpodPanel />);
+    await waitFor(() => expect(screen.getByTestId('runpod-provider-24h')).toHaveTextContent('$0.0323'));
+    expect(screen.getByTestId('runpod-billing-warning')).toHaveTextContent('расходятся на 69%');
+    expect(screen.getByTestId('runpod-idle')).toHaveTextContent('60 с (по данным RunPod)');
+    expect(screen.getByTestId('runpod-possibly')).toHaveTextContent('$0.06');
+    expect(screen.getByTestId('runpod-unknown-abcdef1234')).toBeInTheDocument();
+  });
 });

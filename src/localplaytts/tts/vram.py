@@ -1,4 +1,4 @@
-"""Recommend 0.6B vs 1.7B from available VRAM. Default is 1.7B (project default). Never downloads weights."""
+"""Recommend 0.6B vs 1.7B from available VRAM. Default is 1.7B (maintainer). Never downloads weights."""
 
 from __future__ import annotations
 
@@ -89,7 +89,7 @@ def recommend_model(free_vram_mib: Optional[int] = None, other_processes_mib: in
     need_17 = MODEL_INFO["1.7B"]["peak_vram_mib_measured"] + LORA_MIB + HEADROOM_MIB
     recommended = "1.7B"
     reason = (
-        "Default 1.7B CustomVoice (по умолчанию проекта): measured peak 5,920 MiB on an RTX 3070 (bf16) plus "
+        "Default 1.7B CustomVoice (project decision): measured peak 5,920 MiB on an RTX 3070 (bf16) plus "
         "~70 MiB LoRA and ~1 GiB headroom is comfortable in ~8 GiB usable VRAM."
     )
     if usable is not None and usable >= need_17:
@@ -122,7 +122,7 @@ def recommend_model(free_vram_mib: Optional[int] = None, other_processes_mib: in
         "models": MODEL_INFO,
         "lora": LORA_INFO,
         "note": (
-            "On an RTX 3080 10 GB with ~2 GB already used (~8 GB usable), "
+            "On the maintainer's RTX 3080 10 GB with ~2 GB already used (~8 GB usable), "
             "prefer 0.6B while those processes run. 1.7B can fit if they are stopped "
             "and generation is single-job; long lines and concurrent jobs may OOM. "
             "Weights are not downloaded by this software until explicitly requested."

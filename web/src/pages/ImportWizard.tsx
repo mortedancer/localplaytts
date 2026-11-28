@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { AppShell } from '@/components/Chrome';
-import { IFolder, IImport, IMic, ISettings, IPlus, IXmark, IUpload, ISpark } from '@/components/Icons';
+import { IPlus, IXmark, IUpload, ISpark } from '@/components/Icons';
 import { estimateRequest, type CostEstimate } from '@/lib/xai-cost';
 import { formatUsd } from '@/lib/format';
 import XaiConfirmDialog from '@/components/XaiConfirmDialog';
@@ -14,24 +14,22 @@ import {
   previewLinesToText,
   parsePreview,
   patchCharacterVoice,
-  runConfirmedRequest,
+  createRequest,
+  confirmRequest,
+  isActive,
+  ticketErrorText,
   type ParsePreviewResult,
 } from '@/api/xai-flow';
-import type { VoiceMode } from '@/types/models';
-
-const NAV = [
-  { to: '/', label: 'Проекты', icon: <IFolder />, end: true },
-  { to: '/import', label: 'Импорт', icon: <IImport /> },
-  { to: '/voices', label: 'Голоса', icon: <IMic /> },
-  { to: '/settings', label: 'Настройки', icon: <ISettings /> },
-];
+import VoicePicker, { EMPTY_DRAFT, type VoiceDraft } from '@/components/VoicePicker';
+import { patchCharacter, uploadReference, ReferenceTooLongError } from '@/api/production';
+import { suggestSpeaker } from '@/lib/voice-modes';
 
 const STEPS = ['Проект', 'Текст', 'Разбор', 'Голоса'] as const;
 const ACCEPT = '.txt,.md,.docx,.json,.srt,text/plain,application/json';
 
-type VoiceDraft = { mode: VoiceMode; qwen_speaker: string; voice_description: string };
-
-const DEFAULT_VOICE: VoiceDraft = { mode: 'custom_voice', qwen_speaker: '', voice_description: '' };
+// pc-run-fixes-6: the same picker as the profile and the voice setup (plain names, preset list,
+// «Прослушать пробную фразу» in every mode; a clone's file is uploaded right after «Создать»).
+const DEFAULT_VOICE: VoiceDraft = { ...EMPTY_DRAFT };
 
 export default function ImportWizard() {
   const nav = useNavigate();
@@ -49,6 +47,7 @@ export default function ImportWizard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [voices, setVoices] = useState<Record<string, VoiceDraft>>({});
+  const [refFiles, setRefFiles] = useState<Record<string, File>>({});
   const [dragOver, setDragOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -112,9 +111,9 @@ export default function ImportWizard() {
       });
       setPreview(result);
       const draft: Record<string, VoiceDraft> = {};
-      for (const ch of result.characters) {
-        draft[ch.name] = voices[ch.name] || voices[ch.id] || { ...DEFAULT_VOICE };
-      }
+      result.characters.forEach((ch, i) => {
+        draft[ch.name] = voices[ch.name] || voices[ch.id] || { ...DEFAULT_VOICE, qwen_speaker: suggestSpeaker(i) };
+      });
       setVoices(draft);
     } catch (e) {
       setPreview(null);
@@ -153,7 +152,7 @@ export default function ImportWizard() {
     setStep(to);
   }
 
-  async function finish(sendXai: boolean) {
+  async function finish(sendXai: boolean, toVoices = false) {
     setBusy(true);
     setError(null);
     try {
@@ -176,18 +175,40 @@ export default function ImportWizard() {
           qwen_speaker: draft.qwen_speaker || null,
           voice_description: draft.voice_description || null,
         });
+        if (draft.reference_transcript) {
+          await patchCharacter(project.id, ch.id, { voice_profile: {
+            mode: draft.mode, qwen_speaker: draft.qwen_speaker || null,
+            voice_description: draft.voice_description || null, reference_transcript: draft.reference_transcript,
+          } });
+        }
+        const f = refFiles[ch.name];
+        if (f && draft.mode === 'clone') {
+          try {
+            try {
+              await uploadReference(project.id, ch.id, f, draft.reference_transcript || undefined);
+            } catch (e) {
+              // do_utra #4: a long recording → the best 3–15 s; the cut can be changed in the profile
+              if (!(e instanceof ReferenceTooLongError)) throw e;
+              await uploadReference(project.id, ch.id, f, draft.reference_transcript || undefined, false, { trim_auto: true });
+            }
+          } catch (e) {
+            setError(`${ch.name}: образец не загружен — ${e instanceof Error ? e.message : 'ошибка'}. Загрузите его в «Голосах».`);
+          }
+        }
       }
       if (sendXai) {
-        const log = await runConfirmedRequest(project.id, { mode: 'format-only', confirm: true });
-        if (log.status === 'error') {
-          setError(log.error || 'Авторазметка завершилась с ошибкой; проект уже создан.');
-          nav(`/project/${project.id}`);
+        // pc-run-fixes-9: a ticket; a long answer is followed by its card in the editor
+        const created = await createRequest(project.id, { mode: 'format-only', confirm: true });
+        const log = created.needsConfirm ? await confirmRequest(created.log.id) : created.log;
+        if (log.status === 'sent' || log.status === 'cached') {
+          nav(`/project/${project.id}/diff?request=${encodeURIComponent(log.id)}`);
           return;
         }
-        nav(`/project/${project.id}/diff?request=${encodeURIComponent(log.id)}`);
+        if (!isActive(log)) setError(`${ticketErrorText(log)} Проект уже создан.`);
+        nav(`/project/${project.id}`);
         return;
       }
-      nav(`/project/${project.id}`);
+      nav(toVoices ? `/project/${project.id}/voices` : `/project/${project.id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Не удалось создать проект');
     } finally {
@@ -196,7 +217,7 @@ export default function ImportWizard() {
     }
   }
 
-  function onCreate() {
+  function onCreate(toVoices = false) {
     if (canGo(step, 3)) {
       setError(canGo(step, 3));
       return;
@@ -205,11 +226,11 @@ export default function ImportWizard() {
       setConfirm(true);
       return;
     }
-    void finish(false);
+    void finish(false, toVoices);
   }
 
   return (
-    <AppShell dataScreen="import" nav={NAV} title={<span className="muted">TTS Платформа</span>}>
+    <AppShell dataScreen="import" title={<span className="muted">TTS Платформа</span>}>
       <div className="page markup-import">
         <div className="wizard">
           <div className="page-head">
@@ -324,49 +345,20 @@ export default function ImportWizard() {
           {step === 3 && (
             <div className="panel">
               <b>Голоса персонажей</b>
-              <p className="muted">Назначьте режим и голос каждому персонажу или пропустите этот шаг — их можно задать позже в профиле.</p>
+              <p className="muted">Выберите голос каждому персонажу и сразу послушайте. Готовые голоса уже подсказаны — их можно сменить. Всё это можно поправить и позже.</p>
               {parsedChars.length === 0 && <div className="muted">Персонажи появятся после разбора текста.</div>}
-              {parsedChars.map((ch) => {
+              {parsedChars.map((ch, i) => {
                 const draft = voices[ch.name] || DEFAULT_VOICE;
                 return (
-                  <div key={ch.id} className="voice-assign" data-testid="voice-assign">
-                    <strong>{ch.name}</strong>
-                    <label>
-                      Режим
-                      <select
-                        value={draft.mode}
-                        onChange={(e) => setVoices((v) => ({ ...v, [ch.name]: { ...draft, mode: e.target.value as VoiceMode } }))}
-                      >
-                        <option value="custom_voice">CustomVoice</option>
-                        <option value="clone">Base-клон</option>
-                        <option value="voice_design">VoiceDesign</option>
-                      </select>
-                    </label>
-                    {draft.mode === 'custom_voice' && (
-                      <label>
-                        Голос (qwen_speaker)
-                        <input
-                          className="field"
-                          value={draft.qwen_speaker}
-                          onChange={(e) => setVoices((v) => ({ ...v, [ch.name]: { ...draft, qwen_speaker: e.target.value } }))}
-                          placeholder="например, Ryan"
-                        />
-                      </label>
-                    )}
-                    {draft.mode === 'voice_design' && (
-                      <label>
-                        Описание голоса
-                        <input
-                          className="field"
-                          value={draft.voice_description}
-                          onChange={(e) => setVoices((v) => ({ ...v, [ch.name]: { ...draft, voice_description: e.target.value } }))}
-                          placeholder="Низкий спокойный мужской голос"
-                        />
-                      </label>
-                    )}
-                    {draft.mode === 'clone' && (
-                      <div className="muted">Референс-аудио задаётся в профиле персонажа после создания проекта.</div>
-                    )}
+                  <div key={ch.id} className="vs-card voice-assign" data-testid="voice-assign">
+                    <div className="vs-card-head"><strong>{ch.name}</strong></div>
+                    <VoicePicker
+                      draft={draft}
+                      onChange={(next) => setVoices((v) => ({ ...v, [ch.name]: next }))}
+                      testPrefix={`wiz-${i}`}
+                      onUpload={(f) => setRefFiles((m) => ({ ...m, [ch.name]: f }))}
+                      pendingFileName={refFiles[ch.name]?.name ?? null}
+                    />
                   </div>
                 );
               })}
@@ -380,15 +372,18 @@ export default function ImportWizard() {
               ← Назад
             </button>
             {step < 3 ? (
-              <button className="btn" type="button" onClick={() => go(step + 1)} data-testid="import-next">Далее →</button>
+              <button className="btn primary" type="button" onClick={() => go(step + 1)} data-testid="import-next">Далее →</button>
             ) : (
-              <button className="btn ghost" type="button" onClick={() => onCreate()} title="Пропустить назначение голосов и создать проект">
-                Пропустить
-              </button>
+              <>
+                {/* Yuzi #12: one main button on the last step; skipping the voices is a text link, not a twin button */}
+                <button className="link-btn" type="button" onClick={() => onCreate(false)} disabled={busy} data-testid="import-create" title="Создать проект без настройки голосов и открыть редактор">
+                  Пропустить голоса — сразу в редактор
+                </button>
+                <button className="btn primary" type="button" onClick={() => onCreate(true)} disabled={busy} data-testid="import-create-voices" title="Создать проект и пройти «Голоса для сцены»: голос → прослушать → озвучить сцену">
+                  <ISpark /> {busy ? 'Создаю…' : 'Создать проект →'}
+                </button>
+              </>
             )}
-            <button className="btn primary" type="button" onClick={() => onCreate()} disabled={busy} data-testid="import-create">
-              <ISpark /> {busy ? 'Создаю…' : 'Создать'}
-            </button>
           </div>
         </div>
       </div>

@@ -5,7 +5,7 @@ Rates are taken from https://docs.x.ai/developers/pricing (retrieved
 can be edited if official prices change. They are estimates, not a
 billing contract.
 
-Verified against that page on 2026-11-27 — the reviewed figures match exactly:
+Verified against that page on 2026-11-27 — the maintainer's figures match exactly:
 
   Prompt under 200k tokens:  input $1.25, cached input $0.20, output $2.50
   Prompt of 200k or more:    the WHOLE request is billed at $2.50 / $0.40 / $5.00
@@ -367,6 +367,22 @@ def approx_tokens(text: str, cyr_cpt: float = CYR_CHARS_PER_TOKEN, other_cpt: fl
     return int(math.ceil(cyr / max(0.1, cyr_cpt) + other / max(0.1, other_cpt)))
 
 
+def _unsent_marked_text(user_text: str) -> str:
+    """The original_text of payload lines sent without marked_text (pc-run-fixes-9 §2.6)."""
+    import json as _json
+
+    try:
+        payload = _json.loads(user_text or "")
+    except ValueError:
+        return ""
+    lines = payload.get("lines") if isinstance(payload, dict) else None
+    if not isinstance(lines, list):
+        return ""
+    # the JSON key and quotes of the missing field count too
+    return "".join('"marked_text": "%s", ' % (ln.get("original_text") or "")
+                   for ln in lines if isinstance(ln, dict) and "marked_text" not in ln)
+
+
 def estimate_payload(
     system_prompt: str,
     schema_json: str,
@@ -385,7 +401,11 @@ def estimate_payload(
     user_t = approx_tokens(user_text, cyr_cpt, other_cpt)
     tokens_in = sys_t + schema_t + user_t + MESSAGE_OVERHEAD_TOKENS
     ratio = PAYLOAD_OUTPUT_RATIO.get(mode, 1.2)
-    tokens_out = int(math.ceil(user_t * ratio))
+    # pc-run-fixes-9 §2.6: unmarked lines are sent without a duplicate marked_text, but the answer
+    # still carries marked_text for every line — the output basis counts that text once more
+    # (the ratios were calibrated on the doubled payload).
+    out_basis_t = user_t + approx_tokens(_unsent_marked_text(user_text), cyr_cpt, other_cpt)
+    tokens_out = int(math.ceil(out_basis_t * ratio))
     effort = (reasoning_effort or "low").strip().lower()
     if effort not in REASONING_FRACTION:
         effort = "low"

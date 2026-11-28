@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/api/client';
+import { getTempo, setTempo, type TempoState } from '@/api/tempo';
+import TempoSelect from './TempoSelect';
+import { formatClock } from '@/lib/format';
 
 async function downloadBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -45,12 +48,14 @@ export default function ExportDialog({
   projectName?: string;
 }) {
   const [includeAudio, setIncludeAudio] = useState(true);
-  const [includeLog, setIncludeLog] = useState(true);
+  // pc-run-fixes-6 (review #9): the xAI log is a debugging aid — off unless asked for
+  const [includeLog, setIncludeLog] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [name, setName] = useState(projectName || 'проект');
   const [fmt, setFmt] = useState('wav');
+  const [tempo, setTempoState] = useState<TempoState | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -64,6 +69,7 @@ export default function ExportDialog({
       const f = String(d.mix?.format || 'wav').toLowerCase();
       setFmt(f === 'flac' || f === 'mp3' || f === 'wav' ? f : 'wav');
     }).catch(() => { /* keep current name */ });
+    getTempo(projectId).then((t) => { if (!cancelled) setTempoState(t); }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [open, projectId, projectName]);
 
@@ -121,22 +127,35 @@ export default function ExportDialog({
       <div className="modal audio-export-panel" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
         <h2>Экспорт</h2>
         <div className="muted">Ключ xAI в архив никогда не попадает.</div>
+        {tempo && (
+          <div className="tempo-row" style={{ marginTop: 12 }} data-testid="export-tempo">
+            <TempoSelect label="Темп экспорта проекта" value={tempo.project_set ?? 1} testId="export-tempo-project"
+              onChange={(t) => void setTempo(projectId, 'project', t).then(setTempoState)} />
+            {tempo.timing && (
+              <span className="muted" data-testid="export-tempo-timing">
+                {formatClock(tempo.timing.duration_1x, 1)} → {formatClock(tempo.timing.duration_tempo, 1)}
+                {(Object.keys(tempo.scenes).length || Object.keys(tempo.lines).length) ? ` · свой темп: сцен ${Object.keys(tempo.scenes).length}, реплик ${Object.keys(tempo.lines).length}` : ''}
+              </span>
+            )}
+          </div>
+        )}
         <label style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <input type="checkbox" checked={includeAudio} onChange={(e) => setIncludeAudio(e.target.checked)} />
-          Включить аудио в ZIP (по умолчанию)
+          Включить аудио в ZIP
         </label>
         <label style={{ display: 'flex', gap: 8, marginTop: 6 }}>
           <input type="checkbox" checked={includeLog} onChange={(e) => setIncludeLog(e.target.checked)} />
-          Включить журнал xAI в ZIP (по умолчанию)
+          Положить служебный журнал разметки (xAI) — для отладки
         </label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
-          <button className="btn primary sm" disabled={busy} onClick={() => void run('zip')}>ZIP проекта</button>
+          {/* pc-run-fixes-6 (review #9): the mix is the main result, so it comes first and is primary */}
+          <button className="btn primary sm" data-testid="export-mix" disabled={busy} onClick={() => void run('render')}>Микс (готовый звук)</button>
+          <button className="btn sm" data-testid="export-zip" disabled={busy} onClick={() => void run('zip')}>ZIP проекта</button>
           <button className="btn sm" disabled={busy} onClick={() => void run('marked')}>Размеченный текст</button>
           <button className="btn sm" disabled={busy} onClick={() => void run('csv')}>CSV</button>
           <button className="btn sm" disabled={busy} onClick={() => void run('json')}>JSON</button>
           <button className="btn sm" disabled={busy} onClick={() => void run('srt')}>SRT</button>
           <button className="btn sm" disabled={busy} onClick={() => void run('lines')}>WAV по репликам</button>
-          <button className="btn sm" data-testid="export-mix" disabled={busy} onClick={() => void run('render')}>Микс</button>
         </div>
         {progress && <div className="muted" data-testid="export-progress" style={{ marginTop: 10 }}>{progress}</div>}
         {msg && <div className={msg.startsWith('Не удалось') ? 'err' : 'muted'} data-testid="export-msg" style={{ marginTop: 10 }}>{msg}</div>}

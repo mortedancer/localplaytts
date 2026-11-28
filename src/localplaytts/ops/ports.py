@@ -7,7 +7,7 @@ import socket
 import subprocess
 import sys
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 from localplaytts.ops.constants import FORBIDDEN_PORTS, FORBIDDEN_PORT_HINT
 
@@ -173,6 +173,51 @@ def process_cmdline(pid: int) -> str:
         return data.decode("utf-8", "replace").strip()
     except OSError:
         return ""
+
+
+def process_children(pid: int) -> List[int]:
+    """Direct children of ``pid`` (POSIX: /proc; Windows: CIM via PowerShell)."""
+    if pid <= 0:
+        return []
+    if os.name == "nt":
+        try:
+            out = subprocess.check_output(
+                ["powershell", "-NoProfile", "-Command",
+                 "Get-CimInstance Win32_Process -Filter 'ParentProcessId=%d' | ForEach-Object { $_.ProcessId }" % pid],
+                stderr=subprocess.DEVNULL, text=True, timeout=10,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return []
+        return [int(x) for x in out.split() if x.strip().isdigit()]
+    kids: List[int] = []
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        return []
+    for name in entries:
+        if not name.isdigit():
+            continue
+        try:
+            stat = Path("/proc/%s/stat" % name).read_text()
+            ppid = int(stat.rsplit(")", 1)[1].split()[1])
+        except (OSError, IndexError, ValueError):
+            continue
+        if ppid == pid:
+            kids.append(int(name))
+    return kids
+
+
+def process_tree(pid: int, limit: int = 64) -> List[int]:
+    """``pid`` and all its descendants, parents first (the wrapper → npm → node/vite chain)."""
+    out: List[int] = []
+    todo = [pid]
+    while todo and len(out) < limit:
+        cur = todo.pop(0)
+        if cur in out:
+            continue
+        out.append(cur)
+        todo.extend(process_children(cur))
+    return out
 
 
 def process_cwd(pid: int) -> str:

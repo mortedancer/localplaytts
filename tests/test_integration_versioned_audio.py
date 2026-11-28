@@ -1,4 +1,4 @@
-"""ui-integration: regenerating a line gives a new audio_path (timeline cache bust) and drops the old take."""
+"""ui-integration: regenerating a line gives a new audio_path (timeline cache bust) and keeps the old take (pc-run-fixes-6: up to 5)."""
 from __future__ import annotations
 
 import time
@@ -45,7 +45,10 @@ def test_regenerate_changes_audio_path_and_clip_follows(data_dir):
         second = client.get("/api/v1/projects/%s/lines" % pid).json()[0]["audio_path"]
         assert second != first
         assert (proj_dir / second).is_file()
-        assert not (proj_dir / first).exists(), "previous take of the same line is removed"
+        # pc-run-fixes-6: the previous take is kept (up to 5 takes) so it can be picked again
+        assert (proj_dir / first).is_file(), "previous take is kept"
+        takes = client.get("/api/v1/projects/%s/lines" % pid).json()[0]["params"]["takes"]
+        assert [t["audio_path"] for t in takes] == [second, first]
 
         tracks = client.get("/api/v1/projects/%s/tracks" % pid).json()
         clip_paths = [c.get("audio_path") for t in tracks for c in (t.get("clips") or []) if c.get("line_id") == lid]

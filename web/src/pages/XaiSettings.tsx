@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { AppShell, EngineSideFooter } from '@/components/Chrome';
-import { ISettings, IFolder, IModels, IMic, IJournal, IBook, ILogout, IRefresh } from '@/components/Icons';
+import { APP_NAV, AppShell, EngineSideFooter } from '@/components/Chrome';
+import { ISettings, IFolder, IModels, IJournal, IBook, ILogout, IRefresh } from '@/components/Icons';
 import { useAppState } from '@/store/AppState';
 import XaiTab from '@/pages/settings/XaiTab';
 import GeneralTab from '@/pages/settings/GeneralTab';
@@ -15,12 +15,13 @@ export default function XaiSettingsPage() {
   const tab: Tab = (TABS as readonly string[]).includes(raw) ? (raw as Tab) : 'xai';
   const { refreshSettings, status } = useAppState();
 
+  // review #12: the same app menu as everywhere, the settings tabs as its own section
   const NAV = [
-    { to: '/settings?tab=xai', label: 'Настройки xAI', icon: <ISettings />, end: tab === 'xai' },
-    { to: '/settings?tab=general', label: 'Общие', icon: <IFolder /> },
-    { to: '/settings?tab=modules', label: 'Модули', icon: <IModels /> },
-    { to: '/voices', label: 'Голоса', icon: <IMic /> },
-    { to: '/settings?tab=xai#journal', label: 'Журнал', icon: <IJournal /> },
+    ...APP_NAV,
+    { to: '/settings?tab=xai', label: 'Настройки xAI', icon: <ISettings />, end: tab === 'xai', sub: true, section: 'Настройки' },
+    { to: '/settings?tab=general', label: 'Общие', icon: <IFolder />, sub: true },
+    { to: '/settings?tab=modules', label: 'Модули', icon: <IModels />, sub: true },
+    { to: '/settings?tab=xai#journal', label: 'Журнал', icon: <IJournal />, sub: true },
   ];
 
   const titles: Record<Tab, { h: string; d: string }> = {
