@@ -82,6 +82,14 @@ export default function RunpodPanel() {
             onChange={(e) => void patchSettings({ runpod_fish_job_limit_usd: Math.max(0, Number(e.target.value) || 0) })}
             style={{ width: 90, marginLeft: 8 }} />
         </label>
+        <label>{tu('s.prefetchN')}<input className="field" type="number" step="1" min={2} max={8} data-testid="runpod-prefetch"
+            value={num(s.runpod_fish_prefetch, 4)}
+            onChange={(e) => {
+              const n = Math.max(2, Math.min(8, Math.round(Number(e.target.value) || 4)));
+              void patchSettings({ runpod_fish_prefetch: n });
+            }}
+            style={{ width: 70, marginLeft: 8 }} />
+        </label>
         <label>{tu('s.92aacaa839')}<select data-testid="runpod-break-mode" value={String(s.runpod_fish_break_mode ?? 'tag')}
             onChange={(e) => void patchSettings({ runpod_fish_break_mode: e.target.value as 'tag' | 'split' })} style={{ marginLeft: 8 }}>
             <option value="tag">{tu('s.3fb9e5bd7b')}</option>
@@ -96,7 +104,7 @@ export default function RunpodPanel() {
         </label>
       </div>
       <div className="muted" style={{ marginTop: 6 }}>
-        {tu('s.295d248657')}</div>
+        {tu('s.295d248657')} {tu('s.limitLive')} {tu('s.prefetchHelp')}</div>
       <div data-testid="runpod-spend" style={{ marginTop: 10 }}>
         {st == null ? tu('s.63884ca57f') : (
           <>{tu('s.78c962f39b')}{' '}<b data-testid="runpod-spend-total">{formatRunpodUsd(st.spent_total_usd)}</b>

@@ -185,6 +185,9 @@ def _default_settings() -> Dict[str, Any]:
         # the job; the job limit still reserves money before each one) and /status retries on a
         # network error (free: no new /run).
         "runpod_fish_window": 0,
+        # How many /run jobs to keep in-flight per RunPod worker (2–8). 0-window used to mean
+        # “send everything (capped at 64)”; that burst left the worker idle while ASR held the slots.
+        "runpod_fish_prefetch": 4,
         "runpod_fish_poll_retries": 3,
         # pc-run-fixes-10 (SPEC_fixes10): the /run answer timeout (no answer → «may have been billed»,
         # never re-sent), extra wait past ttl+executionTimeout before a ticket expires, the
