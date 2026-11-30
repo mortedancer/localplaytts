@@ -51,7 +51,7 @@ GRAPHQL_URL = "https://api.runpod.io/graphql"
 BILLING_URL = "https://rest.runpod.io/v1/billing/endpoints"
 
 ENDPOINT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
-TERMINAL = ("COMPLETED", "FAILED", "CANCELLED", "TIMED_OUT")
+TERMINAL = ("COMPLETED", "FAILED", "CANCELLED", "TIMED_OUT", "REJECTED")
 MIN_EXECUTION_TIMEOUT_S = 5  # Runpod minimum
 
 # pc-run-fixes-8: the worker's warm state is shared by every RunpodFishTTS of the process (queue,
@@ -554,6 +554,24 @@ class RunpodFishTTS(TTSBackend):
         self.settings = dict(settings or {})
         if isinstance(getattr(self, "transport", None), MockRunpodTransport):
             self.transport.configure(self.settings)
+        self.refresh_job_limit()
+
+    def refresh_job_limit(self) -> None:
+        """A settings change of runpod_fish_job_limit_usd applies to the current job at once."""
+        job = self._job
+        if not job:
+            return
+        new_limit = self.limit
+        if abs(float(job.get("limit") or 0.0) - new_limit) <= 1e-12:
+            return
+        job["limit"] = new_limit
+        # raising the limit lets sending resume if it had stopped on the old cap
+        if job.get("stopped") and (job.get("usd") or 0.0) + (job.get("reserved") or 0.0) < new_limit:
+            job["stopped"] = False
+        try:
+            self.ledger.update(job["job_id"], limit_usd=new_limit)
+        except Exception:  # noqa: BLE001
+            pass
 
     def attach_log(self, sink: Callable[[str, str], None]) -> None:
         self.log = sink
@@ -753,6 +771,45 @@ class RunpodFishTTS(TTSBackend):
         return {"usd_total": round(sum(each), 4), "cold_start": cold, "each": each,
                 "idle_timeout_s": self.idle_timeout_s(), "idle_source": self.idle_source()}
 
+    def honest_next_usd(self, text: str) -> float:
+        """Reserve for the next /run: recent settled median of this job, capped by the official estimate.
+
+        The official warm estimate uses 0.1 s/char and is often several times the billed exec_ms;
+        stopping on that figure alone burns the job limit long before the real spend catches up.
+        """
+        official = self.estimate_request_usd(text)
+        job = self._job
+        samples: List[float] = []
+        if job is not None:
+            try:
+                for row in self.tickets.list(gen_job_id=job["job_id"]):
+                    if (row.get("spend_state") == "settled" or row.get("status") in
+                            ("applied", "raw_saved", "completed", "failed", "orphaned_applied")):
+                        usd = float(row.get("usd") or 0.0)
+                        if usd <= 0:
+                            continue
+                        if row.get("cold_start"):
+                            # The next /run is warm — size it from the warm portion of a cold ticket.
+                            gpu_s = float(row.get("gpu_s") or 0.0)
+                            load_s = float(row.get("server_load_s") or 0.0)
+                            if gpu_s >= 20 and gpu_s - load_s >= 20:
+                                # billed exec often includes a ~60 s load, longer than server_load_s
+                                load_s = max(load_s, gpu_s - 15.0)
+                            usd = usd - load_s * self.price
+                        if usd > 0:
+                            samples.append(usd)
+            except Exception:  # noqa: BLE001
+                samples = []
+        if samples:
+            samples.sort()
+            typ = samples[len(samples) // 2]
+            # headroom for a slower line, but never above the official figure
+            return min(official, max(typ * 2.0, typ + 0.0005))
+        # No settled fact yet — use the official figure (also the est_usd of an
+        # unknown /run, counted as possibly-spent). After the first ticket settles,
+        # the median above replaces this inflated per-char estimate.
+        return official
+
     # ----- synthesis (pc-run-fixes-10: every /run is a ticket — SPEC_fixes10 A)
     def generate(self, request: TTSRequest, dest: Path) -> TTSResult:
         problem = self.config_problem()
@@ -772,16 +829,23 @@ class RunpodFishTTS(TTSBackend):
             if self._job is None:
                 self._job = job
             job.setdefault("reserved", 0.0)
+            self.refresh_job_limit()
+            possibly = self.tickets.possibly_spent(gen_job_id=job["job_id"])
+            # A previous /run may have set stopped on an inflated reserve; once reserved
+            # is released and settled usd still fits, sending can resume.
+            if job.get("stopped") and (job.get("usd") or 0.0) + (job.get("reserved") or 0.0) + possibly < job["limit"]:
+                job["stopped"] = False
             if job.get("stopped"):
                 raise RunpodSpendLimitError("The RunPod job spend limit is exhausted — the line was not sent",
                                             code="SPEND_LIMIT")
             # pc-run-fixes-8: the estimate is RESERVED before /run (requests of a job go out
             # together, so money already promised to queued requests counts against the limit)
             # pc-run-fixes-10 D4: requests with an unknown outcome count as «possibly spent».
-            possibly = self.tickets.possibly_spent(gen_job_id=job["job_id"])
             job["possibly_spent"] = possibly
+            # Official per-char estimates can be 5–8× the settled exec_ms bill. Gate new /run on
+            # settled fact + a fact-based reserve, not on that official figure alone.
+            estimate = self.honest_next_usd(request.text)
             remaining = job["limit"] - job["usd"] - job["reserved"] - possibly
-            estimate = self.estimate_request_usd(request.text)
             if remaining <= 0 or estimate > remaining + 1e-9:
                 job["stopped"] = True
                 raise RunpodSpendLimitError(
@@ -864,6 +928,8 @@ class RunpodFishTTS(TTSBackend):
             job["requests"] += 1
             if cold:
                 job["cold_starts"] += 1
+            if job.get("stopped") and job["usd"] + job["reserved"] < job["limit"]:
+                job["stopped"] = False
             over = job["usd"] + job["reserved"] > job["limit"] + 1e-9
         self._touch_warm()
         if over:
@@ -982,6 +1048,7 @@ class RunpodFishTTS(TTSBackend):
             raise RunpodFishError("RunPod: /run did not return a job id — " + MSG_SUBMIT_UNKNOWN, code="NO_ID")
         # A2: the remote id and «submitted» in ONE update, before the first poll
         self.tickets.claim(tid, ("submitting",), "submitted", remote_id=str(job_id), submitted_at=utcnow_iso())
+        self._charge_inter_request_idle()
         if token is not None:
             with self._lock:
                 if token in self._inflight:
@@ -1033,11 +1100,24 @@ class RunpodFishTTS(TTSBackend):
                 self._expire(tid)
                 raise RunpodFishError(MSG_EXPIRED, code="EXPIRED")
             self.sleep(poll)
+            # user cancel or /cancel already applied: stop polling this ticket
+            if cur.get("status") in ("cancelling", "cancelled", "rejected", "expired"):
+                status = {"id": job_id, "status": "CANCELLED" if cur["status"] in ("cancelling", "cancelled") else cur["status"].upper()}
+                return self.settle(tid, status) if status["status"] in TERMINAL else status
             try:
                 status = self._call("GET", "status/%s" % job_id)
-            except RunpodFatalError:
+            except RunpodFatalError as exc:
+                # 401/403: terminal, do not poll until TTL
+                self.tickets.claim(tid, ACTIVE_TICKETS + ("submitting",), "rejected",
+                                   error=str(exc)[:300], completed_at=utcnow_iso(), spend_state="none")
                 raise
             except RunpodFishError as exc:
+                if exc.code == "RATE_LIMIT" or exc.code == "HTTP_429":
+                    self.tickets.bump_poll_error(tid, str(exc))
+                    self.sleep(min(15.0, max(poll, 1.0) * (1 + int(cur.get("poll_errors") or 0))))
+                    status = {"status": "IN_QUEUE" if cur["status"] in ("submitted", "in_queue") else "IN_PROGRESS",
+                              "id": job_id}
+                    continue
                 if exc.code == "NETWORK":
                     # A3: not a ticket failure — count it and keep asking (polling is free)
                     self.tickets.bump_poll_error(tid, str(exc))
@@ -1078,7 +1158,8 @@ class RunpodFishTTS(TTSBackend):
         """A terminal /status answer → spend recorded ONCE (atomic claim), raw saved BEFORE any
         decoding (tmp → fsync → rename), ticket ``raw_saved`` (COMPLETED) or failed/…"""
         st = str(status.get("status") or "")
-        target = {"COMPLETED": "completed", "FAILED": "failed", "TIMED_OUT": "timed_out", "CANCELLED": "cancelled"}.get(st)
+        target = {"COMPLETED": "completed", "FAILED": "failed", "TIMED_OUT": "timed_out",
+                  "CANCELLED": "cancelled", "REJECTED": "rejected"}.get(st)
         if target is None:
             return status
         out = status.get("output") if isinstance(status.get("output"), dict) else {}
@@ -1101,6 +1182,7 @@ class RunpodFishTTS(TTSBackend):
         if gpu_s > 0 or st != "CANCELLED":
             self.ledger.update(ticket.get("gen_job_id") or "adhoc", project_id=ticket.get("project_id"),
                                add_usd=usd, add_gpu_s=gpu_s, add_requests=1)
+        self._mark_worker_idle(ticket.get("gen_job_id") or "adhoc")
         if ticket.get("status") == "expired":
             self._note_possible(tid)  # an expired one came back after all: no longer «possibly»
         if st == "COMPLETED":
@@ -1136,6 +1218,49 @@ class RunpodFishTTS(TTSBackend):
                 self.log("WARN", "RunPod: ticket %s — %s; ≈ $%.4f counted as “may have been charged”"
                          % (tid[:8], MSG_EXPIRED if t["status"] == "expired" else MSG_SUBMIT_UNKNOWN,
                             float(t.get("est_usd") or 0)))
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _live_runpod_count(self, gen_job_id: str) -> int:
+        try:
+            return len(self.tickets.list(("submitted", "in_queue", "in_progress", "submitting"),
+                                         gen_job_id=gen_job_id))
+        except Exception:  # noqa: BLE001
+            return 0
+
+    def _mark_worker_idle(self, gen_job_id: str) -> None:
+        """After a ticket settles: if nothing else is in flight, the worker starts an idle stretch."""
+        job = self._job
+        if job is None or job.get("job_id") != gen_job_id:
+            return
+        if self._live_runpod_count(gen_job_id) > 0:
+            job["worker_idle_since"] = None
+            return
+        job["worker_idle_since"] = self.clock()
+
+    def _charge_inter_request_idle(self) -> None:
+        """On the next /run: if the worker was idle since the last settle, add that billed gap.
+
+        Prefetch aims to keep this near zero; the idle tail at end_job is separate.
+        """
+        job = self._job
+        if job is None:
+            return
+        since = job.get("worker_idle_since")
+        job["worker_idle_since"] = None
+        if not since:
+            return
+        gap = max(0.0, self.clock() - float(since))
+        cap = self.idle_timeout_s()
+        gap = min(gap, cap) if cap else gap
+        if gap < 0.05:
+            return
+        extra = gap * self.price
+        job["usd"] = float(job.get("usd") or 0.0) + extra
+        job["gpu_s"] = float(job.get("gpu_s") or 0.0) + gap
+        job["idle_gaps_s"] = float(job.get("idle_gaps_s") or 0.0) + gap
+        try:
+            self.ledger.update(job["job_id"], add_usd=extra, add_gpu_s=gap)
         except Exception:  # noqa: BLE001
             pass
 
@@ -1388,6 +1513,9 @@ class RunpodPoller:
             tid = t["id"]
             if self.tickets.owned_by_someone(tid):
                 continue
+            if t["status"] in ("rejected", "cancelled", "expired", "failed", "timed_out"):
+                self._due.pop(tid, None)
+                continue
             if t["status"] == "raw_saved":
                 if not t.get("error") and self.apply_hook is not None:
                     n += 1
@@ -1417,12 +1545,20 @@ class RunpodPoller:
         try:
             status = be._call("GET", "status/%s" % t["remote_id"])
         except RunpodFatalError as exc:
-            self.tickets.bump_poll_error(tid, str(exc))
-            return None
+            # 401/403 (and other fatal auth/endpoint errors): stop polling, do not hold the project queue
+            self.tickets.claim(tid, ACTIVE_TICKETS + ("submitting", "raw_saved"), "rejected",
+                               error=str(exc)[:300], completed_at=utcnow_iso(), spend_state="none")
+            self._due.pop(tid, None)
+            return "rejected"
         except RunpodFishError as exc:
             if exc.code == "HTTP_404":
-                be._expire(tid)       # RunPod keeps results ~30 min: gone → «possibly spent»
+                be._expire(tid)       # RunPod keeps results ~30 min: gone → terminal «expired»
+                self._due.pop(tid, None)
                 return "expired"
+            if exc.code in ("RATE_LIMIT", "HTTP_429"):
+                self.tickets.bump_poll_error(tid, str(exc))
+                self._due[tid] = (time.monotonic() + min(15.0, self.initial_s * 2), min(self.max_s, delay * 2))
+                return None
             self.tickets.bump_poll_error(tid, str(exc))
             return None
         st = status.get("status")

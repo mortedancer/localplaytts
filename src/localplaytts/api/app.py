@@ -829,6 +829,13 @@ def create_app(
                 backend.apply_settings(settings.as_dict())
             except Exception:
                 pass
+        # live job-limit / prefetch: already-created fish backends must see the patch now
+        for be in list(_fish_backends.values()):
+            if hasattr(be, "apply_settings"):
+                try:
+                    be.apply_settings(settings.as_dict())
+                except Exception:
+                    pass
         # Refresh RUAccent workdir / enable flag without restarting.
         try:
             ruaccent.enabled = bool(settings.get("ruaccent_enabled"))

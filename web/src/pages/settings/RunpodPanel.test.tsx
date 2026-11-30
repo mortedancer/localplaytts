@@ -39,6 +39,9 @@ describe('RunpodPanel (runpod-fish)', () => {
     expect(screen.getByTestId('runpod-job-limit')).toHaveValue(1);
     fireEvent.change(screen.getByTestId('runpod-job-limit'), { target: { value: '2.5' } });
     expect(patchSettings).toHaveBeenCalledWith({ runpod_fish_job_limit_usd: 2.5 });
+    expect(screen.getByTestId('runpod-prefetch')).toHaveValue(4);
+    fireEvent.change(screen.getByTestId('runpod-prefetch'), { target: { value: '6' } });
+    expect(patchSettings).toHaveBeenCalledWith({ runpod_fish_prefetch: 6 });
     fireEvent.change(screen.getByTestId('runpod-break-mode'), { target: { value: 'split' } });
     expect(patchSettings).toHaveBeenCalledWith({ runpod_fish_break_mode: 'split' });
     const ep = screen.getByTestId('runpod-endpoint');

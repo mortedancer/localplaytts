@@ -391,6 +391,7 @@ export interface XaiSettings {
   runpod_fish_endpoint_id?: string;
   runpod_fish_gpu_price_usd_per_s?: number;
   runpod_fish_job_limit_usd?: number;
+  runpod_fish_prefetch?: number;
   runpod_fish_break_mode?: 'tag' | 'split';
   runpod_fish_stress_mode?: 'strip' | 'keep';
   ruaccent_workdir?: string;

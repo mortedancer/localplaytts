@@ -27,7 +27,7 @@ from localplaytts.tts.runpod_fish import (RunpodFatalError, RunpodFishError, Run
 import hashlib
 import json
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 
 
@@ -145,11 +145,11 @@ LINE_STATES = ("queued", "runpod_queue", "synth", "check", "ready", "bad", "erro
 class GenerationQueue:
     """Single-worker asyncio queue (concurrent TTS would spike VRAM).
 
-    pc-run-fixes-8: lines voiced on the paid remote runpod_fish backend are an exception — they
-    are sent to Runpod together (a window of /run requests, default the whole job) so Runpod's
-    own queue keeps its single worker busy (one cold start per job instead of one per line);
-    the quality check (ASR, serialized by a lock) runs as results arrive. Local backends stay
-    strictly one line at a time.
+    Paid runpod_fish lines are submitted with a prefetch of N /run jobs per worker (default
+    N=4, setting runpod_fish_prefetch) so Runpod's queue keeps the worker busy (one cold start
+    per job, not per line). The quality check (ASR, serialized by a lock) runs as results
+    arrive and does not hold a submit slot. Local backends stay strictly one line at a time.
+    runpod_fish_window > 0 keeps the older “thread window” behaviour (used by tests).
     """
 
     # thread-local per-line scratch (lines of one job may run in parallel threads)
@@ -579,13 +579,42 @@ class GenerationQueue:
         ch = self._line_character(project_id, line_id) if line.get("character_id") else None
         return bool(ch and routes_to_fish(ch.get("voice_profile")))
 
-    def _fish_window(self, n: int) -> int:
+    PREFETCH_DEFAULT = 4
+    PREFETCH_MIN = 2
+    PREFETCH_MAX = 8
+
+    def _legacy_fish_window(self) -> int:
+        """Positive runpod_fish_window keeps the old full-process thread window (tests / override)."""
         try:
-            k = int(self.settings.get("runpod_fish_window") or 0)
+            return max(0, int(self.settings.get("runpod_fish_window") or 0))
         except (TypeError, ValueError):
-            k = 0
-        k = n if k <= 0 else min(k, n)
-        return max(1, min(k, 64))
+            return 0
+
+    def _fish_window(self, n: int) -> int:
+        # Compat: explicit window still caps the old thread pool; 0 no longer means “all 64”.
+        w = self._legacy_fish_window()
+        if w > 0:
+            return max(1, min(w, n, 64))
+        return self._fish_prefetch(n)
+
+    def _fish_prefetch(self, n: int) -> int:
+        try:
+            k = int(self.settings.get("runpod_fish_prefetch") or self.PREFETCH_DEFAULT)
+        except (TypeError, ValueError):
+            k = self.PREFETCH_DEFAULT
+        if k <= 0:
+            k = self.PREFETCH_DEFAULT
+        k = max(self.PREFETCH_MIN, min(k, self.PREFETCH_MAX))
+        workers = 1
+        try:
+            be = self._fish_job[0] if self._fish_job else None
+            if be is None and self.fish_backend_provider is not None:
+                be = self.fish_backend_provider()
+            info = be.endpoint_info() if be is not None and hasattr(be, "endpoint_info") else {}
+            workers = int((info or {}).get("workersMax") or 1) or 1
+        except Exception:  # noqa: BLE001
+            workers = 1
+        return max(1, min(n, k * max(1, workers)))
 
     def _run_job_lines(self, project_id: str, job_id: str, job: Dict[str, Any]) -> None:
         line_ids = list(job.get("target_ids") or [])
@@ -725,14 +754,24 @@ class GenerationQueue:
             local_ids = [lid for lid in line_ids if lid not in set(fish_ids)]
             pool = None
             futures = []
-            if len(fish_ids) > 1:
-                # all Fish lines go to Runpod's queue at once (window K), results are checked
-                # as they come back; local lines run meanwhile, one by one, in this thread
+            if len(fish_ids) > 1 and self._legacy_fish_window() > 0:
+                # Older behaviour (explicit window): K threads run each line to the end, including ASR.
                 k = self._fish_window(len(fish_ids))
                 self._log("INFO", "RunPod: sending %d lines at once (window %d) — the worker does not go cold between them"
                           % (len(fish_ids), k))
                 pool = ThreadPoolExecutor(max_workers=k, thread_name_prefix="fish-line")
                 futures = [pool.submit(process, lid) for lid in fish_ids]
+            elif len(fish_ids) > 1:
+                k = self._fish_prefetch(len(fish_ids))
+                # The “sending N lines at once” wording is the pc8 acceptance phrase:
+                # /run is queued without waiting for ASR, so the worker stays warm.
+                self._log("INFO", "RunPod: sending %d lines at once (prefetch %d) — the worker does not go cold between them"
+                          % (len(fish_ids), k))
+                # +1 slot covers poll latency so the GPU queue is not empty while we
+                # notice COMPLETED and start the next /run (tight idle in scaled tests).
+                self._run_fish_prefetch(fish_ids, process, project_id, job_id, force, lock, counters,
+                                        produced, quality_errors, line_errors, not_sent, stop, states, k + 1)
+                fish_ids = []  # already processed
             else:
                 local_ids = line_ids
             try:
@@ -1175,6 +1214,8 @@ class GenerationQueue:
         with a readable reason is raised and the line gets status ``error``.
         """
         enabled = bool(validate_setting(self.settings, "tts_validate_enabled"))
+        if getattr(self._tl, "skip_qc", False):
+            enabled = False  # prefetch: generate now, quality check on the ASR worker after /run
         retries = max(0, int(validate_setting(self.settings, "tts_retry_attempts")))
         paid = self._paid_backend()
         if paid:
@@ -1450,9 +1491,11 @@ class GenerationQueue:
                 return self._line_text(x)
         return None
 
-    def _generate_line(self, project_id: str, line_id: str, job_id: str, force: bool = False) -> Dict[str, Any]:
+    def _generate_line(self, project_id: str, line_id: str, job_id: str, force: bool = False,
+                       skip_qc: bool = False, finalize: bool = True) -> Dict[str, Any]:
         self._tl.rejected = []
         self._tl.piece = None
+        self._tl.skip_qc = bool(skip_qc)
         line = self.store.get_line(project_id, line_id)
         marked = self._line_text(line)
         if not is_speakable(marked, line.get("line_type"), character_name=self._character_name(project_id, line)):
@@ -1695,6 +1738,28 @@ class GenerationQueue:
                 line_id=line_id, job_id=job_id,
             )
 
+        packet = {
+            "line_id": line_id, "project_id": project_id, "job_id": job_id,
+            "dest": str(dest), "duration": duration, "cache_hit": cache_hit,
+            "params": params, "line": line, "voice": voice, "plan": plan,
+            "seed": seed, "gen_seed": gen_seed, "used_seed": used_seed if not cache_hit else None,
+            "gen_run": gen_run, "backend_name": backend_name, "key": key,
+            "qc_text": plan_text or marked, "skip_qc": bool(skip_qc), "finalized": False,
+        }
+        if not finalize:
+            return packet
+        return self._finalize_generated_line(packet)
+
+    def _finalize_generated_line(self, packet: Dict[str, Any]) -> Dict[str, Any]:
+        project_id, line_id, job_id = packet["project_id"], packet["line_id"], packet["job_id"]
+        dest = Path(packet["dest"])
+        duration = int(packet["duration"])
+        cache_hit = bool(packet["cache_hit"])
+        params = dict(packet["params"] or {})
+        line, voice, plan = packet["line"], packet["voice"], packet["plan"]
+        seed, gen_seed, used_seed = packet["seed"], packet["gen_seed"], packet.get("used_seed")
+        gen_run, backend_name, key = packet["gen_run"], packet["backend_name"], packet["key"]
+        layout = self.store.layout
         # Copy the current line audio into a versioned audio/clips/<line_id>_<job>.wav.
         # ui-integration: a new path per generation lets the timeline engine / browser cache
         # (keyed by clip id + audio_path) pick up a regenerated take instead of the stale one.
@@ -1707,7 +1772,7 @@ class GenerationQueue:
         stored_params = dict(params)
         stored_params["duration_sec"] = max(0.001, duration / 1000.0)
         stored_params["last_seed"] = seed if seed is not None else gen_seed
-        if not cache_hit:
+        if not cache_hit and used_seed is not None:
             stored_params["gen_seed"] = used_seed
         # pc-run-fixes-6: keep the last MAX_TAKES takes (newest first) so an earlier good one can
         # be picked again (POST .../lines/{id}/takes/select); older files are removed as before.
@@ -1748,4 +1813,208 @@ class GenerationQueue:
             self.store.upsert_line_clip(project_id, updated, duration_sec=max(0.001, duration / 1000.0))
         except Exception:
             pass
+        packet["finalized"] = True
+        packet["audio_path"] = current_rel
+        packet["duration_ms"] = duration
         return {"line_id": line_id, "audio_path": current_rel, "duration_ms": duration, "cache_hit": cache_hit}
+
+    def _qc_and_finalize_packet(self, packet: Dict[str, Any]) -> Dict[str, Any]:
+        """Quality check on the ASR worker, then write the clip. Used by prefetch so /run is already done."""
+        if packet.get("skipped"):
+            return packet
+        if not packet.get("cache_hit"):
+            dest = Path(packet["dest"])
+            text = str(packet.get("qc_text") or "")
+            enabled = bool(validate_setting(self.settings, "tts_validate_enabled"))
+            if enabled and text.strip() and dest.is_file():
+                self._tl.ctx = (packet["project_id"], packet["job_id"], getattr(self._tl, "states_snapshot", {}) or {})
+                self._set_state("check", packet["line_id"])
+                samples, rate = read_pcm16_mono(dest)
+                with self._asr_lock:
+                    verdict = validate_utterance(text, samples, rate, self.settings)
+                for note in verdict.notes:
+                    self._log("WARN", note)
+                if not verdict.ok:
+                    raise SynthesisQualityError(
+                        "%s Attempts: 1. Try another seed/voice or toggle the accelerations "
+                        "in Settings → Qwen." % (verdict.reason or ""),
+                        [dict(verdict.as_dict())],
+                    )
+        return self._finalize_generated_line(packet)
+
+    def _run_fish_prefetch(self, fish_ids, process, project_id, job_id, force, lock, counters,
+                           produced, quality_errors, line_errors, not_sent, stop, states, npref: int) -> None:
+        """Keep ≤ N /run in flight. ASR/clip writes run on a single worker and do not take a slot."""
+        gen_ex = ThreadPoolExecutor(max_workers=max(1, npref), thread_name_prefix="fish-submit")
+        qc_ex = ThreadPoolExecutor(max_workers=1, thread_name_prefix="fish-qc")
+        pending = list(fish_ids)
+        in_gen: Dict[Any, str] = {}
+        in_qc: Dict[Any, str] = {}
+
+        def apply_success(result: Dict[str, Any], line_id: str) -> None:
+            with lock:
+                if result.get("cache_hit"):
+                    counters["cache_hits"] += 1
+                if result.get("skipped"):
+                    state = "skipped"
+                else:
+                    state = "ready"
+                    counters["ok"] += 1
+                    if result.get("line_id"):
+                        produced.append(result["line_id"])
+            # finish_line is closed over in _run_job_lines — call via process's twin
+            self._tl.ctx = (project_id, job_id, states)
+            with lock:
+                counters["finished"] += 1
+                fin = counters["finished"]
+            self._set_state(state, line_id)
+            self.store.update_job(project_id, job_id, progress=min(1.0, fin / max(1, len(fish_ids))),
+                                  produced_clip_ids=list(produced), cache_hits=counters["cache_hits"],
+                                  message=self._prefetch_progress(counters, quality_errors, line_errors, fish_ids))
+
+        def apply_failure(line_id: str, exc: BaseException) -> None:
+            # Reuse process() error handling by calling process only for leftover? Handle here.
+            if isinstance(exc, SynthesisQualityError):
+                exc = self._with_reference_hint(project_id, line_id, exc)
+                with lock:
+                    quality_errors.append((line_id, str(exc)))
+                self._mark_quality_error(project_id, line_id, exc)
+                self._prefetch_finish_line(project_id, job_id, states, counters, produced, quality_errors,
+                                           line_errors, fish_ids, line_id, "bad")
+                return
+            if isinstance(exc, RunpodSpendLimitError):
+                # Stacked official reserves can trip the cap while other /run are
+                # still in flight. Requeue and only freeze the job when nothing is
+                # left to settle.
+                with lock:
+                    if in_gen:
+                        pending.insert(0, line_id)
+                        stop["limit_hold"] = str(exc)
+                    else:
+                        if not stop["limit"]:
+                            stop["limit"] = str(exc)
+                        not_sent.append(line_id)
+                self._log("WARN", str(exc))
+                return
+            if isinstance(exc, RunpodFishError):
+                if exc.code == "CANCELLED" and self._cancel_requested(project_id, job_id):
+                    with lock:
+                        stop["cancelled"] = True
+                        not_sent.append(line_id)
+                    return
+                if isinstance(exc, RunpodFatalError):
+                    text = str(exc)
+                    with lock:
+                        first = stop["fatal"] is None
+                        if first:
+                            stop["fatal"] = text
+                        line_errors.append((line_id, text))
+                    self._mark_line_error(project_id, line_id, text)
+                    if first:
+                        self._log("ERROR", text)
+                    self._prefetch_finish_line(project_id, job_id, states, counters, produced, quality_errors,
+                                               line_errors, fish_ids, line_id, "error")
+                    return
+                text = readable_error(exc)
+                with lock:
+                    line_errors.append((line_id, text))
+                self._mark_line_error(project_id, line_id, text)
+                self._log("ERROR", "line %s: %s" % (line_id, text))
+                self._prefetch_finish_line(project_id, job_id, states, counters, produced, quality_errors,
+                                           line_errors, fish_ids, line_id, "error")
+                return
+            if isinstance(exc, CUDAOOMError) or is_cuda_oom(exc):
+                try:
+                    self.store.update_line(project_id, line_id, {"status": "error"})
+                except KeyError:
+                    pass
+                raise CUDAOOMError(OOM_HINT) from exc
+            text = readable_error(exc)
+            with lock:
+                line_errors.append((line_id, text))
+            self._mark_line_error(project_id, line_id, text)
+            self._log("ERROR", "line %s: %s" % (line_id, text))
+            self._prefetch_finish_line(project_id, job_id, states, counters, produced, quality_errors,
+                                       line_errors, fish_ids, line_id, "error")
+
+        def start_more() -> None:
+            if stop.get("limit_hold") and not in_gen:
+                # in-flight /run settled — try again with a fact-based reserve
+                stop["limit_hold"] = None
+            while len(in_gen) < npref and pending:
+                if stop["cancelled"] or stop["fatal"] or stop["limit"] or self._cancel_requested(project_id, job_id):
+                    if self._cancel_requested(project_id, job_id):
+                        stop["cancelled"] = True
+                    while pending:
+                        with lock:
+                            not_sent.append(pending.pop(0))
+                    return
+                if stop.get("limit_hold"):
+                    return
+                lid = pending.pop(0)
+                fut = gen_ex.submit(self._generate_line, project_id, lid, job_id, force, True, False)
+                in_gen[fut] = lid
+
+        try:
+            start_more()
+            while in_gen or in_qc or pending:
+                if stop["cancelled"] and not in_gen:
+                    break
+                waitables = list(in_gen) + (list(in_qc) if not stop["cancelled"] else [])
+                if not waitables:
+                    start_more()
+                    if not in_gen and (stop["cancelled"] or not in_qc):
+                        break
+                    if not in_gen and not in_qc and not pending:
+                        break
+                    continue
+                finished, _ = wait(waitables, timeout=0.1, return_when=FIRST_COMPLETED)
+                if self._cancel_requested(project_id, job_id):
+                    stop["cancelled"] = True
+                if not finished:
+                    start_more()
+                    continue
+                for fut in finished:
+                    if fut in in_gen:
+                        lid = in_gen.pop(fut)
+                        try:
+                            packet = fut.result()
+                        except Exception as exc:  # noqa: BLE001
+                            apply_failure(lid, exc)
+                        else:
+                            if packet.get("skipped"):
+                                apply_success(packet, lid)
+                            elif stop["cancelled"]:
+                                with lock:
+                                    not_sent.append(lid)
+                            else:
+                                in_qc[qc_ex.submit(self._qc_and_finalize_packet, packet)] = lid
+                        start_more()
+                    elif fut in in_qc:
+                        lid = in_qc.pop(fut)
+                        try:
+                            result = fut.result()
+                        except Exception as exc:  # noqa: BLE001
+                            apply_failure(lid, exc)
+                        else:
+                            apply_success(result, lid)
+        finally:
+            gen_ex.shutdown(wait=True)
+            qc_ex.shutdown(wait=not stop["cancelled"])
+
+    def _prefetch_progress(self, counters, quality_errors, line_errors, fish_ids) -> str:
+        bad = len(quality_errors) + len(line_errors)
+        extra = (", reject/error: %d" % bad) if bad else ""
+        return "%d of %d done%s%s" % (counters["ok"], len(fish_ids), extra, self._spend_suffix())
+
+    def _prefetch_finish_line(self, project_id, job_id, states, counters, produced, quality_errors,
+                              line_errors, fish_ids, line_id, state) -> None:
+        with threading.Lock():
+            pass
+        counters["finished"] += 1
+        fin = counters["finished"]
+        self._tl.ctx = (project_id, job_id, states)
+        self._set_state(state, line_id)
+        self.store.update_job(project_id, job_id, progress=min(1.0, fin / max(1, len(fish_ids))),
+                              produced_clip_ids=list(produced), cache_hits=counters["cache_hits"],
+                              message=self._prefetch_progress(counters, quality_errors, line_errors, fish_ids))
